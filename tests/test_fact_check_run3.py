@@ -34,7 +34,7 @@ def test_he_only_says_thats_it_to_a_check_and_only_when_all_of_it_is_right(text)
 
 
 def test_or_only_means_a_choice_between_two_facts():
-    assert asked_for("So it's one hundred and eighty dollars, right? Or pay a deposit?", set(FACTS), JOB) == "right"
+    assert asked_for("Or is it one hundred and eighty dollars?", set(FACTS), JOB) == "right"
     assert asked_for("Is it Thursday or Tuesday?", set(FACTS), JOB) == ["day"]
 
 

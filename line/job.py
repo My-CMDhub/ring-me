@@ -174,7 +174,7 @@ def rough(job, group, n=0):
     return lines[n % len(lines)]
 
 
-AGREEING = re.compile(r"\bthat's (?:right|it|correct|the go)\b|\bspot on\b|\bcorrect\b|\bexactly\b|\bdeal\b|\blocked in\b|\bbooked\b|\breal\b|"
+AGREEING = re.compile(r"\bleave\b|\bas is\b|\bthat's (?:right|it|correct|the go)\b|\bspot on\b|\bcorrect\b|\bexactly\b|\bdeal\b|\blocked in\b|\bbooked\b|\breal\b|"
                       r"\bi can do (?:that|it)\b|\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b|\ball up\b|\bdollars\b|\bbucks\b")
 
 

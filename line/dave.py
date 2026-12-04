@@ -53,7 +53,7 @@ NAMES = {
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
-            r"|\bneed to (do|prepare)\b|\b(should|must|shall) i\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
+            r"|\bneed to (do|prepare)\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
@@ -79,12 +79,16 @@ def asked_for(text, said, job=None):
         mentioned = _mentioned(s)
         if job:
             right = set() if CHOICE.search(_numbers_as_digits(s)) else facts_in(text, job)
+            if {d for d in DAYS if d.lower() in s} - {job.day}:
+                right -= {"day"}                                # "Tuesday, because Thursday is no good"
             wrong = mentioned - right
             exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
-            if not exact and mentioned & right & said and "?" in s and not ANOTHER_QUESTION.search(s) and _all_right(s, job):
-                return "right"
-            if not exact and "task" in said and "?" in s and says_task(s, job.task) and not ANOTHER_QUESTION.search(s):
-                return "right"
+            asking = _last_part(s)
+            if asking and _all_right(s, job) and (facts_in(asking, job) & said or "task" in said and says_task(asking, job.task)):
+                if not exact or exact == {"task"} and says_task(asking, job.task):
+                    return "right"
+            if not exact and "task" not in said and says_task(s, job.task):
+                return ["task"]
         elif not exact:
             exact = mentioned & said
     if exact:
@@ -93,6 +97,16 @@ def asked_for(text, said, job=None):
     if LOST.search(s) or words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
         return "vague"
     return None
+
+
+def _last_part(s):
+    """What the question is really about: "Monday at 10:15; will you need me home?" asks about being home. None if it's open."""
+    if "?" not in s:
+        return None
+    parts = [p.strip() for p in re.split(r"[;,.!?]|\b(?:and|but)\b", _numbers_as_digits(re.sub("[;:](?!\\d)", ",", s))) if p.strip()]
+    while len(parts) > 1 and re.fullmatch(r"(is (that|it) )?(right|correct|yes|yeah|okay|ok)", parts[-1]):
+        parts.pop()
+    return parts[-1] if parts and not ANOTHER_QUESTION.search(parts[-1]) else None
 
 
 def _only_touched(fact, s, job):
@@ -216,7 +230,7 @@ class Dave:
             if not unsaid:
                 return
         question = asked != "right" and QUESTION.search(text.lower())
-        repeats = facts_in(text, self.job) & self.said or "task" in self.said and says_task(text, self.job.task)
+        repeats = facts_in(text, self.job) & self.said or says_task(text, self.job.task)
         agrees = asked == "right" or not question and (AGREES.search(text.lower()) or repeats and _all_right(text.lower(), self.job))
         self._may_pass_to_maya = bool(question)
         if not unsaid and not question and (self._tried_to_leave or self._remarks or agrees):
