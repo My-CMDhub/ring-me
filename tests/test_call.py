@@ -425,3 +425,16 @@ def test_a_whole_game_from_daves_hello_to_mayas_goodbye(tmp_path):
     s = Scene(tmp_path, [dave, maya]).play(scene)
     assert s.outcome == "done" and maya.caught == 4 and maya.marks["address"] == "half"
     assert "cut off after" not in [k for _, k, _ in s.call.events], s.call.events
+
+
+def test_words_said_before_a_character_comes_on_are_not_taken_as_an_answer_to_them(tmp_path):
+    notice, dave = Actor(opening="this is a notice"), Actor("bye", opening="dave here")
+    notice.over = True
+    notice.opening = lambda: [Line("this is a notice for you", keep_going=True)]
+
+    async def scene(s):
+        await s.until(lambda: "this is a notice for you" in s.tts.texts)
+        await s.dg.turn("hello is anyone there")
+        await s.said("dave here"); await s.dg.turn("my tap leaks"); await s.phone.ended.wait()
+    Scene(tmp_path, [notice, dave]).play(scene)
+    assert dave.asked == ["my tap leaks"]

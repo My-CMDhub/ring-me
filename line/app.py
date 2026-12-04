@@ -1,0 +1,147 @@
+"""The web door. Twilio rings /voice, the call's sound runs over /media, and /after is what the caller hears when it ends.
+
+Run it with one worker: the one-time tokens live in memory.
+    uvicorn --factory line.app:create_app --workers 1
+"""
+import asyncio
+import json
+import logging
+import os
+import secrets
+import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from twilio.request_validator import RequestValidator
+from twilio.twiml.voice_response import Connect, VoiceResponse
+
+from line.call import Call, Line
+from line.dave import Dave, Model
+from line.ears import URL as EARS_URL
+from line.ears import Ears
+from line.job import make_job
+from line.maya import Maya
+from line.memory import Memory
+from line.mixer import site_noise
+from line.spend import LIMIT, Meter
+from line.voice import URL as VOICE_URL
+from line.voice import Voice
+
+log = logging.getLogger(__name__)
+TOKEN_LASTS = 60            # seconds between the webhook and the socket; Twilio takes about one
+
+TOO_MANY = "Dave's had enough phone calls for one day. Ring him again tomorrow."
+SORRY = "Sorry, the line dropped out. Please ring again."
+TIME_UP = "That's all the time we have on this call. Ring again whenever you like."
+
+
+class Notice(Maya):
+    """The first words of every call, in Maya's voice. Nobody can talk over them."""
+    def opening(self):
+        return [Line("This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. "
+                     "Putting you through.", keep_going=True)]
+
+    def heard(self, text, cut):
+        self.over = True
+
+
+def make_cast(job, model, level, before):
+    return [Notice(job), Dave(job, model, level, before), Maya(job)]
+
+
+def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=VOICE_URL):
+    if env is None:
+        load_dotenv(".env")
+        env = os.environ
+    meter = Meter(Path(data) / "spend.json", float(env.get("SPEND_LIMIT_USD") or LIMIT))
+    memory = Memory(Path(data) / "calls.db", env["CALLER_HASH_SECRET"])
+    model = model or Model(env["OPENAI_API_KEY"], meter)
+    public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), site_noise()
+    waiting, ended = {}, {}                         # token -> (call id, when, who rang); call id -> how it ended
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.clock, app.state.hello_within = time.monotonic, 5
+
+    async def from_twilio(request):
+        form = dict(await request.form())
+        signature = request.headers.get("X-Twilio-Signature", "")
+        if not auth or not public or not RequestValidator(auth).validate(public + request.url.path, form, signature):
+            raise HTTPException(403)
+        return form
+
+    def say(words=None):
+        answer = VoiceResponse()
+        if words:
+            answer.say(words, language="en-AU")
+        answer.hangup()
+        return Response(str(answer), media_type="application/xml")
+
+    @app.get("/health")
+    async def health():
+        return {"ok": True}
+
+    @app.post("/voice")
+    async def voice(request: Request):
+        form = await from_twilio(request)
+        begun = memory.begin(form.get("From", ""))
+        if not begun:
+            return say(TOO_MANY)
+        now, token = app.state.clock(), secrets.token_urlsafe(24)
+        for old in [t for t, (_, when, _) in waiting.items() if now - when > TOKEN_LASTS]:
+            del waiting[old]
+        waiting[token] = form.get("CallSid"), now, begun
+        answer, connect = VoiceResponse(), Connect(action="/after")
+        connect.stream(url=public.replace("https://", "wss://", 1) + "/media").parameter(name="token", value=token)
+        answer.append(connect)
+        return Response(str(answer), media_type="application/xml")
+
+    @app.post("/after")
+    async def after(request: Request):
+        form = await from_twilio(request)
+        outcome = ended.pop(form.get("CallSid"), "failed")
+        return say({"failed": SORRY, "time up": TIME_UP}.get(outcome))
+
+    async def who_is_this(socket):
+        """(stream id, call id, who rang) if Twilio's hello carries a fresh token for this very call, else None."""
+        try:
+            async with asyncio.timeout(app.state.hello_within):
+                m = {}
+                while m.get("event") != "start":
+                    m = json.loads(await socket.receive_text())
+            start = m["start"]
+            sid, when, begun = waiting.pop(start["customParameters"]["token"])
+        except (TimeoutError, WebSocketDisconnect, ValueError, KeyError, TypeError, AttributeError):
+            return None
+        if sid != start.get("callSid") or app.state.clock() - when > TOKEN_LASTS:
+            return None
+        return m["streamSid"], sid, begun
+
+    @app.websocket("/media")
+    async def media(socket: WebSocket):
+        await socket.accept()
+        caller = await who_is_this(socket)
+        if not caller:
+            await socket.close(1008)
+            return
+        stream, sid, begun = caller
+        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before)
+        call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
+                    Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise)
+        warming = asyncio.create_task(model.warm()) if isinstance(model, Model) else None
+        outcome = "failed"
+        try:
+            outcome = await call.run()
+        finally:
+            if warming:
+                warming.cancel()
+            if outcome != "hung up":
+                ended[sid] = outcome
+            maya = cast[-1]
+            memory.finish(begun, outcome, maya.marks, maya.answers)
+            log.info("call %s: %s, level %s, caught %s", begun.id, outcome, begun.level, maya.caught)
+            try:
+                await socket.close()
+            except RuntimeError:
+                pass                                # they'd already gone
+
+    return app

@@ -277,3 +277,11 @@ class Model:
                     self.meter.refund("model", most - model_cost(chunk.usage.prompt_tokens, chunk.usage.completion_tokens))
                 if chunk.choices and chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
+
+    async def warm(self):
+        """Opens the connection while the notice plays. The first request of a call took about 2 s longer without this."""
+        try:
+            async for _ in self.write([{"role": "user", "content": "Say ok."}]):
+                pass
+        except Exception as e:
+            log.warning("model warm-up failed: %s", type(e).__name__)

@@ -202,6 +202,7 @@ class Call:
         try:
             for self._who in self._cast:
                 self._mixer.noise_level = self._who.noise
+                self._forget_what_was_for_someone_else()
                 await self._say(self._who.opening())
                 silences, unanswered = 0, ""
                 while not self._who.over:
@@ -226,6 +227,12 @@ class Call:
         finally:
             ears.cancel()
             await asyncio.gather(ears, return_exceptions=True)
+
+    def _forget_what_was_for_someone_else(self):
+        waiting = [self._turns.get_nowait() for _ in range(self._turns.qsize())]
+        for turn in waiting:
+            if isinstance(turn, Exception):
+                self._turns.put_nowait(turn)
 
     async def _hear_from_the_start(self):
         try:

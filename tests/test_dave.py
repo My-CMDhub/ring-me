@@ -346,3 +346,8 @@ def test_no_money_means_no_request_to_the_model(tmp_path):
         raise AssertionError("it was sent")
     with pytest.raises(OverBudget):
         asyncio.run(read(model(tmp_path, handler, limit=0.00001)))
+
+
+def test_warming_up_never_breaks_a_call(tmp_path):
+    asyncio.run(model(tmp_path, lambda r: httpx.Response(500, json={})).warm())
+    asyncio.run(model(tmp_path, lambda r: stream("ok"), limit=0).warm())
