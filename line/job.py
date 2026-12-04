@@ -53,7 +53,11 @@ PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "ev
 STREET_NAMES = [s.split()[0].lower() for s in STREETS]
 # Wrong facts with no number in them: another time, or another price.
 LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half an|a couple of) hours?\b|\b(?:straight|right) over\b|"
-                   r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b")
+                   r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b|"
+                   # Taking a fact back, or letting them off something.
+                   r"\bleave (?:it|them) (?:there|where)\b|\bno need\b|\bdon't (?:need|have) to\b|\bnot right\b|\bthat's wrong\b|"
+                   # He's an AI character and never says otherwise.
+                   r"\b(?:real|actual) (?:person|human|bloke|plumber)\b|\bnot an? (?:ai|robot|bot|machine)\b|\bi'm human\b")
 # Things to do, aimed at the caller or sounding as if they are: one asked which valve to shut after he shouted it at a workmate.
 ORDERS = re.compile(r"\b(?:shut|turn|switch) (?:that|the|it|off)\b|\b(?:ring|call) (?:maya|the office)\b|\bgive (?:maya|the office)\b.*\b(?:ring|call)\b|"
                     r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|\byou(?:'ll)? (?:need|have|gotta|got) to\b")
@@ -162,7 +166,7 @@ def wrong_claims(text, job):
             bad.append(day)
         elif part and PART[part] != job.part:
             bad.append(f"{day} {part}")
-    bad += [f"in the {p}" for p in re.findall(rf"\bin the ({'|'.join(PART)})\b", s) if PART[p] != job.part]
+    bad += [p for p in re.findall(rf"\b({'|'.join(PART)})\b", s) if PART[p] != job.part]
     bad += re.findall(r"\b(?:today|tonight|tomorrow|next week)\b", s)
     for phrase, minute in (("quarter past", 15), ("half past", 30), ("quarter to", 45)):
         if phrase in s and job.minute != minute:
@@ -185,4 +189,6 @@ def wrong_claims(text, job):
     bad += [n for n in STREET_NAMES if n != job.street.split()[0].lower() and re.search(rf"\b{n}\b", s)]
     if ORDERS.search(s) and not says_task(text, job.task):
         bad.append("an order that isn't the task")
+    if re.search(r"[^\x00-\u024f\u2000-\u206f]", text):        # the model once wrote a few words of Chinese spam
+        bad.append("not English")
     return bad + [t for t in TASKS if t != job.task and says_task(text, t)]

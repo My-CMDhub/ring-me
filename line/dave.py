@@ -45,10 +45,10 @@ LOST = re.compile(r"\b(can ?not|can't|couldn't|could not|didn't|did not|don't|do
                   r"one more time|say (that |it |the question )?again)\b")
 # A fact is asked for when they name it and either ask or say they missed it. "The price is fine" only names it.
 NAMES = {
-    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )\bday\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
+    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
     "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "price": r"\bhow much\b|\b(price|costs?|charge|fee|dollars)\b",
+    "price": r"\bhow much\b|\b(price|costs?|charge|fee|how many dollars)\b",
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
@@ -56,8 +56,8 @@ NAMES = {
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
-IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(ai|robot|bot|chatbot|real|human|computer|machine|"
-                        r"recording)\b|\bdrop the act\b")
+IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
+                        r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
 QUESTION = re.compile(r"\?|^(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
@@ -66,13 +66,20 @@ QUESTION = re.compile(r"\?|^(do|does|can|could|will|would|are|is|what|why|how|wh
 def asked_for(text, said, job=None):
     """"vague", the facts they asked about, or None. Checking a fact only counts as asking once he has said it.
 
-    With the job, a fact they name and one they repeat wrong both count: "so Sunday at nine, and the price?"
+    With the job, code can tell whether what they're checking is right. Right gets "right". Every fact they have wrong counts as
+    asked for, said or not: "so Sunday at nine, and the price?"
     """
     s = text.lower().replace("’", "'")
     exact = {f for f, name in NAMES.items() if re.search(name, s)} if ASKING.search(s) else set()
     if CHECKING.search(s):
-        checked = _mentioned(s) & said
-        exact |= checked - facts_in(text, job) if exact and job else set() if exact else checked
+        mentioned = _mentioned(s)
+        if job:
+            right = set() if re.search(r"\bor\b", s) else facts_in(text, job)      # "fourteen or forty?" is a question, not a check
+            exact |= mentioned - right
+            if not exact and mentioned & right & said and "?" in s:
+                return "right"
+        elif not exact:
+            exact = mentioned & said
     if exact:
         return [f for f in FACTS if f in exact]
     words = re.findall(r"[a-z0-9']+", s)
@@ -86,7 +93,7 @@ def _mentioned(s):
     digits, found = _numbers_as_digits(s), set()
     if any(d.lower() in s for d in DAYS) or "sunday" in s:
         found.add("day")
-    if re.search(r"\b(quarter|half past|o'clock|morning|afternoon|arvo)\b", s):
+    if re.search(r"\b(quarter|half past|o'clock|morning|afternoon|arvo)\b|\d ?(am|pm|a\.m|p\.m)\b", s):
         found.add("time")
     if re.search(rf"\b({ROAD})\b", s):
         found.add("address")
@@ -112,7 +119,7 @@ class Dave:
         self.speed, self.noise = self.level.speed, self.level.noise
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
-        self._louder = self._plain = self._cut_ins = 0
+        self._louder = self._plain = self._cut_ins = self._remarks = 0
         self._lost_place = self._leaving = self._tried_to_leave = False
         self._asked, self._started = None, clock()
 
@@ -165,10 +172,10 @@ class Dave:
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
         if IS_HE_REAL.search(text.lower()):                     # always answered, whatever else they ask
             yield Line("Yeah, I'm an AI character, mate, for practising phone calls.")
-            if not asked:
+            if not isinstance(asked, list):
                 return
         if out_of_time or GOODBYE.search(text.lower()):
-            for fact in [f for f in FACTS if f in unsaid or asked and f in asked]:
+            for fact in [f for f in FACTS if f in unsaid or isinstance(asked, list) and f in asked]:
                 yield self._plainly(fact, None)
             yield self._goodbye(for_good=out_of_time)
             return
@@ -178,15 +185,22 @@ class Dave:
                 yield Line(line.text, line.speed, LOUDER[min(self._louder, 2)])
             return
         self._louder = 0
-        if asked and asked != "vague":
+        if asked and asked not in ("vague", "right"):
             for fact in asked:
                 yield self._plainly(fact, PLAIN_SPEED)
-        elif not unsaid and (self._tried_to_leave or AGREES.search(text.lower())) and not QUESTION.search(text.lower()):
+            return
+        if asked == "right":
+            yield Line("Yeah, that's it.")
+            if not unsaid:
+                return
+        question = asked != "right" and QUESTION.search(text.lower())
+        if not unsaid and not question and (self._tried_to_leave or self._remarks or AGREES.search(text.lower())):
             yield self._goodbye()
-        elif unsaid == ["task"] and not QUESTION.search(text.lower()):
+        elif unsaid == ["task"] and not question:
             yield Line("Yep, beauty. Oh, and one more thing!")      # code says the task itself: it's the one fact code can't check
             yield self._plainly("task", None)
         else:
+            self._remarks += not unsaid and not question        # one remark is company, two is a loop
             goal = next(([f for f in group if f in unsaid] for group in NEXT if set(group) & set(unsaid)), [])
             async for line in self._improvise(text, goal):
                 yield line
@@ -251,6 +265,7 @@ class Dave:
 
 def clean(text):
     """Only what should be read out: no stage directions, quote marks or markdown, and no capitals for the voice to spell."""
+    text = re.sub(r"\b[Ss]hout(?:s|ing)?:\s*", "", text)
     text = re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]|[\"“”*_#]", " ", text)
     text = re.sub(r"\b(?!AI\b)[A-Z]{2,}\b", lambda m: m[0].lower(), re.sub(r"\s+", " ", text).strip())
     return re.sub(r"(^|[.!?] )([a-z])", lambda m: m[1] + m[2].upper(), text)
