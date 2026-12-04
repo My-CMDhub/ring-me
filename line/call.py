@@ -180,7 +180,7 @@ class Call:
         if self._replying() and not self._can_be_stopped():
             self._cut_next = True                               # as soon as the line nobody can stop is over
         elif self._replying() and not self._cut:
-            self._cut = True
+            self._cut, self._held = True, None
             self._mixer.paused = True                           # nothing more goes out from this moment
             self._reply.cancel()
 

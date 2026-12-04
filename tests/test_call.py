@@ -162,6 +162,8 @@ def test_cutting_in_stops_him_within_half_a_second_and_the_rest_is_forgotten(tmp
     kept, cut = actor.history[1]
     assert cut and kept.split() == [f"w{i}" for i in range(len(kept.split()))]
     assert 9 <= len(kept.split()) <= 16                         # about 1.0 to 1.5 s of 100 ms words
+    kinds = [k for _, k, _ in s.call.events]
+    assert "carries on" not in kinds[kinds.index("cut off after"):][:2]      # once he's cut off there's nothing to carry on with
     assert actor.asked == ["tell me", "no wait what day"]
     assert s.tts.cancelled == [] or len(s.tts.cancelled) == 1
 
