@@ -1,0 +1,66 @@
+"""What we keep about a caller: a scrambled version of their number, how each call went, and their answers to Maya. No audio."""
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import sqlite3
+import time
+from collections import namedtuple
+from contextlib import closing
+from pathlib import Path
+
+A_DAY = 5                   # calls each, a day
+EVERYONE_A_DAY = 40         # calls in total, a day: the most a busy day can cost. A day is a UTC day.
+WITHHELD = "withheld"       # everyone who hides their number is one caller, so hiding it is no way round the limit
+
+Begun = namedtuple("Begun", "id who level before seed")
+
+
+def next_level(level, caught):
+    return max(1, min(3, level + (caught >= 4) - (caught <= 1)))
+
+
+class Memory:
+    def __init__(self, path, secret, clock=time.time):
+        if not secret:
+            raise ValueError("CALLER_HASH_SECRET is empty, so phone numbers couldn't be scrambled")
+        self._path, self._secret, self._clock = Path(path), secret.encode(), clock
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._open()) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, who TEXT, day INTEGER, level INTEGER, seed INTEGER, "
+                       "outcome TEXT, caught INTEGER, marks TEXT, answers TEXT)")
+
+    def _open(self):
+        return sqlite3.connect(self._path, timeout=5, isolation_level=None)
+
+    def _scramble(self, number):
+        # +266696687 spells ANONYMOUS: it's what some phone companies send for a hidden number.
+        if not re.fullmatch(r"\+?\d{7,15}", number or "") or number.endswith("266696687"):
+            return WITHHELD
+        return hmac.new(self._secret, number.encode(), hashlib.sha256).hexdigest()[:24]
+
+    def begin(self, number):
+        """Counts this call, or returns None if this caller or the whole line has had enough for today."""
+        who, day = self._scramble(number), int(self._clock() // 86400)
+        with closing(self._open()) as db:
+            db.execute("BEGIN IMMEDIATE")           # so calls arriving together are counted one after another
+            mine, = db.execute("SELECT count(*) FROM calls WHERE who = ? AND day = ?", (who, day)).fetchone()
+            everyone, = db.execute("SELECT count(*) FROM calls WHERE day = ?", (day,)).fetchone()
+            if mine >= A_DAY or everyone >= EVERYONE_A_DAY:
+                db.execute("ROLLBACK")
+                return None
+            last = who != WITHHELD and db.execute(
+                "SELECT level, caught FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()
+            level, before = (next_level(*last), last[1]) if last else (2, None)
+            seed = secrets.randbits(32)
+            new = db.execute("INSERT INTO calls (who, day, level, seed) VALUES (?, ?, ?, ?)", (who, day, level, seed)).lastrowid
+            db.execute("COMMIT")
+        return Begun(new, who, level, before, seed)
+
+    def finish(self, call, outcome, marks, answers):
+        """`marks` is Maya's, and only a full set of five is a result."""
+        caught = sum(m == "right" for m in marks.values()) if len(marks) == 5 else None
+        with closing(self._open()) as db:
+            db.execute("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ? WHERE id = ?",
+                       (outcome, caught, json.dumps(marks), json.dumps(answers), call.id))

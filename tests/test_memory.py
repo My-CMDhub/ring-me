@@ -1,0 +1,99 @@
+"""Who rang before, how hard the next call is, and how many calls anyone gets. Never a phone number."""
+import logging
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from line.memory import A_DAY, EVERYONE_A_DAY, Memory, next_level
+
+NUMBER = "+61400000001"
+RIGHT = {f: "right" for f in ("day", "time", "price", "address", "task")}
+
+
+@pytest.fixture
+def now():
+    return [1_765_000_000]
+
+
+@pytest.fixture
+def memory(tmp_path, now):
+    return Memory(tmp_path / "calls.db", "a-secret", clock=lambda: now[0])
+
+
+def test_a_new_caller_starts_in_the_middle_with_nothing_remembered(memory):
+    call = memory.begin(NUMBER)
+    assert call.level == 2 and call.before is None
+
+
+def test_he_knows_you_next_time_and_the_level_follows_how_you_went(memory):
+    memory.finish(memory.begin(NUMBER), "done", RIGHT, {})
+    call = memory.begin(NUMBER)
+    assert call.before == 5 and call.level == 3
+
+
+def test_level_rules_stay_inside_one_to_three():
+    assert [next_level(2, caught) for caught in range(6)] == [1, 1, 2, 2, 3, 3]
+    assert next_level(1, 0) == 1 and next_level(3, 5) == 3
+
+
+def test_a_call_that_never_reached_maya_does_not_count_as_a_result(memory):
+    memory.finish(memory.begin(NUMBER), "done", RIGHT, {})
+    memory.finish(memory.begin(NUMBER), "hung up", {}, {})
+    call = memory.begin(NUMBER)
+    assert call.before == 5 and call.level == 3
+
+
+def test_facts_are_different_every_time(memory):
+    assert len({memory.begin(NUMBER).seed for _ in range(A_DAY)}) == A_DAY
+
+
+def test_five_calls_a_day_each_then_again_tomorrow(memory, now):
+    assert A_DAY == 5
+    assert all(memory.begin(NUMBER) for _ in range(5))
+    assert memory.begin(NUMBER) is None
+    assert memory.begin("+61400000002")
+    now[0] += 86400
+    assert memory.begin(NUMBER)
+
+
+def test_the_daily_total_stops_everyone(memory, now):
+    for i in range(EVERYONE_A_DAY):
+        assert memory.begin(f"+6140001{i:04}")
+    assert memory.begin("+61400099999") is None
+    now[0] += 86400
+    assert memory.begin("+61400099999")
+
+
+def test_calls_arriving_together_cannot_slip_past_the_limit(tmp_path, now):
+    def ring(_):
+        return Memory(tmp_path / "calls.db", "a-secret", clock=lambda: now[0]).begin(NUMBER) is not None
+    Memory(tmp_path / "calls.db", "a-secret")
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(ring, range(20))) == 5
+
+
+@pytest.mark.parametrize("hidden", ["", "anonymous", "Restricted", "+266696687", "unknown"])
+def test_callers_who_hide_their_number_share_one_allowance_and_no_memory(memory, hidden):
+    memory.finish(memory.begin(hidden), "done", RIGHT, {})
+    call = memory.begin("anonymous")
+    assert call.before is None and call.level == 2
+    for _ in range(3):
+        memory.begin(hidden)
+    assert memory.begin(hidden) is None
+
+
+def test_no_phone_number_in_the_database_or_the_logs(tmp_path, memory, caplog):
+    caplog.set_level(logging.DEBUG)
+    call = memory.begin(NUMBER)
+    memory.finish(call, "done", RIGHT, {"day": "Thursday"})
+    files = b"".join(p.read_bytes() for p in tmp_path.iterdir())
+    for shape in (NUMBER, NUMBER[1:], "400000001", "0400000001"):
+        assert shape.encode() not in files and shape not in caplog.text and shape not in repr(call)
+    assert b"Thursday" in files
+
+
+def test_the_scrambling_depends_on_the_secret_and_refuses_to_work_without_one(tmp_path):
+    a, b = Memory(tmp_path / "a.db", "one"), Memory(tmp_path / "b.db", "two")
+    assert a.begin(NUMBER).who != b.begin(NUMBER).who
+    with pytest.raises(ValueError):
+        Memory(tmp_path / "c.db", "")
