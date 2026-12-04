@@ -36,6 +36,7 @@ never ask them to do or get ready anything that isn't \
 there, and never tell them to ring anyone. You're sure of every fact, and you never ask for their address or name. Write numbers as words.
 If they ask about anything else, how to pay included, you don't know: Maya in the office will. If someone is in danger, tell them to hang up and ring emergency services."""
 
+AI = "Yeah, I'm an AI character, mate, for practising phone calls."
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
             "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
 VAGUE_SIGN = re.compile(r"\b(what|sorry|pardon|huh|eh|again|repeat|excuse|more time)\b")
@@ -52,9 +53,12 @@ NAMES = {
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
-            r"|\bneed to (do|prepare)\b|\bbefore you (come|get|arrive)\b",
+            r"|\bneed to (do|prepare)\b|\b(should|must|shall) i\b|\bdo i (need|have) to\b|\bbefore you (come|get|arrive)\b",
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
+# "So that's Thursday, right?" The whole thing is a check, with no other question riding on it.
+IS_THAT_RIGHT = re.compile(r"\b(right|correct|yes|yeah|okay|ok)\W*\?|\b(did you say|is it|is that|was it|was that|you said)\b")
+CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|afternoon|arvo) or\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
@@ -74,9 +78,9 @@ def asked_for(text, said, job=None):
     if CHECKING.search(s):
         mentioned = _mentioned(s)
         if job:
-            right = set() if re.search(r"\bor\b", s) else facts_in(text, job)      # "fourteen or forty?" is a question, not a check
+            right = set() if CHOICE.search(_numbers_as_digits(s)) else facts_in(text, job)
             exact |= mentioned - right
-            if not exact and mentioned & right & said and "?" in s:
+            if not exact and mentioned & right & said and IS_THAT_RIGHT.search(s) and _all_right(s, job):
                 return "right"
         elif not exact:
             exact = mentioned & said
@@ -86,6 +90,11 @@ def asked_for(text, said, job=None):
     if LOST.search(s) or words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
         return "vague"
     return None
+
+
+def _all_right(s, job):
+    numbers = {int(n) for n in re.findall(r"\d+", _numbers_as_digits(s))}
+    return numbers <= {job.price, job.number, job.clock} and {d for d in DAYS if d.lower() in s} <= {job.day}
 
 
 def _mentioned(s):
@@ -121,7 +130,7 @@ class Dave:
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
         self._louder = self._plain = self._cut_ins = self._remarks = 0
         self._lost_place = self._leaving = self._tried_to_leave = False
-        self._asked, self._started = None, clock()
+        self._asked, self._started, self._told_them = None, clock(), False
 
     # Lines with no model in them
 
@@ -170,10 +179,8 @@ class Dave:
     async def _decide(self, text):
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
-        if IS_HE_REAL.search(text.lower()):                     # always answered, whatever else they ask
-            yield Line("Yeah, I'm an AI character, mate, for practising phone calls.")
-            if not isinstance(asked, list):
-                return
+        if IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them):     # always answered, whatever else they ask
+            yield Line(AI)
         if out_of_time or GOODBYE.search(text.lower()):
             for fact in [f for f in FACTS if f in unsaid or isinstance(asked, list) and f in asked]:
                 yield self._plainly(fact, None)
@@ -256,6 +263,7 @@ class Dave:
                 self.history.append({"role": "user", "content": self._asked})
             self.history.append({"role": "assistant", "content": text})
             self.said |= facts_in(text, self.job)
+            self._told_them = self._told_them or AI in text
             self._last = self._lines or self._last
         if text or not cut:
             self._lost_place = cut

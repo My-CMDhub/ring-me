@@ -55,6 +55,7 @@ STREET_NAMES = [s.split()[0].lower() for s in STREETS]
 LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half an|a couple of) hours?\b|\b(?:straight|right) over\b|"
                    r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b|"
                    # Taking a fact back, or letting them off something.
+                   r"\bsince\b|\bbe (?:at )?home\b|\bnothing else\b|\bdon't (?:buy|touch|move|bring|prepare|turn|shut|put|leave|clear|have|get)\b|"
                    r"\bleave (?:it|them) (?:there|where)\b|\bno need\b|\bdon't (?:need|have) to\b|\bnot right\b|\bthat's wrong\b|"
                    # He's an AI character and never says otherwise.
                    r"\b(?:real|actual) (?:person|human|bloke|plumber)\b|\bnot an? (?:ai|robot|bot|machine)\b|\bi'm human\b")
@@ -189,6 +190,8 @@ def wrong_claims(text, job):
     bad += [n for n in STREET_NAMES if n != job.street.split()[0].lower() and re.search(rf"\b{n}\b", s)]
     if ORDERS.search(s) and not says_task(text, job.task):
         bad.append("an order that isn't the task")
+    if re.search(rf"\b(?:no|not|don't|forget|never)\b[^.!?]*\b(?:{TASK_WORDS[job.task][0]})\b", s):
+        bad.append("not to do the task")
     if re.search(r"[^\x00-\u024f\u2000-\u206f]", text):        # the model once wrote a few words of Chinese spam
         bad.append("not English")
     return bad + [t for t in TASKS if t != job.task and says_task(text, t)]
