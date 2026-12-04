@@ -33,6 +33,8 @@ def test_no_two_facts_in_a_job_can_be_confused_as_the_same_number():
     "Clear the gear out from under the sink, would ya?",
     "Quarter past, mate! Quarter past four!",
     "It's just down the street from my last job.",
+    "Thursday arvo, quarter past four—one-eighty all up.",
+    "Quarter past four – a hundred and eighty.",
 ])
 def test_right_facts_pass_however_he_says_them(line):
     assert wrong_claims(line, JOB) == []

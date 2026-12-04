@@ -73,6 +73,8 @@ def test_vague(text):
     ("So that's Tuesday, right?", ["day"]),
     ("Quarter past four or quarter to four?", ["time"]),
     ("Morning or afternoon?", ["time"]),
+    ("Two hundred is too much, can you do one fifty?", ["price"]),
+    ("Can you do it for one hundred?", ["price"]),
 ])
 def test_exact(text, facts):
     assert asked_for(text, set(FACTS)) == facts
@@ -228,6 +230,26 @@ def test_a_task_the_job_does_not_have_is_caught_too():
 def test_stage_directions_and_quote_marks_are_not_read_out():
     d = dave('*shouts over the saw* "Yeah mate, Thursday arvo, quarter past four." (laughs)')
     assert [l.text for l in talk(d, "My tap is leaking.")] == ["Yeah mate, Thursday arvo, quarter past four."]
+
+
+def test_shouting_is_not_spelled_out_letter_by_letter():
+    d = dave("Thursday arvo, quarter past four. OI SHANE, HOLD THAT! I'm an AI, mate.")
+    assert " ".join(l.text for l in talk(d, "My tap is leaking.")) == \
+        "Thursday arvo, quarter past four. Oi shane, hold that! I'm an AI, mate."
+
+
+def test_a_short_first_sentence_is_spoken_without_waiting_for_the_next():
+    d = dave("Yeah, no worries. Thursday arvo, quarter past four. Ta. Cheers for that, mate.")
+    assert [l.text for l in talk(d, "My tap is leaking.")] == \
+        ["Yeah, no worries.", "Thursday arvo, quarter past four.", "Ta. Cheers for that, mate."]
+
+
+def test_the_model_is_told_which_facts_are_old_news():
+    d = dave(FIRST, "It'll be a hundred and eighty all up.")
+    talk(d, "My tap is leaking."); talk(d, "Okay.")
+    now = d.model.asked[1][-1]["content"]
+    new, old = now.split("ALREADY SAID")
+    assert "hundred and eighty" in new and "Thursday" not in new and "Thursday" in old
 
 
 def test_the_model_failing_means_code_says_it():

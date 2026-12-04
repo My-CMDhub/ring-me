@@ -55,7 +55,7 @@ ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
 
 def _numbers_as_digits(text):
     """'one eighty' and 'a hundred and eighty' -> 180, 'quarter to four' and '3:45' -> 345. A lone 'one' stays a word."""
-    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.lower().replace("’", "'").replace("-", " "))
+    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.lower().replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
     out, i = [], 0
     while i < len(words):
         start, total, parts = i, 0, 0

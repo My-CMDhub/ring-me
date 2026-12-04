@@ -26,12 +26,13 @@ NEXT = (("day", "time"), ("price",), ("address",), ("task",))
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
 distracted. The caller has a job for you, usually a leaking tap, and you're fitting them in.
-Write only the words Dave says next: one or two short spoken sentences, 28 words at most. No stage directions.
+Write only the words Dave says next: start with a sentence of two to four words, then one or \
+two short spoken sentences, 28 words at most in all. No stage directions.
 Talk like a tradie: arvo, mate, yeah nah, no worries, reckon. Now and then shout a few words to a workmate in the middle.
 You never slow down, teach, spell things out or help with English.
 You know only what is under FACTS. Never say any other day, time, price, number, street or place, never say today or tomorrow, \
 and never ask them to do or get ready anything that isn't there. Write numbers as words.
-If they ask about something else, you don't know: Maya in the office will. If they ask whether you're real, say you're an AI \
+If they ask about anything else, how to pay included, you don't know: Maya in the office will. If they ask whether you're real, say you're an AI \
 character for practising phone calls, then carry on. If someone is in danger, tell them to hang up and ring emergency services."""
 
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm didn't did not don't "
@@ -79,6 +80,8 @@ def _mentioned(s):
     for n in map(int, re.findall(r"\d+", digits)):
         if n in NUMBERS:
             found.add("address")
+        elif "hundred" in s or re.search(r"\$|\b(dollars|bucks|too much|expensive|cheaper)\b", s):
+            found.add("price")
         elif n % 100 in (0, 15, 30, 45) and n // 100 in range(1, 13) and n not in PRICES:
             found.add("time")
         elif 100 <= n < 300:
@@ -200,12 +203,12 @@ class Dave:
         return fixed if good else ""
 
     def _prompt(self, text, goal):
-        facts = "\n".join(f"- {plain(self.job, f)}" for f in FACTS if f in self.said or f in goal)
-        now = f"FACTS:\n{facts or '- none yet'}\n"
-        now += f"Work these into what you say now, quickly and in passing: {', '.join(goal)}." if goal else \
-            "They've heard everything. Answer in a few words."
+        new, old = (" ".join(plain(self.job, f) for f in FACTS if f in some) or "none" for some in (goal, self.said - set(goal)))
+        now = f"FACTS to work into what you say now, quickly and in passing: {new}\n" if goal else \
+            "They've heard every fact. Answer in a few words.\n"
         if self._lost_place:
-            now += " They talked over you and you lost your place, so start by finding it."
+            now += "They talked over you and you lost your place, so start by finding it.\n"
+        now += f"FACTS you have ALREADY SAID, so don't say them again unless they ask: {old}"
         return [{"role": "system", "content": PERSONA}, *self.history[-12:], {"role": "user", "content": text},
                 {"role": "system", "content": now}]
 
@@ -224,18 +227,21 @@ class Dave:
 
 
 def clean(text):
-    """Only what should be read out: no stage directions, quote marks or markdown."""
-    return re.sub(r"\s+", " ", re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]|[\"“”*_#]", " ", text)).strip()
+    """Only what should be read out: no stage directions, quote marks or markdown, and no capitals for the voice to spell."""
+    text = re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]|[\"“”*_#]", " ", text)
+    text = re.sub(r"\b(?!AI\b)[A-Z]{2,}\b", lambda m: m[0].lower(), re.sub(r"\s+", " ", text).strip())
+    return re.sub(r"(^|[.!?] )([a-z])", lambda m: m[1] + m[2].upper(), text)
 
 
 async def sentences(pieces):
     """The model's words as whole sentences, so the first can be spoken while the rest is being written."""
-    waiting = ""
+    waiting, shortest = "", 6                                   # a quick "Yeah, no worries." buys time for the rest
     async for piece in pieces:
         waiting += piece
-        while m := re.match(r"(.{20,}?[.!?]+[\"”')]*)\s+", waiting, re.S):
+        while m := re.match(rf"(.{{{shortest},}}?[.!?]+[\"”')]*)\s+", waiting, re.S):
             if clean(m[1]):
                 yield clean(m[1])
+                shortest = 20
             waiting = waiting[m.end():]
     if clean(waiting):
         yield clean(waiting)
