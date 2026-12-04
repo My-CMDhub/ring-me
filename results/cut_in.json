@@ -1,0 +1,159 @@
+{
+ "what": "Local voice detector on synthetic speech at phone quality. The time is from first sound to hold, without the network or a real phone.",
+ "when": "2026-12-05T02:32+11:00",
+ "voices": [
+  "Krishna, slight Indian accent",
+  "Justin, Singaporean accent",
+  "Eleanor"
+ ],
+ "cut_ins": [
+  "Wait, sorry, what number?",
+  "Sorry, what time?",
+  "No, stop.",
+  "Excuse me, which street?",
+  "Hang on, what day?",
+  "What was the price?"
+ ],
+ "listening_noises": [
+  "Mm-hmm.",
+  "Yeah.",
+  "Okay.",
+  "Uh-huh.",
+  "Right.",
+  "Yeah, yeah."
+ ],
+ "settings": [
+  {
+   "strictness": 3,
+   "sure_after_slices": 8,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 160,
+   "slowest_ms": 320,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 3,
+   "sure_after_slices": 10,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 200,
+   "slowest_ms": 360,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 3,
+   "sure_after_slices": 12,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 240,
+   "slowest_ms": 400,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 3,
+   "sure_after_slices": 15,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 16,
+   "median_ms": 300,
+   "slowest_ms": 1000,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 17
+  },
+  {
+   "strictness": 3,
+   "sure_after_slices": 18,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 14,
+   "median_ms": 360,
+   "slowest_ms": 1060,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 14
+  },
+  {
+   "strictness": 3,
+   "sure_after_slices": 22,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 11,
+   "median_ms": 440,
+   "slowest_ms": 1140,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 9
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 8,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 160,
+   "slowest_ms": 320,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 10,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 200,
+   "slowest_ms": 360,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 12,
+   "cut_ins": 18,
+   "held": 18,
+   "held_within_500_ms": 18,
+   "median_ms": 240,
+   "slowest_ms": 400,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 15,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 17,
+   "median_ms": 300,
+   "slowest_ms": 460,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 18
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 18,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 14,
+   "median_ms": 360,
+   "slowest_ms": 1060,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 17
+  },
+  {
+   "strictness": 2,
+   "sure_after_slices": 22,
+   "cut_ins": 18,
+   "held": 17,
+   "held_within_500_ms": 13,
+   "median_ms": 440,
+   "slowest_ms": 1140,
+   "listening_noises": 18,
+   "listening_noises_that_also_held_him": 12
+  }
+ ]
+}

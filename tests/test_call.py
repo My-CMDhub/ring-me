@@ -438,3 +438,20 @@ def test_words_said_before_a_character_comes_on_are_not_taken_as_an_answer_to_th
         await s.said("dave here"); await s.dg.turn("my tap leaks"); await s.phone.ended.wait()
     Scene(tmp_path, [notice, dave]).play(scene)
     assert dave.asked == ["my tap leaks"]
+
+
+def test_cutting_in_with_a_voice_that_dips_also_stops_him_within_half_a_second(tmp_path):
+    from tests.test_vad import dipping
+    actor = Actor(" ".join(["word"] * 50), "ok then")
+    took = []
+
+    async def scene(s):
+        await s.said("hello there"); await s.dg.turn("tell me")
+        await s.until(s.voice_now); await asyncio.sleep(0.5)
+        start = len(s.phone.said)
+        s.phone.say(dipping())
+        await s.until(lambda: not s.voice_now(), 2)
+        took.append((len(s.phone.said) - start) * 20)
+        await s.dg.turn("wait what day"); await s.phone.ended.wait()
+    Scene(tmp_path, [actor]).play(scene)
+    assert took[0] <= 500

@@ -15,30 +15,22 @@ import binascii
 import json
 import logging
 import re
-import struct
 import time
 from contextlib import aclosing
 from dataclasses import dataclass
 
-import webrtcvad
-
-from line.mixer import ULAW, Mixer
+from line.mixer import Mixer
 from line.spend import OverBudget
+from line.vad import VoiceDetector
 
 log = logging.getLogger(__name__)
 TICK = 0.02
-# Calibration for real phones: how loud counts as a voice, and how much of it makes Dave hold his tongue.
-LOUD_ENOUGH = 400           # average level of a slice, out of 32768
-HOLD_AFTER = 18             # slices of voice, 360 ms: the rest of the half second is for the network
-LET_GO_AFTER = 40           # slices of quiet, 800 ms, with no real words: it was "mm-hm" or a cough
+LET_GO_AFTER = 20           # slices of quiet, 400 ms, with no real words: it was "mm-hm" or a cough, so he carries on
 LONGEST_HOLD = 2.5          # seconds: a telly can't keep him silent, and neither can a caller whose sound stops arriving
 LONGEST_TURN = 20           # seconds of "still talking" before we stop believing it
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
                        "good great cool nice fine thanks gotcha".split())
-PCM = [0] * 256
-for _v in range(32767, -32769, -1):
-    PCM[ULAW[_v + 32768]] = _v
 
 
 @dataclass(frozen=True)
@@ -64,9 +56,8 @@ class Call:
         self._reply, self._who, self._stoppable, self._cut = None, cast[0], True, False
         self._words, self._queued_ms = [], 0
         self._caller_since = None                               # when they started talking, if they still are
-        self._voiced = self._quiet = 0
+        self._detector = VoiceDetector()
         self._held = None                                       # when he held his tongue, until the caller is quiet again
-        self._vad = webrtcvad.Vad(3)
         self._began = time.monotonic()
         self.events = []                                        # (seconds into the call, what happened, words)
 
@@ -131,21 +122,16 @@ class Call:
             await self._ears.hear(sound)
 
     def _listen_for_a_voice(self, sound):
-        if len(sound) != 160:
-            return
-        pcm = [PCM[b] for b in sound]
-        voice = sum(map(abs, pcm)) / 160 > LOUD_ENOUGH and self._vad.is_speech(struct.pack("<160h", *pcm), 8000)
-        self._voiced = min(self._voiced + 1, 2 * HOLD_AFTER) if voice else max(0, self._voiced - 1)
-        self._quiet = 0 if voice else self._quiet + 1
+        self._detector.hear(sound)
         if not self._can_be_stopped():
             self._held = None
         elif self._mixer.paused:
-            if self._quiet >= LET_GO_AFTER:
+            if self._detector.quiet_for >= LET_GO_AFTER:
                 self._carry_on()
-        elif self._voiced >= HOLD_AFTER and self._mixer.talking and not self._held:
+        elif self._detector.sure and self._mixer.talking and not self._held:
             self._mixer.paused, self._held = True, time.monotonic()         # hold now; the words decide whether he stops for good
             self._note("holds")
-        elif self._voiced == 0:
+        elif self._detector.quiet_for:
             self._held = None
 
     def _carry_on(self):

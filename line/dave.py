@@ -64,7 +64,7 @@ IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
-QUESTION = re.compile(r"\?|^(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
+QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
 def asked_for(text, said, job=None):

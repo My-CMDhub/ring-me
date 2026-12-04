@@ -1,0 +1,603 @@
+{
+ "what": "One whole call: real Deepgram Flux, gpt-5.6-luna and Cartesia sonic-3, through the real web door, from a pretend phone.",
+ "not_tested": "A real phone, the phone network, a real person, or how it sounds.",
+ "when": "2026-12-05T02:35+11:00",
+ "length_s": 148.5,
+ "outcome_twiml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup /></Response>",
+ "cost_usd": 0.1785,
+ "job": {
+  "day": "Saturday",
+  "part": "morning",
+  "hour": 7,
+  "minute": 30,
+  "price": 260,
+  "number": 13,
+  "street": "Banksia Court",
+  "task": "have the receipt for the old tap ready"
+ },
+ "level": 2,
+ "marks": {
+  "day": "right",
+  "time": "right",
+  "price": "wrong",
+  "address": "right",
+  "task": "right"
+ },
+ "answers_as_heard_by_deepgram": {
+  "day": "He said Saturday.",
+  "time": "Seven thirty.",
+  "price": "I think it was one hundred and forty dollars.",
+  "address": "Thirteen Banksia Court.",
+  "task": "He wants me to have the receipt for the old tab ready."
+ },
+ "seconds_from_the_caller_finishing_to_a_voice_starting": [
+  {
+   "said": "Hello, my kitchen tap is leaking. Can you come and fix it, please?",
+   "seconds": 2.36
+  },
+  {
+   "said": "What?",
+   "seconds": 0.59
+  },
+  {
+   "said": "Sorry, I cannot hear you.",
+   "seconds": 0.8
+  },
+  {
+   "said": "Sorry, what time did you say?",
+   "seconds": 0.73
+  },
+  {
+   "said": "And what day?",
+   "seconds": 0.78
+  },
+  {
+   "said": "Okay. How long have you been a plumber?",
+   "seconds": 1.98
+  },
+  {
+   "said": "Okay, good.",
+   "seconds": 0.48
+  },
+  {
+   "said": "Okay, thank you.",
+   "seconds": 0.74
+  },
+  {
+   "said": "Sorry, what do I need to do?",
+   "seconds": 0.74
+  },
+  {
+   "said": "Okay, thank you very much.",
+   "seconds": 0.62
+  },
+  {
+   "said": "He said Saturday.",
+   "seconds": 0.84
+  },
+  {
+   "said": "Seven thirty, in the morning.",
+   "seconds": 0.67
+  },
+  {
+   "said": "I think it was one hundred and forty dollars.",
+   "seconds": 0.94
+  },
+  {
+   "said": "thirteen Banksia Court.",
+   "seconds": 1.12
+  },
+  {
+   "said": "He wants me to have the receipt for the old tap ready.",
+   "seconds": 0.85
+  }
+ ],
+ "median_s": 0.78,
+ "cutting_in": [
+  {
+   "said": "Mm-hmm.",
+   "silent_after_s": 0.12,
+   "then": "carries on"
+  },
+  {
+   "said": "Wait, sorry, what was the number of the house?",
+   "silent_after_s": 0.12,
+   "then": "cut off after"
+  }
+ ],
+ "site_noise": {
+  "slices_while_dave_is_on": 4705,
+  "missing": 0
+ },
+ "caller": [
+  {
+   "said": "Hello, my kitchen tap is leaking. Can you come and fix it, please?",
+   "when": "after",
+   "starts": 15.0,
+   "ends": 18.98
+  },
+  {
+   "said": "What?",
+   "when": "after",
+   "starts": 31.36,
+   "ends": 31.62
+  },
+  {
+   "said": "Sorry, I cannot hear you.",
+   "when": "after",
+   "starts": 42.46,
+   "ends": 44.56
+  },
+  {
+   "said": "Sorry, what time did you say?",
+   "when": "after",
+   "starts": 50.72,
+   "ends": 51.72
+  },
+  {
+   "said": "And what day?",
+   "when": "after",
+   "starts": 56.08,
+   "ends": 56.58
+  },
+  {
+   "said": "Okay. How long have you been a plumber?",
+   "when": "after",
+   "starts": 61.04,
+   "ends": 62.84
+  },
+  {
+   "said": "Mm-hmm.",
+   "when": 1.0,
+   "starts": 65.88,
+   "ends": 68.7
+  },
+  {
+   "said": "Okay, good.",
+   "when": "after",
+   "starts": 75.3,
+   "ends": 76.62
+  },
+  {
+   "said": "Wait, sorry, what was the number of the house?",
+   "when": 1.2,
+   "starts": 78.38,
+   "ends": 79.96
+  },
+  {
+   "said": "Okay, thank you.",
+   "when": "after",
+   "starts": 86.86,
+   "ends": 87.5
+  },
+  {
+   "said": "Sorry, what do I need to do?",
+   "when": "after",
+   "starts": 94.62,
+   "ends": 96.22
+  },
+  {
+   "said": "Okay, thank you very much.",
+   "when": "after",
+   "starts": 102.54,
+   "ends": 104.0
+  },
+  {
+   "said": "He said Saturday.",
+   "when": "after",
+   "starts": 113.14,
+   "ends": 113.88
+  },
+  {
+   "said": "Seven thirty, in the morning.",
+   "when": "after",
+   "starts": 117.94,
+   "ends": 120.18
+  },
+  {
+   "said": "I think it was one hundred and forty dollars.",
+   "when": "after",
+   "starts": 125.18,
+   "ends": 127.06
+  },
+  {
+   "said": "thirteen Banksia Court.",
+   "when": "after",
+   "starts": 133.14,
+   "ends": 134.4
+  },
+  {
+   "said": "He wants me to have the receipt for the old tap ready.",
+   "when": "after",
+   "starts": 138.86,
+   "ends": 141.04
+  }
+ ],
+ "events": [
+  {
+   "at": 1.07,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 8.79,
+   "what": "said",
+   "words": "This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. Putting you through."
+  },
+  {
+   "at": 9.04,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 13.48,
+   "what": "said",
+   "words": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?"
+  },
+  {
+   "at": 17.34,
+   "what": "caller",
+   "words": "Hello. My kitchen tap is leaking."
+  },
+  {
+   "at": 18.3,
+   "what": "cut off after",
+   "words": ""
+  },
+  {
+   "at": 19.43,
+   "what": "caller",
+   "words": "Can you come and fix it, please?"
+  },
+  {
+   "at": 21.34,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 29.82,
+   "what": "said",
+   "words": "Yeah mate, no worries, reckon I can sort that. I can squeeze you in Saturday morning, say half past seven. Hang on. Mick! Nah, the other ladder! Sorry mate."
+  },
+  {
+   "at": 31.98,
+   "what": "caller",
+   "words": "What?"
+  },
+  {
+   "at": 32.21,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 40.62,
+   "what": "said",
+   "words": "Yeah mate, no worries, reckon I can sort that. I can squeeze you in Saturday morning, say half past seven. Hang on. Mick! Nah, the other ladder! Sorry mate."
+  },
+  {
+   "at": 43.26,
+   "what": "caller",
+   "words": "Sorry?"
+  },
+  {
+   "at": 43.49,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 43.9,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 44.23,
+   "what": "cut off after",
+   "words": "Yeah mate,"
+  },
+  {
+   "at": 45.1,
+   "what": "caller",
+   "words": "I cannot hear you."
+  },
+  {
+   "at": 45.36,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 49.44,
+   "what": "said",
+   "words": "Yeah mate, no worries, reckon I can sort that. I can squeeze you in Saturday morning, say half past seven."
+  },
+  {
+   "at": 52.22,
+   "what": "caller",
+   "words": "Sorry. What time did you say?"
+  },
+  {
+   "at": 52.45,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 55.1,
+   "what": "said",
+   "words": "Seven thirty. That's half past seven."
+  },
+  {
+   "at": 57.1,
+   "what": "caller",
+   "words": "And what day?"
+  },
+  {
+   "at": 57.36,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 59.68,
+   "what": "said",
+   "words": "Saturday, mate. Saturday morning."
+  },
+  {
+   "at": 61.98,
+   "what": "caller",
+   "words": "Okay."
+  },
+  {
+   "at": 62.22,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 62.22,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 62.47,
+   "what": "cut off after",
+   "words": ""
+  },
+  {
+   "at": 63.34,
+   "what": "caller",
+   "words": "long have you been a plumber?"
+  },
+  {
+   "at": 64.82,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 66.0,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 68.52,
+   "what": "carries on",
+   "words": ""
+  },
+  {
+   "at": 68.52,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 68.76,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 69.12,
+   "what": "carries on",
+   "words": ""
+  },
+  {
+   "at": 69.13,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 74.33,
+   "what": "said",
+   "words": "Yeah mate, been plumbing years, flat out. That's two hundred and sixty all up, for your job. Mick! Hold that ladder, would ya!"
+  },
+  {
+   "at": 76.3,
+   "what": "caller",
+   "words": "Okay."
+  },
+  {
+   "at": 76.54,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 77.08,
+   "what": "carries on",
+   "words": ""
+  },
+  {
+   "at": 77.1,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 78.5,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 78.94,
+   "what": "cut off after",
+   "words": "Beauty. So you're at thirteen"
+  },
+  {
+   "at": 80.54,
+   "what": "caller",
+   "words": "Wait. Sorry. What was the number of the house?"
+  },
+  {
+   "at": 80.8,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 85.11,
+   "what": "said",
+   "words": "Number thirteen. That's thirteen Banksia Court."
+  },
+  {
+   "at": 87.98,
+   "what": "caller",
+   "words": "Okay. Thank you."
+  },
+  {
+   "at": 88.24,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 93.45,
+   "what": "said",
+   "words": "Too easy, mate. Oh, and one more thing! Just have the receipt for the old tap ready, yeah? That's all I need."
+  },
+  {
+   "at": 96.7,
+   "what": "caller",
+   "words": "Sorry. What do I need to do?"
+  },
+  {
+   "at": 96.96,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 101.61,
+   "what": "said",
+   "words": "Before I get there, you'll need to have the receipt for the old tap ready."
+  },
+  {
+   "at": 104.38,
+   "what": "caller",
+   "words": "Okay. Thank you very much."
+  },
+  {
+   "at": 104.62,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 107.58,
+   "what": "said",
+   "words": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!"
+  },
+  {
+   "at": 107.84,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 112.01,
+   "what": "said",
+   "words": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?"
+  },
+  {
+   "at": 114.46,
+   "what": "caller",
+   "words": "He said Saturday."
+  },
+  {
+   "at": 114.72,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 116.34,
+   "what": "said",
+   "words": "Lovely. What time?"
+  },
+  {
+   "at": 119.34,
+   "what": "caller",
+   "words": "Seven thirty."
+  },
+  {
+   "at": 119.59,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 119.86,
+   "what": "holds",
+   "words": ""
+  },
+  {
+   "at": 120.3,
+   "what": "cut off after",
+   "words": "Yep."
+  },
+  {
+   "at": 120.62,
+   "what": "caller",
+   "words": "in the morning."
+  },
+  {
+   "at": 120.85,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 124.11,
+   "what": "said",
+   "words": "Sorry, I'm just writing it up. And the price?"
+  },
+  {
+   "at": 127.74,
+   "what": "caller",
+   "words": "I think it was one hundred and forty dollars."
+  },
+  {
+   "at": 128.0,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 132.23,
+   "what": "said",
+   "words": "Hmm, no. It's two hundred and sixty. What address?"
+  },
+  {
+   "at": 135.26,
+   "what": "caller",
+   "words": "Thirteen Banksia Court."
+  },
+  {
+   "at": 135.52,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 137.7,
+   "what": "said",
+   "words": "Great. And what does he need from you?"
+  },
+  {
+   "at": 141.66,
+   "what": "caller",
+   "words": "He wants me to have the receipt for the old tab ready."
+  },
+  {
+   "at": 141.89,
+   "what": "voice starts",
+   "words": ""
+  },
+  {
+   "at": 147.89,
+   "what": "said",
+   "words": "Perfect. All booked in. If you can't hear Dave, ask him for the exact bit you missed. Bye!"
+  }
+ ]
+}

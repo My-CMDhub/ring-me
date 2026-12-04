@@ -356,3 +356,19 @@ def test_no_money_means_no_request_to_the_model(tmp_path):
 def test_warming_up_never_breaks_a_call(tmp_path):
     asyncio.run(model(tmp_path, lambda r: httpx.Response(500, json={})).warm())
     asyncio.run(model(tmp_path, lambda r: stream("ok"), limit=0).warm())
+
+
+# Deepgram doesn't always write the question mark. These are transcripts from the first whole call with real voices.
+
+@pytest.mark.parametrize("text", ["Okay. How long have you been a plumber", "Good. Do you take card", "Right, can you bring a washer"])
+def test_a_question_without_its_question_mark_is_still_a_question(text):
+    d = dave("Been plumbing donkey's years, mate.")
+    assert "donkey" in talk(d, text)[0].text
+    assert len(d.model.asked) == 1
+
+
+@pytest.mark.parametrize("text, said, wanted", [("And what day?", {"day"}, ["day"]), ("Sorry. What time did you say?", {"time"}, ["time"]),
+                                                ("Wait. Sorry. What was the number of the house?", {"address"}, ["address"]),
+                                                ("Sorry. I cannot hear you.", set(), "vague"), ("What?", set(), "vague")])
+def test_real_transcripts_are_read_right(text, said, wanted):
+    assert asked_for(text, said, JOB) == wanted
