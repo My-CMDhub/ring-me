@@ -43,4 +43,4 @@ def test_repeating_that_he_is_an_ai_does_not_stop_the_call():
     first = " ".join(line.text for line in talk(d, "Are you a real person or AI?"))
     assert first.startswith("Yeah, I'm an AI character") and "Thursday" in first
     again = " ".join(line.text for line in talk(d, "I remember you are an AI character."))
-    assert "AI character" not in again and "hundred and eighty" in again
+    assert "AI character" not in again and "eighty" in again

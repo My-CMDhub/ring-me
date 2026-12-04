@@ -150,10 +150,44 @@ def plain(job, fact, n=0):
         "price": [f"{price}, all up.", f"{hundreds} {rest}. That's {price}.", f"it's {price}."],
         "address": [f"number {number}. That's {number} {job.street}.", f"{number} {job.street}. Number {number}.",
                     f"it's {job.street}, and the number is {number}. {number} {job.street}."],
-        "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}can you {task}?"],
+        "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}you'll need to {task}."],
     }[fact]
     line = lines[n % len(lines)]
     return line[0].upper() + line[1:]
+
+
+GROUPS = (("day", "time"), ("price",), ("address",))            # the order he gives them in; the task comes last, in `plain` words
+
+
+def rough(job, group, n=0):
+    """The facts the way he says them the first time: quick, in passing, as a tradie would."""
+    past = plain(job, "time").split(", ")[1].rstrip(".")
+    part = "arvo" if job.part == "afternoon" else job.part
+    price = plain(job, "price").split(" dollars")[0].lower()
+    where = f"{WORDS[job.number]} {job.street}"
+    lines = {
+        "day": [f"I'll swing by {job.day} {part}, {past}.", f"I can squeeze you in {job.day} {part}, say {past}.",
+                f"Reckon I'll get to you {job.day} {part}, {past}."],
+        "price": [f"It'll be {price}, all up.", f"You're looking at {price}, all up.", f"Call it {price} for the lot."],
+        "address": [f"So you're at {where}, yeah?", f"And I've got you down at {where}.", f"That's {where}, yeah?"],
+    }[group[0]]
+    return lines[n % len(lines)]
+
+
+AGREEING = re.compile(r"\bthat's (?:right|it|correct|the go)\b|\bspot on\b|\bcorrect\b|\bexactly\b|\bdeal\b|\blocked in\b|\bbooked\b|\breal\b|"
+                      r"\bi can do (?:that|it)\b|\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b|\ball up\b|\bdollars\b|\bbucks\b")
+
+
+def not_small_talk(text, job):
+    """Why this can't be small talk: any fact at all, even a true one, or agreeing to something the model can't know is true.
+
+    Four 50-call runs showed why true facts are out too. The model put the right price on another job, and the visit's day on his career.
+    """
+    s = _numbers_as_digits(text)
+    bad = wrong_claims(text, job) + re.findall(r"\d+", s) + AGREEING.findall(s)
+    bad += re.findall(rf"\b(?:{'|'.join([d.lower() for d in DAYS] + list(PART) + STREET_NAMES)}|{ROAD})\b", s)
+    bad += [t for t, words in TASK_WORDS.items() if t == job.task and all(re.search(rf"\b(?:{w})\b", s) for w in words)]
+    return list(dict.fromkeys(bad))
 
 
 def wrong_claims(text, job):
@@ -185,7 +219,7 @@ def wrong_claims(text, job):
     bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, job.number, job.clock)]
     # The price said where a time belongs: "Thursday arvo, one thirty" on a $130 job.
     if job.price % 100 < 60:
-        bad += re.findall(rf"\b(?:day|morning|afternoon|arvo|there|at|around|about|by)(?: ,)? {job.price}\b(?! (?:bucks|dollars|all up))", s)
+        bad += re.findall(rf"\b(?:day|morning|afternoon|arvo|there|(?<!looking )at|around|about|by)(?: ,)? {job.price}\b(?! (?:bucks|dollars|all up))", s)
     bad += LOOSE.findall(s) + re.findall(rf"\b(?:can't|won't|not) (?:do|make|come|be there|on)? ?{job.day.lower()}\b", s)
     bad += [n for n in STREET_NAMES if n != job.street.split()[0].lower() and re.search(rf"\b{n}\b", s)]
     if ORDERS.search(s) and not says_task(text, job.task):

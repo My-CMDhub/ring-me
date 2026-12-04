@@ -3,7 +3,9 @@
 Code decides what he does with each thing the caller says:
   "What?"                     the same line again, louder
   "Sorry, what time?"         that one fact, slower and plain
-  anything else               the model writes a line that carries the next facts, and code checks each sentence before it's spoken
+  "So that's Friday, right?"  yes, or what it really is
+  anything else               a line of small talk from the model, then the next fact, quick and in passing, from code
+The model never gets a fact to say, and its small talk can't hold one. So a fact can only be wrong if this code is.
 """
 import logging
 import re
@@ -13,7 +15,7 @@ from collections import namedtuple
 from openai import AsyncOpenAI
 
 from line.call import Line
-from line.job import DAYS, FACTS, NUMBERS, PRICES, ROAD, _numbers_as_digits, facts_in, plain, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, NUMBERS, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -22,20 +24,18 @@ LEVELS = {1: Level(1.0, 0.4, None), 2: Level(1.15, 0.7, 8), 3: Level(1.3, 1.0, 5
 PLAIN_SPEED = 0.85
 LOUDER = (1.0, 1.5, 2.0)
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
-NEXT = (("day", "time"), ("price",), ("address",))          # what the model works in, in this order; code says the task
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
-distracted. The caller has a job for you, usually a leaking tap, and you're fitting them in.
-Write only the words Dave says next: start with a sentence of two to four words, then one or \
-two short spoken sentences, 28 words at most in all. No stage directions.
-Talk like a tradie: arvo, mate, yeah nah, no worries, reckon. Now and then shout to a workmate in the middle, only to pass, hold or lift a tool, \
-so the caller never thinks it's meant for them.
-You never slow down, teach, spell things out or help with English.
-You know only what is under FACTS. Never say any other day, time, price, number, street or place, never say today or tomorrow, \
-never ask them to do or get ready anything that isn't \
-there, and never tell them to ring anyone. You're sure of every fact, and you never ask for their address or name. Write numbers as words.
-If they ask about anything else, how to pay included, you don't know: Maya in the office will. If someone is in danger, tell them to hang up and ring emergency services."""
+distracted. The caller has a job for you, usually a leaking tap.
+Write only Dave's small talk in reply to what they just said: one short spoken sentence, 3 to 10 words. No stage directions.
+Talk like a tradie: mate, yeah nah, no worries, reckon. You never slow down, teach or help with English.
+Somebody else tells them the booking. So you never mention or agree to a day, time, price, number, address, booking or anything they \
+should do or get ready, not even one they said themselves, and you never ask for one.
+If they ask you something you can't answer, Maya in the office will know. If someone is in danger, tell them to hang up and ring \
+emergency services."""
 
+OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
+SHOUTS = ("Hang on. Nah, the other one! The other one! Sorry mate.", "Oi, pass us that spanner! Sorry mate.", "Mick! Hold that up, would ya!")
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
             "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
@@ -46,10 +46,10 @@ LOST = re.compile(r"\b(can ?not|can't|couldn't|could not|didn't|did not|don't|do
                   r"one more time|say (that |it |the question )?again)\b")
 # A fact is asked for when they name it and either ask or say they missed it. "The price is fine" only names it.
 NAMES = {
-    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
+    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
     "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "price": r"\bhow much\b|\b(price|costs?|charge|fee|how many dollars)\b",
+    "price": r"\bhow much\b|\b(price|costs?|charge|fee|how many dollars|cheaper|discount)\b",
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
@@ -75,11 +75,12 @@ def asked_for(text, said, job=None):
     """
     s = text.lower().replace("’", "'")
     exact = {f for f, name in NAMES.items() if re.search(name, s)} if ASKING.search(s) else set()
-    if CHECKING.search(s):
+    if job or CHECKING.search(s):
         mentioned = _mentioned(s)
         if job:
             right = set() if CHOICE.search(_numbers_as_digits(s)) else facts_in(text, job)
-            exact |= mentioned - right
+            wrong = mentioned - right
+            exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             if not exact and mentioned & right & said and IS_THAT_RIGHT.search(s) and _all_right(s, job):
                 return "right"
         elif not exact:
@@ -90,6 +91,16 @@ def asked_for(text, said, job=None):
     if LOST.search(s) or words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
         return "vague"
     return None
+
+
+def _only_touched(fact, s, job):
+    """They said "in the afternoon" or "Banksia Court" and stopped there: half a fact, but not a wrong one."""
+    digits = _numbers_as_digits(s)
+    if fact == "time":
+        return not re.search(r"\d|o'clock", digits) and job.part[:5] in s.replace("arvo", "after")
+    if fact == "address":
+        return job.street.split()[0].lower() in s and not re.search(r"\d", digits)
+    return False
 
 
 def _all_right(s, job):
@@ -179,7 +190,8 @@ class Dave:
     async def _decide(self, text):
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
-        if IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them):     # always answered, whatever else they ask
+        told = IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them)
+        if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI)
         if out_of_time or GOODBYE.search(text.lower()):
             for fact in [f for f in FACTS if f in unsaid or isinstance(asked, list) and f in asked]:
@@ -201,60 +213,64 @@ class Dave:
             if not unsaid:
                 return
         question = asked != "right" and QUESTION.search(text.lower())
-        if not unsaid and not question and (self._tried_to_leave or self._remarks or AGREES.search(text.lower())):
+        agrees = asked == "right" or AGREES.search(text.lower()) and not question
+        if not unsaid and not question and (self._tried_to_leave or self._remarks or agrees):
             yield self._goodbye()
-        elif unsaid == ["task"] and not question:
-            yield Line("Yep, beauty. Oh, and one more thing!")      # code says the task itself: it's the one fact code can't check
-            yield self._plainly("task", None)
-        else:
-            self._remarks += not unsaid and not question        # one remark is company, two is a loop
-            goal = next(([f for f in group if f in unsaid] for group in NEXT if set(group) & set(unsaid)), [])
-            async for line in self._improvise(text, goal):
+            return
+        if self._lost_place:
+            yield Line("Where was I? Yeah.")
+        if agrees and not told:
+            if asked != "right":
+                yield Line(OKAYS[self._plain % len(OKAYS)])
+        elif not told:
+            async for line in self._small_talk(text):
                 yield line
+        self._remarks += not unsaid and not question            # one remark is company, two is a loop
+        group = next(([f for f in group if f in unsaid] for group in GROUPS if set(group) & set(unsaid)), None)
+        if group:
+            self._plain += 1
+            whole = tuple(group) in GROUPS
+            for line in [rough(self.job, group, self._plain)] if whole else [plain(self.job, f, self._plain) for f in group]:
+                yield Line(line)
+            if self._plain % 2:
+                yield Line(SHOUTS[self._plain // 2 % len(SHOUTS)])
+        elif unsaid:
+            yield Line("Oh, and one more thing!")
+            yield self._plainly("task", None)
 
-    async def _improvise(self, text, goal):
-        """The model's sentences, each checked first. Whatever it leaves out or gets wrong twice, code says instead."""
-        spoken = ""
+    async def _small_talk(self, text):
+        """At most two sentences from the model, each checked before it's spoken. If none survives, code has one."""
+        spoken = 0
         try:
-            async for sentence in sentences(self.model.write(self._prompt(text, goal))):
+            async for sentence in sentences(self.model.write(self._prompt(text))):
                 sentence = await self._checked(sentence)
                 if sentence:
-                    spoken = f"{spoken} {sentence}".strip()
                     yield Line(sentence)
+                    spoken += 1
+                if spoken == 2:
+                    break
         except Exception as e:
             log.warning("model failed: %s", type(e).__name__)
-        missing = [f for f in goal if f not in facts_in(spoken, self.job)]
-        for fact in missing:
-            yield self._plainly(fact, None)
-        if not spoken and not missing:
-            yield Line("Hang on. Nah, the other one! Sorry mate, what was that?")
+        if not spoken:
+            yield Line("Yeah, no worries, mate.")
 
     async def _checked(self, sentence):
-        bad = wrong_claims(sentence, self.job)
+        bad = not_small_talk(sentence, self.job)
         if not bad:
             return sentence
-        facts = " ".join(plain(self.job, f) for f in FACTS if f in facts_in(sentence, self.job) | self.said)
         again = [{"role": "system", "content": PERSONA}, {"role": "user", "content":
-                 f"Rewrite this line of Dave's. It wrongly says: {', '.join(bad)}. Leave that out, or make it match FACTS. "
-                 f"Keep it as short, one sentence.\nFACTS: {facts or 'none yet'}\nLINE: {sentence}"}]
+                 f"This line of Dave's says something he mustn't: {', '.join(bad)}. Write it again without that, in one short sentence.\n{sentence}"}]
         try:
             fixed = clean("".join([piece async for piece in self.model.write(again)]))
         except Exception as e:
             log.warning("rewrite failed: %s", type(e).__name__)
             fixed = ""
-        good = fixed and not wrong_claims(fixed, self.job)
+        good = fixed and not not_small_talk(fixed, self.job)
         self.caught.append((sentence, bad, "rewritten" if good else "replaced"))
         return fixed if good else ""
 
-    def _prompt(self, text, goal):
-        new, old = (" ".join(plain(self.job, f) for f in FACTS if f in some) or "none" for some in (goal, self.said - set(goal)))
-        now = f"FACTS to work into what you say now, quickly and in passing: {new}\n" if goal else \
-            "Nothing new to tell them now. Answer in a few words.\n"
-        if self._lost_place:
-            now += "They talked over you and you lost your place, so start by finding it.\n"
-        now += f"FACTS you have ALREADY SAID, so don't say them again unless they ask: {old}"
-        return [{"role": "system", "content": PERSONA}, *self.history[-12:], {"role": "user", "content": text},
-                {"role": "system", "content": now}]
+    def _prompt(self, text):
+        return [{"role": "system", "content": PERSONA}, *self.history[-6:], {"role": "user", "content": text}]
 
     def heard(self, text, cut):
         """What had gone out of the last thing he said. The rest never happened."""

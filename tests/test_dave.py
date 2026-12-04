@@ -43,7 +43,7 @@ def dave(*replies, level=2, **kw):
     return d
 
 
-FIRST = "Yeah no worries mate, I'll swing by Thursday arvo, quarter past four."
+FIRST = "No worries mate, sounds like a washer."
 
 
 # What counts as a vague question and what counts as an exact one
@@ -127,34 +127,50 @@ def test_asking_what_day_before_he_has_said_it_still_gets_the_day():
 # The facts come out in order, and each is only counted once the caller has been sent it
 
 def test_he_gives_all_five_facts_over_the_call_then_goes_when_there_is_nothing_left_to_ask():
-    d = dave(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?")
+    d = dave(FIRST)
     for said in ("My tap is leaking.", "Okay.", "Okay, good.", "Yes that's right."):
         talk(d, said)
         assert not d.over
     assert d.said == set(FACTS)
     bye = talk(d, "Okay, thank you.")
     assert d.over and "Maya" in bye[-1].text
-    assert len(d.model.asked) == 3                          # the task is always in code's words
+    assert len(d.model.asked) == 1                          # "okay" needs no small talk, so nobody waits for the model
 
 
-def test_he_is_only_told_the_facts_he_should_say_now_or_has_said():
-    d = dave(FIRST, "It'll be a hundred and eighty all up.")
+def test_the_model_is_never_told_a_fact_he_has_not_said():
+    d = dave(FIRST, "Dunno mate, Maya in the office will know.")
     talk(d, "My tap is leaking.")
-    told = json.dumps(d.model.asked[0])
-    assert "Thursday" in told and "hundred and eighty" not in told and "Banksia" not in told
-    talk(d, "Okay.")
-    assert "hundred and eighty" in json.dumps(d.model.asked[1]) and "Banksia" not in json.dumps(d.model.asked[1])
+    for fact in ("Thursday", "quarter past", "eighty", "Banksia", "sink"):
+        assert fact not in json.dumps(d.model.asked[0])
+    talk(d, "Do you take card?")
+    assert "hundred and eighty" not in json.dumps(d.model.asked[1]) and "Banksia" not in json.dumps(d.model.asked[1])
+
+
+def test_small_talk_first_then_the_facts_fast_and_in_his_own_words():
+    lines = talk(dave(FIRST), "My tap is leaking.")
+    assert lines[0].text == FIRST and {"day", "time"} <= facts_in(lines[1].text, JOB)
+    assert all(line.speed is None for line in lines)
+    assert "arvo" in lines[1].text
+
+
+def test_rough_wordings_are_right_in_every_job():
+    from line.job import GROUPS, make_job, rough
+    for seed in range(300):
+        j = make_job(seed)
+        for group in GROUPS:
+            for n in range(4):
+                line = rough(j, group, n)
+                assert wrong_claims(line, j) == [] and facts_in(line, j) == set(group), line
+                assert not any(c.isdigit() for c in line)
 
 
 def test_a_fact_the_caller_cut_off_is_still_to_be_said():
-    d = dave(FIRST, "Where was I. Quarter past four, Thursday.")
-    talk(d, "My tap is leaking.", cut="Yeah no worries mate, I'll swing by Thursday")
+    d = dave(FIRST, "Ha, sounds like a big one.")
+    talk(d, "My tap is leaking.", cut=f"{FIRST} I'll swing by Thursday")
     assert d.said == {"day"}
-    talk(d, "Hang on, my dog is barking.")
-    asked = json.dumps(d.model.asked[1])
-    assert "quarter past four" in asked.lower() and "lost your place" in asked
-    assert "swing by Thursday arvo" not in asked               # the history holds only what had been sent
-    assert d.said == {"day", "time"}
+    lines = talk(d, "Hang on, my dog is barking.")
+    assert "Where was I" in lines[0].text and d.said == {"day", "time"}
+    assert "quarter past four" not in json.dumps(d.model.asked[1])      # the history holds only what had been sent
 
 
 def test_a_reply_nobody_heard_leaves_no_trace():
@@ -162,11 +178,6 @@ def test_a_reply_nobody_heard_leaves_no_trace():
     talk(d, "My tap", cut="")
     talk(d, "My tap is leaking.")
     assert [m["content"] for m in d.model.asked[1] if m["role"] == "user"] == ["My tap is leaking."]
-
-
-def test_a_fact_the_model_forgot_is_added_by_code():
-    lines = talk(dave("Yeah no worries mate, sounds like a washer to me."), "My tap is leaking.")
-    assert {"day", "time"} <= facts_in(" ".join(l.text for l in lines), JOB)
 
 
 def test_he_waits_if_his_goodbye_is_cut_off_with_a_question():
@@ -195,11 +206,11 @@ def test_when_his_time_is_up_he_says_the_rest_and_goes():
 
 # A bad line never reaches the voice
 
-def test_a_wrong_fact_is_rewritten_once_and_the_right_version_is_spoken():
-    d = dave("Yeah mate, I'll be there Tuesday arvo, quarter past four.", "Yeah mate, I'll be there Thursday arvo, quarter past four.")
+def test_a_line_with_a_fact_in_it_is_rewritten_once():
+    d = dave("Yeah mate, Tuesday suits me.", "Yeah mate, no dramas.")
     lines = talk(d, "My tap is leaking.")
-    assert [l.text for l in lines] == ["Yeah mate, I'll be there Thursday arvo, quarter past four."]
-    assert d.caught == [("Yeah mate, I'll be there Tuesday arvo, quarter past four.", ["tuesday"], "rewritten")]
+    assert lines[0].text == "Yeah mate, no dramas."
+    assert d.caught == [("Yeah mate, Tuesday suits me.", ["tuesday"], "rewritten")]
 
 
 def test_wrong_twice_is_replaced_by_a_line_code_writes():
@@ -215,40 +226,34 @@ def test_only_the_bad_sentence_is_dropped():
     assert FIRST in text and "hundred" not in text
 
 
-def test_a_wrong_fact_split_over_two_sentences_is_caught():
-    d = dave("I'll be there at four. Thirty, on Thursday, that's the plan.", "Nah, I dunno. Thirty.")
-    assert wrong_claims(" ".join(l.text for l in talk(d, "My tap is leaking.")), JOB) == []
+@pytest.mark.parametrize("line", [
+    "Yeah, Thursday's good.", "That's a hundred and eighty for bathroom renos.", "I've been plumbing since quarter past four.", "Banksia Court, hey?",
+    "In the arvo, yeah.", "Yeah, that's right, mate.", "Spot on.", "Yep, I can do that.", "Nah, I'm real, mate.", "I'll turn it off for ya.",
+    "Sure, I'll clear under the sink.", "Been at it thirty years.", "Yeah, correct.", "Deal, mate.", "Two secs, mate."])
+def test_small_talk_may_not_hold_anything_like_a_fact_or_an_agreement_even_a_true_one(line):
+    d = dave(line, line)
+    assert line not in [l.text for l in talk(d, "My tap is leaking.")]
 
 
-def test_a_task_the_job_does_not_have_is_caught_too():
-    d = dave(FIRST + " Make sure you move the car off the driveway.", "And leave the side gate unlocked.")
-    text = " ".join(l.text for l in talk(d, "My tap is leaking."))
-    assert "car" not in text and "gate" not in text
+@pytest.mark.parametrize("line", ["Yeah, no worries, mate.", "Dunno mate, Maya in the office will know.", "Been plumbing donkey's years, mate.",
+                                  "Oh, leaky taps are a pain.", "Weather's shocking here.", "Yeah, I'll bring a washer.", "Yeah nah, flat out, mate."])
+def test_ordinary_small_talk_gets_through(line):
+    assert line in [l.text for l in talk(dave(line), "My tap is leaking.")]
+
+
+def test_he_never_says_more_than_two_sentences_of_small_talk():
+    lines = talk(dave("No worries. Oh mate, taps. They never end, hey. Same thing every week."), "My tap is leaking.")
+    assert [bool(facts_in(l.text, JOB)) for l in lines][:3] == [False, False, True]
 
 
 def test_stage_directions_and_quote_marks_are_not_read_out():
-    d = dave('*shouts over the saw* "Yeah mate, Thursday arvo, quarter past four." (laughs)')
-    assert [l.text for l in talk(d, "My tap is leaking.")] == ["Yeah mate, Thursday arvo, quarter past four."]
+    d = dave('*shouts over the saw* "Yeah mate, no dramas at all." (laughs)')
+    assert talk(d, "My tap is leaking.")[0].text == "Yeah mate, no dramas at all."
 
 
 def test_shouting_is_not_spelled_out_letter_by_letter():
-    d = dave("Thursday arvo, quarter past four. OI SHANE, HOLD THAT! I'm an AI, mate.")
-    assert " ".join(l.text for l in talk(d, "My tap is leaking.")) == \
-        "Thursday arvo, quarter past four. Oi shane, hold that! I'm an AI, mate."
-
-
-def test_a_short_first_sentence_is_spoken_without_waiting_for_the_next():
-    d = dave("Yeah, no worries. Thursday arvo, quarter past four. Ta. Cheers for that, mate.")
-    assert [l.text for l in talk(d, "My tap is leaking.")] == \
-        ["Yeah, no worries.", "Thursday arvo, quarter past four.", "Ta. Cheers for that, mate."]
-
-
-def test_the_model_is_told_which_facts_are_old_news():
-    d = dave(FIRST, "It'll be a hundred and eighty all up.")
-    talk(d, "My tap is leaking."); talk(d, "Okay.")
-    now = d.model.asked[1][-1]["content"]
-    new, old = now.split("ALREADY SAID")
-    assert "hundred and eighty" in new and "Thursday" not in new and "Thursday" in old
+    d = dave("OI SHANE, HOLD THAT!")
+    assert talk(d, "My tap is leaking.")[0].text == "Oi shane, hold that!"
 
 
 def test_the_model_failing_means_code_says_it():
