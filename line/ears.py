@@ -64,6 +64,7 @@ class Ears:
         """(event, words so far): StartOfTurn, Update and EndOfTurn, or Reconnected when a turn may have been lost."""
         for drops in range(DROPS_ALLOWED + 1):
             if drops:
+                await self._ws.close()                          # after an Error message it's still open
                 await self._open()
                 yield "Reconnected", ""
             try:

@@ -31,19 +31,27 @@ from line.voice import Voice
 log = logging.getLogger(__name__)
 TOKEN_LASTS = 60            # seconds between the webhook and the socket; Twilio takes about one
 
+A_CALL_COSTS = 0.25         # US dollars, at most: below this we don't start one
+BIGGEST_REQUEST = 64_000    # bytes; Twilio's are about one thousand
+
 TOO_MANY = "Dave's had enough phone calls for one day. Ring him again tomorrow."
+CLOSED = "Dave's phone is off at the moment. Please try again another day."
 SORRY = "Sorry, the line dropped out. Please ring again."
 TIME_UP = "That's all the time we have on this call. Ring again whenever you like."
 
 
 class Notice(Maya):
     """The first words of every call, in Maya's voice. Nobody can talk over them."""
+    WORDS = "This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. Putting you through."
+
     def opening(self):
-        return [Line("This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. "
-                     "Putting you through.", keep_going=True)]
+        return [Line(self.WORDS, keep_going=True)]
+
+    def trouble(self):
+        return self.opening()[0]                # a broken voice doesn't get them past it: they hear it all, or the call ends
 
     def heard(self, text, cut):
-        self.over = True
+        self.over = not cut
 
 
 def make_cast(job, model, level, before):
@@ -58,8 +66,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
     memory = Memory(Path(data) / "calls.db", env["CALLER_HASH_SECRET"])
     model = model or Model(env["OPENAI_API_KEY"], meter)
     public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), site_noise()
-    waiting, ended = {}, {}                         # token -> (call id, when, who rang); call id -> how it ended
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang); call id -> how it ended; call ids
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
 
     async def from_twilio(request):
@@ -83,7 +91,14 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
     @app.post("/voice")
     async def voice(request: Request):
         form = await from_twilio(request)
-        begun = memory.begin(form.get("From", ""))
+        if form.get("CallSid") in answered:         # each call is answered once, so a copied request buys nothing
+            return say(SORRY)
+        if not meter.can_pay(A_CALL_COSTS):
+            log.error("the spend limit is reached: calls are being turned away")
+            return say(CLOSED)
+        answered.add(form.get("CallSid"))
+        # When we ring a tester, the tester is the one being called.
+        begun = memory.begin(form.get("To" if form.get("Direction", "").startswith("outbound") else "From", ""))
         if not begun:
             return say(TOO_MANY)
         now, token = app.state.clock(), secrets.token_urlsafe(24)
@@ -141,7 +156,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             log.info("call %s: %s, level %s, caught %s", begun.id, outcome, begun.level, maya.caught)
             try:
                 await socket.close()
-            except RuntimeError:
+            except (RuntimeError, WebSocketDisconnect):
                 pass                                # they'd already gone
 
     return app

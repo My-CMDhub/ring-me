@@ -168,7 +168,7 @@ def test_a_fact_the_caller_cut_off_is_still_to_be_said():
     d = dave(FIRST, "Ha, sounds like a big one.")
     talk(d, "My tap is leaking.", cut=f"{FIRST} I'll swing by Thursday")
     assert d.said == {"day"}
-    lines = talk(d, "Hang on, my dog is barking.")
+    lines = talk(d, "My dog is barking.")
     assert "Where was I" in lines[0].text and d.said == {"day", "time"}
     assert "quarter past four" not in json.dumps(d.model.asked[1])      # the history holds only what had been sent
 

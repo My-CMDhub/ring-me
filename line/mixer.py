@@ -34,6 +34,10 @@ class Mixer:
     def talking(self):
         return len(self._voice) > 0
 
+    @property
+    def sent_ms(self):
+        return self._sent * 1000 // RATE
+
     def say(self, pcm):
         pcm = self._odd + pcm
         whole = len(pcm) // 2 * 2
@@ -42,7 +46,7 @@ class Mixer:
 
     def stop_talking(self):
         """Drop what hasn't gone out. Returns the milliseconds of this reply that had, and starts the count again."""
-        sent, self._sent = self._sent * 1000 // RATE, 0
+        sent, self._sent = self.sent_ms, 0
         self._voice, self._odd, self.paused = array("h"), b"", False
         return sent
 

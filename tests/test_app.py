@@ -169,9 +169,9 @@ def test_twilio_also_says_sorry_for_a_call_we_know_nothing_about(tmp_path):
 
 def test_the_sixth_call_of_the_day_is_told_so_kindly_and_costs_nothing(tmp_path):
     async def scene(door):
-        for _ in range(A_DAY):
-            assert "<Stream" in (await door.post("/voice")).text
-        r = (await door.post("/voice")).text
+        for i in range(A_DAY):
+            assert "<Stream" in (await door.post("/voice", sid=f"CA{i}")).text
+        r = (await door.post("/voice", sid="CA-sixth")).text
         assert "<Say" in r and "tomorrow" in r and "<Stream" not in r
     run(tmp_path, scene)
 

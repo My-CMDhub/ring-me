@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 TICK = 0.02
 LET_GO_AFTER = 20           # slices of quiet, 400 ms, with no real words: it was "mm-hm" or a cough, so he carries on
 LONGEST_HOLD = 1.5          # seconds: real words arrive sooner than this, so a hum, a telly or a lost line can't keep him silent
+NO_HOLD_FOR = 3             # seconds after a hold that had no words in it: a telly with gaps can't stop him over and over
 LONGEST_TURN = 20           # seconds of "still talking" before we stop believing it
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
@@ -53,11 +54,11 @@ class Call:
         self._ears, self._voice, self._cast, self._mixer = ears, voice, cast, Mixer(noise, cast[0].noise)
         self._limit, self._patience, self._think = limit, patience, think
         self._turns = asyncio.Queue()
-        self._reply, self._who, self._stoppable, self._cut = None, cast[0], True, False
-        self._words, self._queued_ms = [], 0
+        self._reply, self._who, self._cut, self._cut_next = None, cast[0], False, False
+        self._words, self._queued_ms, self._starts = [], 0, []  # _starts: where each line begins, and whether it can be stopped
         self._caller_since = None                               # when they started talking, if they still are
         self._detector = VoiceDetector()
-        self._held = None                                       # when he held his tongue, until the caller is quiet again
+        self._held, self._no_hold_until = None, 0               # when he held his tongue, and how long not to again
         self._began = time.monotonic()
         self.events = []                                        # (seconds into the call, what happened, words)
 
@@ -92,8 +93,10 @@ class Call:
         loop = asyncio.get_running_loop()
         due, was_talking = loop.time(), False
         while True:
-            if self._mixer.paused and self._held and not self._cut and time.monotonic() - self._held > LONGEST_HOLD:
+            if self._held and not self._cut and time.monotonic() - self._held > LONGEST_HOLD:
                 self._carry_on()
+            if self._cut_next:
+                self._cut_him_off()
             talking = self._mixer.talking and not self._mixer.paused
             if talking and not was_talking:
                 self._note("voice starts")
@@ -123,19 +126,15 @@ class Call:
 
     def _listen_for_a_voice(self, sound):
         self._detector.hear(sound)
-        if not self._can_be_stopped():
-            self._held = None
-        elif self._mixer.paused:
-            if self._detector.quiet_for >= LET_GO_AFTER:
+        if self._held:
+            if self._detector.quiet_for >= LET_GO_AFTER or not self._can_be_stopped():
                 self._carry_on()
-        elif self._detector.sure and self._mixer.talking and not self._held:
+        elif self._detector.sure and self._mixer.talking and self._can_be_stopped() and time.monotonic() > self._no_hold_until:
             self._mixer.paused, self._held = True, time.monotonic()         # hold now; the words decide whether he stops for good
             self._note("holds")
-        elif self._detector.quiet_for:
-            self._held = None
 
     def _carry_on(self):
-        self._mixer.paused = False
+        self._mixer.paused, self._held, self._no_hold_until = False, None, time.monotonic() + NO_HOLD_FOR
         self._note("carries on")
 
     async def _take_words(self):
@@ -148,7 +147,8 @@ class Call:
                 elif event == "EndOfTurn":
                     self._caller_since = None
                     if self._can_be_stopped() and self._queued_ms and not wants_the_floor(words):
-                        self._mixer.paused = False
+                        if self._held:
+                            self._carry_on()
                     elif words.strip():
                         self._cut_him_off()
                         self._note("caller", words)
@@ -172,10 +172,14 @@ class Call:
         return self._reply is not None and not self._reply.done()
 
     def _can_be_stopped(self):
-        return self._replying() and self._stoppable
+        """What counts is the line they're hearing, not the one being made."""
+        playing = [can for starts, can in self._starts if starts <= self._mixer.sent_ms]
+        return self._replying() and (not playing or playing[-1])
 
     def _cut_him_off(self):
-        if self._can_be_stopped() and not self._cut:
+        if self._replying() and not self._can_be_stopped():
+            self._cut_next = True                               # as soon as the line nobody can stop is over
+        elif self._replying() and not self._cut:
             self._cut = True
             self._mixer.paused = True                           # nothing more goes out from this moment
             self._reply.cancel()
@@ -252,7 +256,7 @@ class Call:
     async def _say(self, lines, covering=False):
         """Says the lines, tells the character what had gone out, and returns that. One failure is covered, two end the call."""
         self._mixer.stop_talking()
-        self._words, self._queued_ms, self._cut, self._held, self._stoppable = [], 0, False, None, True
+        self._words, self._queued_ms, self._starts, self._cut, self._cut_next, self._held = [], 0, [], False, False, None
         self._reply = asyncio.create_task(self._say_lines(lines))
         try:
             await asyncio.wait([self._reply])
@@ -280,7 +284,7 @@ class Call:
                     line = await asyncio.wait_for(anext(lines), self._think)
                 except StopAsyncIteration:
                     break
-                self._stoppable = not line.keep_going
+                self._starts.append((self._queued_ms, not line.keep_going))
                 await self._say_line(line)
                 said.append(line.text)
         while self._mixer.talking:

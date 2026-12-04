@@ -5,6 +5,7 @@ Prices were read from the providers' own pages on 5 Dec 2026. Where two applied,
 """
 import fcntl
 import json
+import math
 from pathlib import Path
 
 LIMIT = 3.00                        # US dollars, in total, over the life of the file
@@ -31,23 +32,29 @@ def speech_cost(seconds):
 
 class Meter:
     def __init__(self, path, limit=LIMIT):
-        self.path, self.limit = Path(path), limit
+        if not math.isfinite(limit):
+            raise ValueError("the spend limit has to be a number")
+        self.path, self.limit = Path(path).resolve(), limit
+
+    def _read(self):
+        if not self.path.exists():
+            return {}
+        try:
+            return json.loads(self.path.read_text())
+        except ValueError:
+            raise OverBudget(f"{self.path} is damaged, so the total is unknown") from None
 
     def _change(self, kind, usd):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "a+") as f:            # the lock also holds between separate programs
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0)
-            text = f.read()
-            try:
-                spent = json.loads(text) if text else {}
-            except ValueError:
-                raise OverBudget(f"{self.path} is damaged, so the total is unknown") from None
+        with open(self.path.with_suffix(".lock"), "w") as lock:     # also holds between separate programs
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            spent = self._read()
             if usd > 0 and sum(spent.values()) + usd > self.limit + 1e-9:
                 raise OverBudget(f"{kind} needs ${usd:.4f}, ${sum(spent.values()):.4f} of ${self.limit:.2f} is spent")
             spent[kind] = round(spent.get(kind, 0) + usd, 8)
-            f.truncate(0)
-            f.write(json.dumps(spent))
+            new = self.path.with_suffix(".new")
+            new.write_text(json.dumps(spent))
+            new.replace(self.path)                                  # all or nothing, so a full disk can't empty the count
 
     def charge(self, kind, usd):
         self._change(kind, usd)
@@ -57,4 +64,10 @@ class Meter:
 
     @property
     def total(self):
-        return sum(json.loads(self.path.read_text()).values()) if self.path.exists() else 0.0
+        return sum(self._read().values())
+
+    def can_pay(self, usd):
+        try:
+            return self.total + usd <= self.limit
+        except OverBudget:
+            return False

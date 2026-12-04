@@ -14,6 +14,9 @@ A_DAY = 5                   # calls each, a day
 EVERYONE_A_DAY = 40         # calls in total, a day: the most a busy day can cost. A day is a UTC day.
 WITHHELD = "withheld"       # everyone who hides their number is one caller, so hiding it is no way round the limit
 
+# Six digits or more in a row, written or spoken: somebody giving a phone number. A price or an address is shorter.
+PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,.-]*|\+?\d[\s,.()-]*){6,}", re.I)
+
 Begun = namedtuple("Begun", "id who level before seed")
 
 
@@ -60,6 +63,7 @@ class Memory:
 
     def finish(self, call, outcome, marks, answers):
         """`marks` is Maya's, and only a full set of five is a result."""
+        answers = {fact: PHONE_NUMBER.sub("[number] ", said) for fact, said in answers.items()}
         caught = sum(m == "right" for m in marks.values()) if len(marks) == 5 else None
         with closing(self._open()) as db:
             db.execute("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ? WHERE id = ?",

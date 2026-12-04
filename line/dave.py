@@ -7,15 +7,17 @@ Code decides what he does with each thing the caller says:
   anything else               a line of small talk from the model, then the next fact, quick and in passing, from code
 The model never gets a fact to say, and its small talk can't hold one. So a fact can only be wrong if this code is.
 """
+import asyncio
 import logging
 import re
 import time
 from collections import namedtuple
+from contextlib import aclosing
 
 from openai import AsyncOpenAI
 
 from line.call import Line
-from line.job import DAYS, FACTS, GROUPS, NUMBERS, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task
+from line.job import DAYS, FACTS, GROUPS, NUMBERS, PART, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -23,6 +25,7 @@ Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is se
 LEVELS = {1: Level(1.0, 0.4, None), 2: Level(1.15, 0.7, 8), 3: Level(1.3, 1.0, 5)}      # 3 is the sample Dhruv approved
 PLAIN_SPEED = 0.85
 LOUDER = (1.0, 1.5, 2.0)
+SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
@@ -55,13 +58,19 @@ NAMES = {
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
             r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
-ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
+ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
+ABOUT_SOMETHING_ELSE = re.compile(r"\b(phone|mobile|contact|your) number\b|\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
+# Any of these and "yes" could be a yes to something wrong.
+TURNED_AROUND = re.compile(r"\b(not|never|no|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
+ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
+                   r"|\byou(?:'ll| will|'re going to| are going to) (?:clear|turn|put|leave|move|have)\b")
 ANOTHER_QUESTION = re.compile(r"\b(how|what|where|which|when|who|why|can|could|do i|do you|should|would|bring|have you|are you doing)\b")
 CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|afternoon|arvo) or\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
+WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
@@ -74,7 +83,8 @@ def asked_for(text, said, job=None):
     asked for, said or not: "so Sunday at nine, and the price?"
     """
     s = text.lower().replace("’", "'")
-    exact = {f for f, name in NAMES.items() if re.search(name, s)} if ASKING.search(s) else set()
+    named = ABOUT_SOMETHING_ELSE.sub(" ", s)
+    exact = {f for f, name in NAMES.items() if re.search(name, named)} if ASKING.search(named) else set()
     if job or CHECKING.search(s):
         mentioned = _mentioned(s)
         if job:
@@ -84,7 +94,10 @@ def asked_for(text, said, job=None):
             wrong = mentioned - right
             exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             asking = _last_part(s)
-            if asking and _all_right(s, job) and (facts_in(asking, job) & said or "task" in said and says_task(asking, job.task)):
+            touched = mentioned & said | ({"task"} if says_task(s, job.task) else set())
+            if touched and not exact - touched and (TURNED_AROUND.search(s) or asking and not exact and not _all_right(s, job)):
+                return [f for f in FACTS if f in exact | touched]       # "so not Thursday?", "I can't do Thursday", "four in the morning?"
+            if asking and (facts_in(asking, job) & said or "task" in said and says_task(asking, job.task)):
                 if not exact or exact == {"task"} and says_task(asking, job.task):
                     return "right"
             if not exact and "task" not in said and says_task(s, job.task):
@@ -121,7 +134,9 @@ def _only_touched(fact, s, job):
 
 def _all_right(s, job):
     numbers = {int(n) for n in re.findall(r"\d+", _numbers_as_digits(s))}
-    return numbers <= {job.price, job.number, job.clock} and {d for d in DAYS if d.lower() in s} <= {job.day}
+    parts = {PART[p] for p in PART if re.search(rf"\b{p}\b", s)}
+    return numbers <= {job.price, job.number, job.clock} and {d for d in DAYS if d.lower() in s} <= {job.day} and parts <= {job.part} \
+        and not TURNED_AROUND.search(s) and not ADDED.search(_numbers_as_digits(s))
 
 
 def _mentioned(s):
@@ -225,6 +240,9 @@ class Dave:
             for fact in asked:
                 yield self._plainly(fact, PLAIN_SPEED)
             return
+        if not asked and WAIT.search(text.lower()):
+            yield Line("Righto, quick as ya can, mate.")
+            return
         if asked == "right":
             yield Line("Yeah, that's it.")
             if not unsaid:
@@ -259,15 +277,17 @@ class Dave:
 
     async def _small_talk(self, text):
         """At most two sentences from the model, each checked before it's spoken. If none survives, code has one."""
-        spoken = 0
+        spoken, give_up = 0, time.monotonic() + SMALL_TALK_WAIT
         try:
-            async for sentence in sentences(self.model.write(self._prompt(text))):
-                sentence = await self._checked(sentence)
-                if sentence:
-                    yield Line(sentence)
-                    spoken += 1
-                if spoken == 2:
-                    break
+            async with aclosing(sentences(self.model.write(self._prompt(text)))) as written:
+                while spoken < 2:
+                    sentence = await asyncio.wait_for(anext(written, None), give_up - time.monotonic())
+                    if sentence is None:
+                        break
+                    sentence = await asyncio.wait_for(self._checked(sentence), give_up - time.monotonic())
+                    if sentence:
+                        yield Line(sentence)
+                        spoken += 1
         except Exception as e:
             log.warning("model failed: %s", type(e).__name__)
         if not spoken:
