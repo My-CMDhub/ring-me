@@ -235,7 +235,7 @@ def test_small_talk_may_not_hold_anything_like_a_fact_or_an_agreement_even_a_tru
     assert line not in [l.text for l in talk(d, "My tap is leaking.")]
 
 
-@pytest.mark.parametrize("line", ["Yeah, no worries, mate.", "Dunno mate, Maya in the office will know.", "Been plumbing donkey's years, mate.",
+@pytest.mark.parametrize("line", ["Yeah, no worries, mate.", "Been plumbing donkey's years, mate.",
                                   "Oh, leaky taps are a pain.", "Weather's shocking here.", "Yeah, I'll bring a washer.", "Yeah nah, flat out, mate."])
 def test_ordinary_small_talk_gets_through(line):
     assert line in [l.text for l in talk(dave(line), "My tap is leaking.")]

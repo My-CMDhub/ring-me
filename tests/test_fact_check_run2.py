@@ -49,9 +49,9 @@ def test_checking_something_that_is_right_gets_a_yes_and_the_call_moves_on():
 def test_when_everything_is_said_two_remarks_are_enough():
     d = dave("Yeah mate.", "Yeah mate.", "Yeah mate.")
     d.said = set(FACTS)
-    talk(d, "Dave said to clear under the sink.")
+    talk(d, "It is raining here.")
     assert not d.over
-    talk(d, "Dave said to clear under the sink.")
+    talk(d, "It is raining here.")
     assert d.over
 
 

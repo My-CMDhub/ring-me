@@ -15,7 +15,7 @@ from collections import namedtuple
 from openai import AsyncOpenAI
 
 from line.call import Line
-from line.job import DAYS, FACTS, GROUPS, NUMBERS, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough
+from line.job import DAYS, FACTS, GROUPS, NUMBERS, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ Write only Dave's small talk in reply to what they just said: one short spoken s
 Talk like a tradie: mate, yeah nah, no worries, reckon. You never slow down, teach or help with English.
 Somebody else tells them the booking. So you never mention or agree to a day, time, price, number, address, booking or anything they \
 should do or get ready, not even one they said themselves, and you never ask for one.
-If they ask you something you can't answer, Maya in the office will know. If someone is in danger, tell them to hang up and ring \
+Only when they ask a question you can't answer, say Maya in the office will know. Don't mention her otherwise: you're the plumber. If someone is in danger, tell them to hang up and ring \
 emergency services."""
 
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
@@ -82,6 +82,8 @@ def asked_for(text, said, job=None):
             wrong = mentioned - right
             exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             if not exact and mentioned & right & said and IS_THAT_RIGHT.search(s) and _all_right(s, job):
+                return "right"
+            if not exact and "task" in said and "?" in s and says_task(s, job.task):
                 return "right"
         elif not exact:
             exact = mentioned & said
@@ -142,6 +144,7 @@ class Dave:
         self._louder = self._plain = self._cut_ins = self._remarks = 0
         self._lost_place = self._leaving = self._tried_to_leave = False
         self._asked, self._started, self._told_them = None, clock(), False
+        self._may_pass_to_maya = False
 
     # Lines with no model in them
 
@@ -213,7 +216,9 @@ class Dave:
             if not unsaid:
                 return
         question = asked != "right" and QUESTION.search(text.lower())
-        agrees = asked == "right" or AGREES.search(text.lower()) and not question
+        repeats = facts_in(text, self.job) & self.said or "task" in self.said and says_task(text, self.job.task)
+        agrees = asked == "right" or not question and (AGREES.search(text.lower()) or repeats and _all_right(text.lower(), self.job))
+        self._may_pass_to_maya = bool(question)
         if not unsaid and not question and (self._tried_to_leave or self._remarks or agrees):
             yield self._goodbye()
             return
@@ -255,7 +260,7 @@ class Dave:
             yield Line("Yeah, no worries, mate.")
 
     async def _checked(self, sentence):
-        bad = not_small_talk(sentence, self.job)
+        bad = self._wrong_for_small_talk(sentence)
         if not bad:
             return sentence
         again = [{"role": "system", "content": PERSONA}, {"role": "user", "content":
@@ -265,9 +270,13 @@ class Dave:
         except Exception as e:
             log.warning("rewrite failed: %s", type(e).__name__)
             fixed = ""
-        good = fixed and not not_small_talk(fixed, self.job)
+        good = fixed and not self._wrong_for_small_talk(fixed)
         self.caught.append((sentence, bad, "rewritten" if good else "replaced"))
         return fixed if good else ""
+
+    def _wrong_for_small_talk(self, sentence):
+        # He's the plumber. Maya is only for a question he can't answer, or callers think she'll do what they should.
+        return not_small_talk(sentence, self.job) + (["Maya"] if "maya" in sentence.lower() and not self._may_pass_to_maya else [])
 
     def _prompt(self, text):
         return [{"role": "system", "content": PERSONA}, *self.history[-6:], {"role": "user", "content": text}]
