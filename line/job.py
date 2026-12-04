@@ -1,0 +1,111 @@
+"""One job: the five facts a caller has to catch, and the check that Dave never says a different one."""
+import random
+import re
+from dataclasses import dataclass
+
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+PRICES = [130, 140, 150, 160, 170, 180, 190, 240,  # no 230: "two thirty" is also a time
+          250, 260, 270, 280, 290]
+NUMBERS = [13, 14, 15, 16, 17, 18, 19, 30, 40, 50, 60, 70, 80, 90]  # fourteen or forty? hard on purpose
+STREETS = ["Banksia Court", "Kurrajong Street", "Wattle Grove", "Bottlebrush Lane", "Ironbark Road", "Saltbush Drive"]
+TASKS = ["clear everything out from under the sink", "turn the water off at the mains before he gets there",
+         "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway",
+         "have the receipt for the old tap ready"]
+
+
+@dataclass(frozen=True)
+class Job:
+    day: str
+    part: str  # "morning" or "afternoon"
+    hour: int
+    minute: int
+    price: int
+    number: int
+    street: str
+    task: str
+
+    @property
+    def clock(self):
+        return self.hour * 100 + self.minute
+
+
+def make_job(seed):
+    r = random.Random(seed)
+    part, hour = r.choice([("morning", h) for h in (7, 8, 9, 10)] + [("afternoon", h) for h in (2, 3, 4)])
+    return Job(r.choice(DAYS), part, hour, r.choice([15, 30, 45]), r.choice(PRICES), r.choice(NUMBERS),
+               r.choice(STREETS), r.choice(TASKS))
+
+
+SMALL = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                    "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "evening": "evening", "night": "night"}
+ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
+
+
+def _numbers_as_digits(text):
+    """'one eighty' and 'a hundred and eighty' -> 180, 'quarter to four' and '3:45' -> 345. A lone 'one' stays a word."""
+    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.lower().replace("’", "'").replace("-", " "))
+    out, i = [], 0
+    while i < len(words):
+        start, total, parts = i, 0, 0
+        while i < len(words):
+            w, after = words[i], words[i + 1] if i + 1 < len(words) else ""
+            if w in TENS:
+                value = TENS[w]
+                if 0 < SMALL.get(after, 0) < 10:
+                    value, i = value + SMALL[after], i + 1
+            elif w in SMALL:
+                value = SMALL[w]
+            elif w == "a" and after == "hundred":
+                value = 1
+            elif w == "hundred" and parts:
+                total, i = total * 100, i + 1
+                if i + 1 < len(words) and words[i] == "and" and (words[i + 1] in SMALL or words[i + 1] in TENS):
+                    i += 1
+                continue
+            else:
+                break
+            # "one eighty", "four fifteen": a small number then a two-digit one
+            total = total * 100 + value if parts and total < 13 and value > 9 else total + value
+            parts, i = parts + 1, i + 1
+        if parts:
+            out.append("one" if i - start == 1 and total == 1 else str(total))
+        else:
+            out.append(words[i].replace(":", ""))
+            i += 1
+    s = " ".join(out)
+    s = re.sub(r"\b(?:a )?quarter past (\d+)\b", lambda m: str(int(m[1]) * 100 + 15), s)
+    s = re.sub(r"\bhalf (?:past )?(\d+)\b", lambda m: str(int(m[1]) * 100 + 30), s)
+    s = re.sub(r"\b(?:a )?quarter to (\d+)\b", lambda m: str(((int(m[1]) - 2) % 12 + 1) * 100 + 45), s)
+    return re.sub(r"\b(\d+) o'clock\b", lambda m: str(int(m[1]) * 100), s)
+
+
+def wrong_claims(text, job):
+    """Every day, time, number or street in `text` that isn't the job's own. Empty means nothing wrong was found.
+
+    It can't judge the fifth fact (what Dave needs doing): that's free wording, checked by hand in the 50-call run.
+    """
+    s, bad = _numbers_as_digits(text), []
+    for day, part in re.findall(rf"\b({'|'.join(d.lower() for d in DAYS)}|sunday)\b(?: ({'|'.join(PART)})\b)?", s):
+        if day != job.day.lower():
+            bad.append(day)
+        elif part and PART[part] != job.part:
+            bad.append(f"{day} {part}")
+    bad += [f"in the {p}" for p in re.findall(rf"\bin the ({'|'.join(PART)})\b", s) if PART[p] != job.part]
+    bad += re.findall(r"\b(?:today|tonight|tomorrow|next week)\b", s)
+    for phrase, minute in (("quarter past", 15), ("half past", 30), ("quarter to", 45)):
+        if phrase in s and job.minute != minute:
+            bad.append(phrase)
+    for number, name, road in re.findall(rf"(?:\b(\d+) )?\b([a-z']+) ({ROAD})\b", s):
+        if name in ("the", "your", "my", "this", "that", "a", "our"):
+            continue
+        if f"{name} {road}" != job.street.lower():
+            bad.append(f"{name} {road}")
+        elif number and int(number) != job.number:
+            bad.append(f"{number} {name} {road}")
+    for money in re.findall(r"\$(\d+)", s) + re.findall(r"\b(\d+) (?:bucks|dollars|all up)\b", s):
+        if int(money) != job.price:
+            bad.append(f"${money}")
+    bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, job.number, job.clock)]
+    return bad

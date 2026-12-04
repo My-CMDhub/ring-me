@@ -1,0 +1,15 @@
+# Local only: working notes and agents
+*.md
+!/README.md
+.claude/
+plan/
+
+# Secrets, environments, caches, call data
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+data/
+logs/
+*.wav

@@ -1,0 +1,76 @@
+"""Turns Dave's voice plus site noise into steady 20 ms slices of phone audio.
+
+Sending slice by slice, instead of whole sentences ahead, means an interruption is instant and we know how much had gone out.
+Audio in is 8 kHz, 16-bit, mono. Audio out is the 8 kHz mu-law that Twilio Media Streams expects.
+"""
+import math
+import random
+import struct
+from array import array
+
+RATE = 8000
+FRAME = RATE // 50          # samples in 20 ms
+FRAME_BYTES = FRAME         # mu-law is one byte a sample
+
+
+def _ulaw(v):
+    sign = 0x80 if v < 0 else 0
+    v = min(abs(v), 32635) + 0x84
+    e = v.bit_length() - 8
+    return ~(sign | e << 4 | (v >> e + 3) & 0x0F) & 0xFF
+
+
+ULAW = bytes(_ulaw(v) for v in range(-32768, 32768))
+
+
+class Mixer:
+    def __init__(self, noise, noise_level=1.0):
+        self._noise = [int(v * noise_level) for v in struct.unpack(f"<{len(noise) // 2}h", noise)]
+        self._at = 0
+        self._voice, self._odd = array("h"), b""
+        self._sent = 0
+
+    @property
+    def talking(self):
+        return len(self._voice) > 0
+
+    def say(self, pcm):
+        pcm = self._odd + pcm
+        whole = len(pcm) // 2 * 2
+        self._odd = pcm[whole:]
+        self._voice.extend(struct.unpack(f"<{whole // 2}h", pcm[:whole]))
+
+    def stop_talking(self):
+        """Drop what hasn't gone out. Returns the milliseconds of this reply that had, and starts the count again."""
+        sent, self._sent = self._sent * 1000 // RATE, 0
+        self._voice, self._odd = array("h"), b""
+        return sent
+
+    def next_frame(self):
+        voice, self._voice = self._voice[:FRAME], self._voice[FRAME:]
+        self._sent += len(voice)
+        out = bytearray(FRAME)
+        for i in range(FRAME):
+            v = self._noise[self._at] + (voice[i] if i < len(voice) else 0)
+            self._at = (self._at + 1) % len(self._noise)
+            out[i] = ULAW[max(-32768, min(32767, v)) + 32768]
+        return bytes(out)
+
+
+def site_noise(seconds=40, seed=7):
+    """A loop of building-site noise made in code: engine, wind, a hammer and a reversing truck. No recordings, no licences."""
+    r, n = random.Random(seed), seconds * RATE
+    x, wind = [0.0] * n, 0.0
+    for i in range(n):
+        t = i / RATE
+        wind = .96 * wind + r.gauss(0, 1) * .28
+        x[i] = wind * 1500 * (1 + .5 * math.sin(2 * math.pi * .25 * t)) + 520 * math.sin(2 * math.pi * 92 * t) \
+            + 380 * math.sin(2 * math.pi * 184 * t)
+        if 9 < t % 19 < 13 and t % 1 < .5:
+            x[i] += 1500 * math.sin(2 * math.pi * 1150 * t)
+    t = .3
+    while t < seconds - .1:
+        for j in range(int(.09 * RATE)):
+            x[int(t * RATE) + j] += r.gauss(0, 1) * 8500 * math.exp(-j / (.014 * RATE))
+        t += r.choice([.42, .45, .5, 2.6, 3.4])
+    return struct.pack(f"<{n}h", *(max(-32768, min(32767, int(v))) for v in x))

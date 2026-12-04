@@ -1,0 +1,108 @@
+"""The five facts, and the check that Dave never says a different one."""
+import pytest
+
+from line.job import Job, make_job, wrong_claims
+
+JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
+          task="clear everything out from under the sink")
+
+
+def test_same_seed_gives_the_same_job_and_seeds_differ():
+    assert make_job(3) == make_job(3)
+    assert len({make_job(s) for s in range(30)}) > 20
+
+
+def test_no_two_facts_in_a_job_can_be_confused_as_the_same_number():
+    for s in range(500):
+        j = make_job(s)
+        assert len({j.price, j.number, j.hour * 100 + j.minute, j.hour}) == 4, j
+
+
+@pytest.mark.parametrize("line", [
+    "Thursday arvo, quarter past four.",
+    "Four fifteen, mate. Thursday.",
+    "See you at 4:15 on Thursday afternoon.",
+    "It'll be a hundred and eighty all up.",
+    "One eighty, cash or card.",
+    "$180, that's the lot.",
+    "So you're at fourteen Banksia Court, yeah?",
+    "Number 14, Banksia Court.",
+    "Nah, the other one! Sorry mate, bit loud here.",
+    "Clear the gear out from under the sink, would ya?",
+    "Quarter past, mate! Quarter past four!",
+    "It's just down the street from my last job.",
+])
+def test_right_facts_pass_however_he_says_them(line):
+    assert wrong_claims(line, JOB) == []
+
+
+@pytest.mark.parametrize("line, bad", [
+    ("I'll be there Tuesday.", "tuesday"),
+    ("Quarter to four, Thursday.", "345"),
+    ("Half past four.", "430"),
+    ("Four o'clock.", "400"),
+    ("Thursday morning, quarter past four.", "thursday morning"),
+    ("Call it a hundred and sixty.", "160"),
+    ("That's one ninety.", "190"),
+    ("Two hundred bucks.", "200"),
+    ("You're at forty Banksia Court?", "40"),
+    ("Fourteen Wattle Grove, yeah?", "wattle grove"),
+    ("I'll swing by tomorrow.", "tomorrow"),
+    ("It's $180 plus 20 for parking.", "20"),
+    ("It's a hundred and eighty Banksia Court, yeah?", "180 banksia court"),
+    ("That'll be fourteen bucks.", "$14"),
+    ("Half past, I said.", "half past"),
+])
+def test_wrong_facts_are_named(line, bad):
+    assert bad in wrong_claims(line, JOB)
+
+
+# The wordings below are written out by hand so they don't reuse the checker's own number reader.
+W = dict(enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+                   "seventeen eighteen nineteen".split()))
+W |= {30: "thirty", 40: "forty", 50: "fifty", 60: "sixty", 70: "seventy", 80: "eighty", 90: "ninety"}
+
+
+def ways_to_say(j):
+    """Every fact but the task, each in the ways a tradie would say it."""
+    hundreds, rest = divmod(j.price, 100)
+    past = {15: f"quarter past {W[j.hour]}", 30: f"half past {W[j.hour]}", 45: f"quarter to {W[j.hour % 12 + 1]}"}[j.minute]
+    minute = {15: "fifteen", 30: "thirty", 45: "forty-five"}[j.minute]
+    part = "arvo" if j.part == "afternoon" else "morning"
+    return {
+        "day": [f"I'll be there {j.day}.", f"{j.day} {part}, mate."],
+        "time": [f"Say {past}.", f"{W[j.hour].capitalize()} {minute}.", f"At {j.hour}:{j.minute}, yeah?"],
+        "price": [f"{W[hundreds]} {W[rest]} all up.", f"{'a' if hundreds == 1 else W[hundreds]} hundred and {W[rest]}.",
+                  f"${j.price}.", f"{j.price} bucks."],
+        "address": [f"You're at {W[j.number]} {j.street}?", f"Number {j.number}, {j.street}."],
+    }
+
+
+def test_no_job_is_ever_flagged_for_its_own_facts():
+    for seed in range(500):
+        j = make_job(seed)
+        for lines in ways_to_say(j).values():
+            for line in lines:
+                assert wrong_claims(line, j) == [], (line, j)
+
+
+def test_a_fact_from_another_job_is_always_flagged():
+    for seed in range(500):
+        mine, other = make_job(seed), make_job(seed + 1000)
+        differs = {"day": mine.day != other.day, "time": mine.clock != other.clock, "price": mine.price != other.price,
+                   "address": (mine.number, mine.street) != (other.number, other.street)}
+        for fact, lines in ways_to_say(other).items():
+            for line in lines:
+                if differs[fact]:
+                    assert wrong_claims(line, mine), (line, mine)
+
+
+def test_the_time_said_as_a_price_is_flagged():
+    j = Job("Saturday", "afternoon", 2, 30, 240, 16, "Ironbark Road", "leave the side gate unlocked")
+    assert wrong_claims("Two thirty, Saturday.", j) == []
+    assert wrong_claims("Two thirty all up.", j) == ["$230"]
+
+
+def test_no_price_sounds_like_any_visiting_time():
+    jobs = [make_job(s) for s in range(2000)]
+    assert not {j.price for j in jobs} & {j.clock for j in jobs}
