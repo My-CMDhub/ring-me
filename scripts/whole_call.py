@@ -1,6 +1,6 @@
 """One whole call through the real web door with the real providers, rung by the pretend phone. No real phone rings.
 
-    .venv/bin/python scripts/whole_call.py        writes data/morning-call.wav and results/whole_call.json
+    .venv/bin/python scripts/whole_call.py        writes data/whole-call.wav and results/whole_call.json
 
 Another Cartesia voice plays a caller who asks vague questions first and exact ones later, says mm-hm once, and cuts in once.
 Left channel: the caller. Right channel: what they'd hear. Times come from those two channels on one clock, so they include
@@ -153,7 +153,7 @@ async def main():
     await running
 
     said, heard = phone.said, phone.heard
-    with wave.open("data/morning-call.wav", "wb") as w:
+    with wave.open("data/whole-call.wav", "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(8000)
         w.writeframes(b"".join(struct.pack("<hh", PCM[a], PCM[b]) for s, h in zip(said, heard) for a, b in zip(s, h)))
     for t in turns:
