@@ -127,15 +127,14 @@ def test_asking_what_day_before_he_has_said_it_still_gets_the_day():
 # The facts come out in order, and each is only counted once the caller has been sent it
 
 def test_he_gives_all_five_facts_over_the_call_then_goes_when_there_is_nothing_left_to_ask():
-    d = dave(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?",
-             "Clear all the gear out from under the sink for us.")
+    d = dave(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?")
     for said in ("My tap is leaking.", "Okay.", "Okay, good.", "Yes that's right."):
         talk(d, said)
         assert not d.over
     assert d.said == set(FACTS)
     bye = talk(d, "Okay, thank you.")
     assert d.over and "Maya" in bye[-1].text
-    assert len(d.model.asked) == 4
+    assert len(d.model.asked) == 3                          # the task is always in code's words
 
 
 def test_he_is_only_told_the_facts_he_should_say_now_or_has_said():

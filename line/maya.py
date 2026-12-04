@@ -1,7 +1,7 @@
 """Maya from the office: asks for the five facts, marks each answer in code, and puts right what the caller missed.
 
-There's no model here. Her lines are fixed, so they're quick and always true. The marking has known weak points:
-the task is matched by key words, so "don't clear under the sink" counts as right, and an unusual wording can count as half.
+There's no model here. Her lines are fixed, so they're quick and always true. The marking has a known weak point: the task is
+free wording matched by key words, so an unusual way of saying it can count as half or not at all. Read those by hand.
 """
 import re
 from difflib import SequenceMatcher
@@ -10,8 +10,9 @@ from line.call import Line
 from line.dave import asked_for
 from line.job import DAYS, FACTS, NUMBERS, PART, SMALL, STREETS, TASK_WORDS, WORDS, _numbers_as_digits, plain, says_task
 
-DONT_KNOW = re.compile(r"\b(don't know|dunno|not sure|no idea|didn't (catch|hear|get|understand|say)|missed|forgot|forget|"
-                       r"(can't|don't) remember|couldn't (hear|catch|understand))\b")
+DONT_KNOW = re.compile(r"\b((don't|do not) (know|remember)|dunno|not sure|no (idea|clue)|(didn't|did not) (catch|hear|get|understand|say)|"
+                       r"missed|forgot|forget|(can't|cannot) remember|(couldn't|could not) (hear|catch|understand))\b")
+NOT_THIS = re.compile(r"\b(?:didn't say|did not say|not)\b(?! sure| forget| park)[^,.]*")           # "he didn't say Friday, he said Thursday"
 CORRECTS = re.compile(r"\b(?:no|sorry|i mean|actually|wait)\b")
 DIGIT = "|".join(w for w, n in SMALL.items() if n < 10) + "|oh"
 
@@ -19,28 +20,37 @@ DIGIT = "|".join(w for w, n in SMALL.items() if n < 10) + "|oh"
 def mark(fact, text, job):
     """"right", "half", "wrong", "missed" (they don't know), or None when it isn't an answer at all."""
     s = text.lower().replace("’", "'")
-    if DONT_KNOW.search(s) or fact == "task" and re.match(r"\W*(no|nope|nothing|none)\W*$", s):
-        return "missed"
-    marks = [_mark(fact, part, job) for part in CORRECTS.split(s)]
-    return next((m for m in reversed(marks) if m), None)        # "Tuesday, no, Thursday": the last answer counts
+    if fact == "task":
+        if re.match(r"\W*(no|nope|nothing|none)\W*$", s):
+            return "missed"
+        marks = [_mark_task(s, job)]
+    else:
+        marks = [_mark(fact, part, job) for part in CORRECTS.split(NOT_THIS.sub("", s))]
+    # "Tuesday, no, Thursday": the last answer counts. "I'm not sure" only counts when there's no answer beside it.
+    return next((m for m in reversed(marks) if m), "missed" if DONT_KNOW.search(s) else None)
+
+
+def _mark_task(s, job):
+    subject = re.search(rf"\b(?:{TASK_WORDS[job.task][0]})\b", s)
+    if subject and re.search(r"\b(don't|do not|not|never)\b(?! forget| park| sure| know| remember)", s):
+        return "wrong"
+    if says_task(s, job.task):
+        return "right"
+    return "half" if subject else "wrong" if any(says_task(s, t) for t in TASK_WORDS) else None
 
 
 def _mark(fact, s, job):
     if fact == "day":
         days = {d for d in [*DAYS, "Sunday"] if d.lower() in s}
         return None if not days else "right" if days == {job.day} else "half" if job.day in days else "wrong"
-    if fact == "task":
-        if says_task(s, job.task):
-            return "right"
-        if any(re.search(rf"\b(?:{words})\b", s) for words in TASK_WORDS[job.task][:1]):
-            return "half"
-        return "wrong" if len(re.findall(r"\w+", s)) >= 3 else None
-    numbers = _numbers(s)
     if fact == "time":
-        return _mark_time(s, numbers, job)
+        s = re.sub(r"\b(?:oh|zero) (?=[a-z]+ (?:fifteen|thirty|forty))", "", re.sub(r"\band (?=fifteen|thirty|forty)", "", s))
+        return _mark_time(s, _numbers(s), job)
+    numbers = _numbers(s)
     if fact == "price":
         return None if not numbers else "right" if numbers == {job.price} else "half" if job.price in numbers else "wrong"
-    streets = {street for street in STREETS for w in re.findall(r"[a-z]+", s)
+    words = re.findall(r"[a-z]+", s)
+    streets = {street for street in STREETS for w in words + [a + b for a, b in zip(words, words[1:])]      # "salt bush"
                if SequenceMatcher(None, w, street.split()[0].lower()).ratio() >= 0.75}
     numbers &= set(NUMBERS) | {n for n in numbers if n < 1000}
     right = (numbers == {job.number}) + (streets == {job.street})
@@ -64,6 +74,7 @@ def _mark_time(s, numbers, job):
     if numbers:
         if not numbers & {job.clock, hour24}:
             return "half" if job.hour in numbers else "wrong"
+        numbers -= {job.hour}                                   # "four. Four fifteen."
         return "right" if len(numbers) == 1 and parts <= {job.part} else "half"
     return None if not parts else "half" if parts == {job.part} else "wrong"
 
@@ -85,7 +96,7 @@ class Maya:
         self.job, self.over = job, False
         self.marks, self.answers = {}, {}
         self._asked_twice = self._leaving = False
-        self._before = None
+        self._before = self._last = self._unfinished = None
 
     @property
     def caught(self):
@@ -95,7 +106,8 @@ class Maya:
         return next((f for f in FACTS if f not in self.marks), None)
 
     def opening(self):
-        return [Line(f"Hi, Maya from the office. I'm just writing up the job. {QUESTIONS['day']}")]
+        # They may still be saying bye to Dave. That mustn't stop her saying who she is.
+        return [Line(f"Hi, Maya from the office. I'm just writing up the job. {QUESTIONS['day']}", keep_going=True)]
 
     def silence(self, times):
         if times >= 2 or not self._next():
@@ -118,14 +130,24 @@ class Maya:
         if fact is None:
             yield self._goodbye()
             return
+        if self._unfinished:                                    # "It's fourteen." ... "Banksia Court."
+            whole = f"{self.answers[self._unfinished]} {text}"
+            if mark(self._unfinished, whole, self.job) == "right":
+                self.marks[self._unfinished], self.answers[self._unfinished] = "right", whole
+                self._unfinished = None
+                yield Line(f"Got it. {QUESTIONS[fact]}")
+                return
+            self._unfinished = None
         result = mark(fact, text, self.job)
+        if result is None and not self.marks and re.search(r"\b(bye|thanks?|thank you|see you|see ya|cheers)\b", text.lower()):
+            return                                              # that was for Dave
         if (result is None or asked_for(text, set()) == "vague" and result != "missed") and not self._asked_twice:
             self._asked_twice = True
             yield Line(f"Sorry, I'm just writing it up. {QUESTIONS[fact]}")
             return
-        self.marks[fact], self.answers[fact], self._asked_twice = result or "missed", text, False
+        self.marks[fact], self.answers[fact], self._asked_twice, self._last = result or "missed", text, False, fact
         for later in FACTS[FACTS.index(fact) + 1:]:
-            if later not in self.marks and mark(later, text, self.job) == "right":
+            if result == "right" and later not in self.marks and mark(later, text, self.job) == "right":
                 self.marks[later], self.answers[later] = "right", text
         yield Line(f"{self._react(fact)} {QUESTIONS[self._next()]}" if self._next() else self._react(fact))
         if not self._next():
@@ -146,5 +168,8 @@ class Maya:
     def heard(self, text, cut):
         if cut and not text and self._before:                   # they were still answering: mark the whole answer, once
             self.marks, self.answers, self._asked_twice = self._before
+        elif cut and self._last and self.marks[self._last] != "right" and _short(self.job, self._last) not in text:
+            self._unfinished = self._last                       # cut off before she'd told them, so they may be finishing it
+        self._last = None
         self.over = self._leaving and not cut
         self._before, self._leaving = None, False

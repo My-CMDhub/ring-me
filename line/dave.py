@@ -22,7 +22,7 @@ LEVELS = {1: Level(1.0, 0.4, None), 2: Level(1.15, 0.7, 8), 3: Level(1.3, 1.0, 5
 PLAIN_SPEED = 0.85
 LOUDER = (1.0, 1.5, 2.0)
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
-NEXT = (("day", "time"), ("price",), ("address",), ("task",))
+NEXT = (("day", "time"), ("price",), ("address",))          # what the model works in, in this order; code says the task
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
 distracted. The caller has a job for you, usually a leaking tap, and you're fitting them in.
@@ -35,35 +35,41 @@ and never ask them to do or get ready anything that isn't there. Write numbers a
 If they ask about anything else, how to pay included, you don't know: Maya in the office will. If they ask whether you're real, say you're an AI \
 character for practising phone calls, then carry on. If someone is in danger, tell them to hang up and ring emergency services."""
 
-VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm didn't did not don't "
-            "couldn't can't catch hear heard get understand excuse me one more time hello hey mate dave it slow slower slowly down "
-            "speak talk louder up a bit little the was come is hang on wait missed miss too fast loud noisy uh um ah oh no yeah okay "
-            "ok for to just do your were bad line very so much quick quickly last part".split())
-VAGUE_SIGN = re.compile(r"\b(what|sorry|pardon|huh|eh|again|repeat|catch|hear|understand|slow\w*|louder|missed|fast|excuse|more time)\b")
-ASKS = {
-    "day": r"\b(what|which) day\b|\bday (was|is|did|again)\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "time": r"\b(what|which) time\b|\btime (was|is|did|again|on|in)\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
+VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
+            "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
+VAGUE_SIGN = re.compile(r"\b(what|sorry|pardon|huh|eh|again|repeat|excuse|more time)\b")
+LOST = re.compile(r"\b(can ?not|can't|couldn't|could not|didn't|did not|don't|do not|not|hard to|difficult to)\b.{0,12}"
+                  r"\b(hear|hearing|understand|understanding|catch|follow|following)\b|\b(didn't|did not|don't) get (you|that|it)\b"
+                  r"|\btoo (fast|quick|noisy|loud)\b|\b(slower|slowly|slow down|speak up|louder|repeat|pardon|come again|once more|"
+                  r"one more time|say (that |it |the question )?again)\b")
+# A fact is asked for when they name it and either ask or say they missed it. "The price is fine" only names it.
+NAMES = {
+    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )\bday\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
+    "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "price": r"\bhow much\b|\bprice\b|\bcosts?\b|\bwhat('s| is| was) the (charge|total|fee)\b",
-    "address": r"\baddress\b|\b(what|which) (street|number|house|road|court|lane|drive|grove)\b|\bstreet (name|was|again|did)\b",
-    "task": r"\bwhat (do|should|must|did|would|can|else).*\b(need|want|do|prepare|ready)\b.*|\bunder the what\b|\b(clear|move|leave|turn|put) (the )?what\b"
-            r"|\banything\b.*\b(do|ready|prepare|need)\b|\bbefore you (come|get|arrive)\b.*\?",
+    "price": r"\bhow much\b|\b(price|costs?|charge|fee|dollars)\b",
+    "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
+    "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
+            r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
+            r"|\bneed to (do|prepare)\b|\bbefore you (come|get|arrive)\b",
 }
+ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
+AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
 QUESTION = re.compile(r"\?|^(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
 def asked_for(text, said):
     """"vague", the facts they asked about, or None. Checking a fact only counts as asking once he has said it."""
     s = text.lower().replace("’", "'")
-    exact = {f for f, ask in ASKS.items() if re.search(ask, s)}
+    exact = {f for f, name in NAMES.items() if re.search(name, s)} if ASKING.search(s) else set()
     if not exact and CHECKING.search(s):
         exact = _mentioned(s) & said
     if exact:
         return [f for f in FACTS if f in exact]
     words = re.findall(r"[a-z0-9']+", s)
-    if words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
+    if LOST.search(s) or words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
         return "vague"
     return None
 
@@ -130,9 +136,9 @@ class Dave:
         self._cut_ins += 1
         return Line(("Yep, yep, righto, hang on.", "Yeah yeah, I'm with ya, go on.")[self._cut_ins - 1], keep_going=True)
 
-    def _goodbye(self):
+    def _goodbye(self, for_good=False):
         self._leaving = True
-        return Line("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!")
+        return Line("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!", keep_going=for_good)
 
     def _plainly(self, fact, speed):
         self._plain += 1
@@ -148,6 +154,12 @@ class Dave:
 
     async def _decide(self, text):
         asked, unsaid = asked_for(text, self.said), [f for f in FACTS if f not in self.said]
+        out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
+        if out_of_time or GOODBYE.search(text.lower()):
+            for fact in [f for f in FACTS if f in unsaid or asked and f in asked]:
+                yield self._plainly(fact, None)
+            yield self._goodbye(for_good=out_of_time)
+            return
         if asked == "vague" and self._last:
             self._louder += 1
             for line in self._last:
@@ -157,12 +169,11 @@ class Dave:
         if asked and asked != "vague":
             for fact in asked:
                 yield self._plainly(fact, PLAIN_SPEED)
-        elif GOODBYE.search(text.lower()) or self._clock() - self._started > TIME_ON_THE_PHONE:
-            for fact in unsaid:
-                yield self._plainly(fact, None)
+        elif not unsaid and AGREES.search(text.lower()) and not QUESTION.search(text.lower()):
             yield self._goodbye()
-        elif not unsaid and not QUESTION.search(text.lower()):
-            yield self._goodbye()
+        elif unsaid == ["task"] and not QUESTION.search(text.lower()):
+            yield Line("Yep, beauty. Oh, and one more thing!")      # code says the task itself: it's the one fact code can't check
+            yield self._plainly("task", None)
         else:
             goal = next(([f for f in group if f in unsaid] for group in NEXT if set(group) & set(unsaid)), [])
             async for line in self._improvise(text, goal):
@@ -205,7 +216,7 @@ class Dave:
     def _prompt(self, text, goal):
         new, old = (" ".join(plain(self.job, f) for f in FACTS if f in some) or "none" for some in (goal, self.said - set(goal)))
         now = f"FACTS to work into what you say now, quickly and in passing: {new}\n" if goal else \
-            "They've heard every fact. Answer in a few words.\n"
+            "Nothing new to tell them now. Answer in a few words.\n"
         if self._lost_place:
             now += "They talked over you and you lost your place, so start by finding it.\n"
         now += f"FACTS you have ALREADY SAID, so don't say them again unless they ask: {old}"

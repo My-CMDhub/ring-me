@@ -405,8 +405,7 @@ def test_a_whole_game_from_daves_hello_to_mayas_goodbye(tmp_path):
     from line.dave import Dave
     from line.maya import Maya
     from tests.test_dave import FIRST, JOB, Script
-    dave = Dave(JOB, Script(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?",
-                            "Clear all the gear out from under the sink."), 2)
+    dave = Dave(JOB, Script(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?"), 2)
     maya = Maya(JOB)
 
     async def scene(s):

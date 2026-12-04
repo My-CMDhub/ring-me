@@ -12,14 +12,14 @@ TASKS = ["clear everything out from under the sink", "turn the water off at the 
          "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway",
          "have the receipt for the old tap ready"]
 FACTS = ("day", "time", "price", "address", "task")
-# A task counts as said when every group has a hit. Key words only, so "don't turn the water off" also passes.
+# For marking the caller: the task is right when every group has a hit. The first group alone is half.
 TASK_WORDS = {
-    TASKS[0]: [r"sink", r"clear|empty|clean|remove|take|move|shift|everything|stuff|gear|things"],
-    TASKS[1]: [r"water|mains?", r"off|shut|close"],
-    TASKS[2]: [r"dogs?|puppy", r"out|outside|back|backyard|yard|garden|away"],
-    TASKS[3]: [r"gate", r"unlock|unlocked|open|lock"],
-    TASKS[4]: [r"cars?|vehicle", r"move|driveway|off|out|park"],
-    TASKS[5]: [r"receipt|invoice", r"have|ready|keep|find|get|bring|show|need|old|tap"],
+    TASKS[0]: [r"sink", r"clear|empty|clean|remove|take|move|shift|put|out|away|everything (?:from|under)"],
+    TASKS[1]: [r"water|mains?", r"off|shut|closed?"],
+    TASKS[2]: [r"dogs?|puppy", r"out|outside|back|backyard|yard|garden|away|behind|lock|tie"],
+    TASKS[3]: [r"gate", r"unlock|unlocked|open"],
+    TASKS[4]: [r"cars?|vehicle|driveway", r"move|off|out|away|free|clear|empty|(?:don't|not|no) park(?:ing)?"],
+    TASKS[5]: [r"receipt|invoice|bill", r"have|ready|keep|find|get|bring|show|need|old|tap"],
 }
 
 
@@ -50,6 +50,11 @@ SMALL = {w: i for i, w in enumerate("zero one two three four five six seven eigh
                                     "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
 TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "evening": "evening", "night": "night"}
+STREET_NAMES = [s.split()[0].lower() for s in STREETS]
+# Wrong facts with no number in them: another time, or another price.
+LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half an|a couple of) hours?\b|\b(?:straight|right) over\b|"
+                   r"\bon my way\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b")
+ORDERS = re.compile(r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|\byou(?:'ll)? (?:need|have|gotta|got) to\b")
 ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
 
 
@@ -85,6 +90,9 @@ def _numbers_as_digits(text):
             out.append(words[i].replace(":", ""))
             i += 1
     s = " ".join(out)
+    s = re.sub(r"\bquarter after\b", "quarter past", re.sub(r"\bquarter before\b", "quarter to", s))
+    s = re.sub(r"\b(15|30) (?:past|after) (\d+)\b", lambda m: str(int(m[2]) * 100 + int(m[1])), s)
+    s = re.sub(r"\b15 (?:to|before) (\d+)\b", r"quarter to \1", s)
     s = re.sub(r"\b(?:a )?quarter past (\d+)\b", lambda m: str(int(m[1]) * 100 + 15), s)
     s = re.sub(r"\bhalf (?:past )?(\d+)\b", lambda m: str(int(m[1]) * 100 + 30), s)
     s = re.sub(r"\b(?:a )?quarter to (\d+)\b", lambda m: str(((int(m[1]) - 2) % 12 + 1) * 100 + 45), s)
@@ -96,7 +104,10 @@ def says_task(text, task):
 
 
 def facts_in(text, job):
-    """Which of the five facts this line gives away, correctly and in full."""
+    """Which of the five facts this line gives away, correctly and in full.
+
+    The task only counts in its exact words, which code always says itself. "Shane, open the gate!" tells the caller nothing.
+    """
     s, found = _numbers_as_digits(text), set()
     numbers = {int(n) for n in re.findall(r"\b\d+\b", s)}
     if job.day.lower() in s:
@@ -107,7 +118,7 @@ def facts_in(text, job):
         found.add("price")
     if job.number in numbers and job.street.lower() in s:
         found.add("address")
-    if says_task(text, job.task):
+    if job.task.replace("he gets", "I get") in text:
         found.add("task")
     return found
 
@@ -163,4 +174,11 @@ def wrong_claims(text, job):
         if int(money) != job.price:
             bad.append(f"${money}")
     bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, job.number, job.clock)]
+    # The price said where a time belongs: "Thursday arvo, one thirty" on a $130 job.
+    if job.price % 100 < 60:
+        bad += re.findall(rf"\b(?:day|morning|afternoon|arvo|there|at|around|about|by)(?: ,)? {job.price}\b(?! (?:bucks|dollars|all up))", s)
+    bad += LOOSE.findall(s) + re.findall(rf"\b(?:can't|won't|not) (?:do|make|come|be there|on)? ?{job.day.lower()}\b", s)
+    bad += [n for n in STREET_NAMES if n != job.street.split()[0].lower() and re.search(rf"\b{n}\b", s)]
+    if ORDERS.search(s) and not says_task(text, job.task):
+        bad.append("an order that isn't the task")
     return bad + [t for t in TASKS if t != job.task and says_task(text, t)]

@@ -139,7 +139,8 @@ def test_plain_wording_reads_like_this():
     ("It'll be one eighty all up.", {"price"}),
     ("You're at fourteen Banksia Court, yeah?", {"address"}),
     ("Banksia Court, yeah?", set()),                    # half an address is not the address
-    ("Clear all the gear out from under the sink.", {"task"}),
+    ("Before I get there, clear everything out from under the sink.", {"task"}),
+    ("Clear all the gear out from under the sink.", set()),       # only code's own wording counts for the task
     ("Is it the kitchen sink?", set()),
     ("Yeah nah, no worries.", set()),
 ])
