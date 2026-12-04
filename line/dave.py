@@ -22,7 +22,8 @@ from line.spend import model_cost
 
 log = logging.getLogger(__name__)
 Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is seconds of the caller talking, or None for never
-LEVELS = {1: Level(1.0, 0.4, None), 2: Level(1.15, 0.7, 8), 3: Level(1.3, 1.0, 5)}      # 3 is the sample Dhruv approved
+# The noise sits well under him at every level: he is hard because he is fast, distracted and cuts in (results/balance.json).
+LEVELS = {1: Level(1.0, 0.25, None), 2: Level(1.15, 0.35, 8), 3: Level(1.3, 0.5, 5)}
 PLAIN_SPEED = 0.85
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come

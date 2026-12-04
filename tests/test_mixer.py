@@ -1,7 +1,9 @@
 """Voice and site noise become steady 20 ms slices, and an interruption is immediate."""
 import struct
 
-from line.mixer import FRAME_BYTES, Mixer, site_noise
+import math
+
+from line.mixer import FRAME_BYTES, Leveller, Mixer, site_noise
 
 QUIET = b"\x00\x00" * 8000                      # one second of silence, 8 kHz 16-bit
 LOUD = struct.pack("<160h", *[12000] * 160)     # 20 ms of a steady loud level
@@ -99,3 +101,43 @@ def test_the_noise_can_change_in_the_middle_of_a_call():
     assert level(m.next_frame()) > 7000
     m.noise_level = 0
     assert level(m.next_frame()) == 0
+
+
+# Levelling: the quiet words of a sentence have to survive the noise, without the caller turning the phone up
+
+def tone(amplitude, ms=200):
+    return struct.pack(f"<{ms * 8}h", *(int(amplitude * math.sin(2 * math.pi * 300 * i / 8000)) for i in range(ms * 8)))
+
+
+def loudness(pcm):
+    v = struct.unpack(f"<{len(pcm) // 2}h", pcm)
+    v = v[len(v) // 2:]                                     # once it has settled
+    return 20 * math.log10(max(1, math.sqrt(sum(x * x for x in v) / len(v))))
+
+
+def test_a_quiet_word_comes_up_and_a_loud_one_comes_down():
+    level = Leveller()
+    loud, quiet = loudness(level(tone(20000))), loudness(level(tone(1000)))
+    assert loudness(tone(20000)) - loudness(tone(1000)) > 25
+    assert loud - quiet < 15 and quiet > loudness(tone(1000)) + 8
+
+
+def test_silence_stays_silent_and_faint_hiss_is_not_turned_into_a_roar():
+    level = Leveller()
+    assert set(level(b"\x00" * 3200)) == {0}
+    assert loudness(level(tone(20))) - loudness(tone(20)) <= 12.5
+
+
+def test_louder_really_is_louder_each_time():
+    heard = [loudness(Leveller(gain)(tone(12000))) for gain in (1.0, 1.5, 2.0)]
+    assert heard[1] - heard[0] > 3 and heard[2] - heard[1] > 1.5
+
+
+def test_the_loudest_sound_is_held_below_the_top_instead_of_crackling():
+    out = struct.unpack("<1600h", Leveller(2.0)(tone(32000)))
+    assert max(map(abs, out)) < 32000
+
+
+def test_pieces_of_any_size_give_the_same_length_of_sound():
+    level, sound = Leveller(), tone(8000)
+    assert sum(len(level(sound[i:i + 77])) for i in range(0, len(sound), 77)) == len(sound)

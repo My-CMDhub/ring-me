@@ -23,6 +23,45 @@ def _ulaw(v):
 ULAW = bytes(_ulaw(v) for v in range(-32768, 32768))
 
 
+class Leveller:
+    """Evens out one line of speech: quiet words up, loud ones down, so none of them drowns in the noise.
+
+    A synthetic voice swings about 35 dB between its softest and loudest sounds. `gain` is for saying it again, louder.
+    """
+    TARGET = 4500               # where speech should sit, as an RMS level out of 32768
+    STRENGTH = 0.7              # 0 does nothing, 1 makes everything equally loud
+    MOST = 4.0                  # never lift by more than 12 dB, or breath and hiss come up too
+    BLOCK = 40                  # samples, 5 ms
+    LET_GO = 0.8                # a block: quick to turn down, slower (about 25 ms) to turn up
+    CEILING = 20000             # above this, loud peaks are rounded off instead of cut flat
+
+    def __init__(self, gain=1.0):
+        self._after, self._heard, self._gain, self._odd = gain, 0.0, 1.0, b""
+
+    def __call__(self, pcm):
+        pcm = self._odd + pcm
+        whole = len(pcm) // 2 * 2
+        self._odd = pcm[whole:]
+        v, out = struct.unpack(f"<{whole // 2}h", pcm[:whole]), array("h")
+        for i in range(0, len(v), self.BLOCK):
+            block = v[i:i + self.BLOCK]
+            now = math.sqrt(sum(x * x for x in block) / len(block))
+            self._heard = max(now, self._heard * self.LET_GO + now * (1 - self.LET_GO))
+            wanted = min(self.MOST, (self.TARGET / max(self._heard, 1.0)) ** self.STRENGTH)
+            step = (wanted - self._gain) / len(block)
+            for x in block:
+                self._gain += step
+                out.append(self._rounded(x * self._gain * self._after))
+        return out.tobytes()
+
+    def _rounded(self, x):
+        over = abs(x) - self.CEILING
+        if over <= 0:
+            return int(x)
+        room = 31000 - self.CEILING
+        return int(math.copysign(self.CEILING + room * math.tanh(over / room), x))
+
+
 class Mixer:
     def __init__(self, noise, noise_level=1.0):
         self._noise, self.noise_level = struct.unpack(f"<{len(noise) // 2}h", noise), noise_level

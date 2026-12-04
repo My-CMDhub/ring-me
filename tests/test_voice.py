@@ -33,7 +33,7 @@ async def say(voice, text, **kw):
 
 def test_a_sentence_becomes_8_khz_sound_with_the_time_each_word_ends(tmp_path):
     async def scene(server, voice):
-        sound, words = await say(voice, "Thursday arvo mate", speed=1.3, volume=1.5)
+        sound, words = await say(voice, "Thursday arvo mate", speed=1.3)
         assert len(sound) == 3 * 1600                     # 3 words of 100 ms, 16-bit
         assert [w for w, _ in words] == ["Thursday", "arvo", "mate"]
         assert [round(t, 3) for _, t in words] == [0.1, 0.2, 0.3]
@@ -42,7 +42,7 @@ def test_a_sentence_becomes_8_khz_sound_with_the_time_each_word_ends(tmp_path):
     assert server.headers[0]["X-API-Key"] == "secret-key" and "secret-key" not in server.paths[0]
     assert r["model_id"] == "sonic-3" and r["voice"] == {"mode": "id", "id": "dave-voice"}
     assert r["output_format"] == {"container": "raw", "encoding": "pcm_s16le", "sample_rate": 8000}
-    assert r["generation_config"] == {"speed": 1.3, "volume": 1.5} and r["add_timestamps"] is True
+    assert r["generation_config"] == {"speed": 1.3} and r["add_timestamps"] is True
     assert voice.meter.total == pytest.approx(voice_cost("Thursday arvo mate"))
 
 

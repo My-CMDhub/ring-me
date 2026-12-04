@@ -372,3 +372,13 @@ def test_a_question_without_its_question_mark_is_still_a_question(text):
                                                 ("Sorry. I cannot hear you.", set(), "vague"), ("What?", set(), "vague")])
 def test_real_transcripts_are_read_right(text, said, wanted):
     assert asked_for(text, said, JOB) == wanted
+
+
+def test_the_noise_is_never_what_makes_him_hard_to_hear():
+    """Dhruv, 5 Dec: hard because he's fast and distracted, not because he's drowned out. Speech sits near 4500 once levelled."""
+    import struct
+    from line.mixer import Leveller, site_noise
+    noise = struct.unpack("<320000h", site_noise())
+    usual = sorted(sum(abs(v) for v in noise[i:i + 160]) / 160 for i in range(0, 320000, 160))[1000]
+    for level in LEVELS.values():
+        assert usual * level.noise < Leveller.TARGET / 5        # at least 14 dB under him

@@ -16,7 +16,7 @@ from tests.fake_providers import FakeCartesia, FakeDeepgram
 from tests.test_mixer import level
 
 NOISE = site_noise(seconds=2)
-TALKING = 7000                      # the pretend voice is 12000; the noise averages far less over a slice
+TALKING = 4000                      # the pretend voice is 12000 and comes out near 6000 once levelled; the noise averages far less
 
 
 def human(ms):
@@ -457,3 +457,22 @@ def test_cutting_in_with_a_voice_that_dips_also_stops_him_within_half_a_second(t
         await s.dg.turn("wait what day"); await s.phone.ended.wait()
     Scene(tmp_path, [actor]).play(scene)
     assert took[0] <= 500
+
+
+def test_a_louder_line_reaches_the_phone_louder(tmp_path):
+    actor = Actor(Line("one two three four five six"), Line("one two three four five six", volume=1.5), "bye")
+    actor.noise = 0
+    loud = []
+
+    async def scene(s):
+        await s.said("hello there")
+        for _ in range(2):
+            before = len(s.phone.heard)
+            await s.dg.turn("hi")
+            n = len(actor.history)
+            await s.until(lambda: len(actor.history) > n)
+            spoken = [level(f) for f in s.phone.heard[before:] if level(f) > 1000]
+            loud.append(sum(spoken) / len(spoken))
+        await s.dg.turn("bye"); await s.phone.ended.wait()
+    Scene(tmp_path, [actor]).play(scene)
+    assert loud[1] > 1.3 * loud[0]

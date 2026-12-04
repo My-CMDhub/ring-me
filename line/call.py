@@ -19,7 +19,7 @@ import time
 from contextlib import aclosing
 from dataclasses import dataclass
 
-from line.mixer import Mixer
+from line.mixer import Leveller, Mixer
 from line.spend import OverBudget
 from line.vad import VoiceDetector
 
@@ -38,7 +38,7 @@ LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah
 class Line:
     text: str
     speed: float | None = None      # None is the character's usual speed
-    volume: float = 1.0
+    volume: float = 1.0             # 2 is about 6 dB louder
     keep_going: bool = False        # the caller can't stop this one
 
 
@@ -293,11 +293,11 @@ class Call:
 
     async def _say_line(self, line):
         starts = self._queued_ms
-        speed = line.speed or self._who.speed
-        async with aclosing(self._voice.say(line.text, self._who.voice, speed, line.volume)) as sound:
+        speed, level = line.speed or self._who.speed, Leveller(line.volume)
+        async with aclosing(self._voice.say(line.text, self._who.voice, speed)) as sound:
             async for got in sound:
                 if isinstance(got, bytes):
-                    self._mixer.say(got)
+                    self._mixer.say(level(got))
                     self._queued_ms += len(got) / 16
                 else:
                     self._words += [(word, starts + end * 1000) for word, end in got]

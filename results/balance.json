@@ -1,0 +1,82 @@
+{
+ "what": "Dave's voice against the site noise, 20 ms at a time, before phone coding. Synthetic, not a real phone.",
+ "when": "2026-12-05T10:14+11:00",
+ "lines": [
+  "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+  "I can squeeze you in Saturday morning, say half past seven.",
+  "You're looking at two hundred and sixty for your job, all up.",
+  "So you're at thirteen Banksia Court, yeah?",
+  "Before I get there, I need you to have the receipt for the old tap ready."
+ ],
+ "levels": [
+  {
+   "level": 1,
+   "noise_setting": 0.25,
+   "usual_noise_db": -39.0,
+   "hammer_db": -33.4,
+   "slices_of_speech": 637,
+   "before_levelling": {
+    "soft_db": -31.2,
+    "middle_db": -17.4,
+    "loud_db": -9.1,
+    "share_under_the_usual_noise": 0.0,
+    "share_under_a_hammer_hit": 0.042
+   },
+   "after_levelling": {
+    "soft_db": -25.3,
+    "middle_db": -18.3,
+    "loud_db": -14.9,
+    "share_under_the_usual_noise": 0.0,
+    "share_under_a_hammer_hit": 0.0
+   }
+  },
+  {
+   "level": 2,
+   "noise_setting": 0.35,
+   "usual_noise_db": -36.0,
+   "hammer_db": -30.4,
+   "slices_of_speech": 543,
+   "before_levelling": {
+    "soft_db": -31.4,
+    "middle_db": -17.4,
+    "loud_db": -10.3,
+    "share_under_the_usual_noise": 0.011,
+    "share_under_a_hammer_hit": 0.114
+   },
+   "after_levelling": {
+    "soft_db": -25.5,
+    "middle_db": -18.5,
+    "loud_db": -15.2,
+    "share_under_the_usual_noise": 0.0,
+    "share_under_a_hammer_hit": 0.013
+   }
+  },
+  {
+   "level": 3,
+   "noise_setting": 0.5,
+   "usual_noise_db": -33.0,
+   "hammer_db": -27.3,
+   "slices_of_speech": 539,
+   "before_levelling": {
+    "soft_db": -33.3,
+    "middle_db": -18.0,
+    "loud_db": -9.6,
+    "share_under_the_usual_noise": 0.109,
+    "share_under_a_hammer_hit": 0.223
+   },
+   "after_levelling": {
+    "soft_db": -26.3,
+    "middle_db": -18.8,
+    "loud_db": -14.6,
+    "share_under_the_usual_noise": 0.007,
+    "share_under_a_hammer_hit": 0.069
+   }
+  }
+ ],
+ "said_once_then_louder_twice_db": [
+  -19.1,
+  -15.6,
+  -13.2
+ ],
+ "levelling_costs_ms_per_second_of_speech": 3.4
+}
