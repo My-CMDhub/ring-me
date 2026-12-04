@@ -53,14 +53,18 @@ PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "ev
 STREET_NAMES = [s.split()[0].lower() for s in STREETS]
 # Wrong facts with no number in them: another time, or another price.
 LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half an|a couple of) hours?\b|\b(?:straight|right) over\b|"
-                   r"\bon my way\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b")
-ORDERS = re.compile(r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|\byou(?:'ll)? (?:need|have|gotta|got) to\b")
+                   r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b")
+# Things to do, aimed at the caller or sounding as if they are: one asked which valve to shut after he shouted it at a workmate.
+ORDERS = re.compile(r"\b(?:shut|turn|switch) (?:that|the|it|off)\b|\b(?:ring|call) (?:maya|the office)\b|\bgive (?:maya|the office)\b.*\b(?:ring|call)\b|"
+                    r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|\byou(?:'ll)? (?:need|have|gotta|got) to\b")
 ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
 
 
 def _numbers_as_digits(text):
     """'one eighty' and 'a hundred and eighty' -> 180, 'quarter to four' and '3:45' -> 345. A lone 'one' stays a word."""
-    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.lower().replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
+    text = re.sub(r"(?<!a )(?<!and )\bhundred (?=and|[a-z]+(?:ty|teen)\b)", "a hundred ", re.sub(        # "hundred and eighty"
+        rf"\b({'|'.join(SMALL)}) hundred\b", r"\1_hundred", text.lower())).replace("_", " ")
+    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
     out, i = [], 0
     while i < len(words):
         start, total, parts = i, 0, 0
@@ -164,7 +168,7 @@ def wrong_claims(text, job):
         if phrase in s and job.minute != minute:
             bad.append(phrase)
     for number, name, road in re.findall(rf"(?:\b(\d+) )?\b([a-z']+) ({ROAD})\b", s):
-        if name in ("the", "your", "my", "this", "that", "a", "our"):
+        if name in ("the", "your", "my", "this", "that", "a", "our", "me", "what"):
             continue
         if f"{name} {road}" != job.street.lower():
             bad.append(f"{name} {road}")

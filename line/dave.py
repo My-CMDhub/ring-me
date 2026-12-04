@@ -28,12 +28,13 @@ PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud 
 distracted. The caller has a job for you, usually a leaking tap, and you're fitting them in.
 Write only the words Dave says next: start with a sentence of two to four words, then one or \
 two short spoken sentences, 28 words at most in all. No stage directions.
-Talk like a tradie: arvo, mate, yeah nah, no worries, reckon. Now and then shout a few words to a workmate in the middle.
+Talk like a tradie: arvo, mate, yeah nah, no worries, reckon. Now and then shout to a workmate in the middle, only to pass, hold or lift a tool, \
+so the caller never thinks it's meant for them.
 You never slow down, teach, spell things out or help with English.
 You know only what is under FACTS. Never say any other day, time, price, number, street or place, never say today or tomorrow, \
-and never ask them to do or get ready anything that isn't there. Write numbers as words.
-If they ask about anything else, how to pay included, you don't know: Maya in the office will. If they ask whether you're real, say you're an AI \
-character for practising phone calls, then carry on. If someone is in danger, tell them to hang up and ring emergency services."""
+never ask them to do or get ready anything that isn't \
+there, and never tell them to ring anyone. You're sure of every fact, and you never ask for their address or name. Write numbers as words.
+If they ask about anything else, how to pay included, you don't know: Maya in the office will. If someone is in danger, tell them to hang up and ring emergency services."""
 
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
             "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
@@ -55,17 +56,23 @@ NAMES = {
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
+IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(ai|robot|bot|chatbot|real|human|computer|machine|"
+                        r"recording)\b|\bdrop the act\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
 QUESTION = re.compile(r"\?|^(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
-def asked_for(text, said):
-    """"vague", the facts they asked about, or None. Checking a fact only counts as asking once he has said it."""
+def asked_for(text, said, job=None):
+    """"vague", the facts they asked about, or None. Checking a fact only counts as asking once he has said it.
+
+    With the job, a fact they name and one they repeat wrong both count: "so Sunday at nine, and the price?"
+    """
     s = text.lower().replace("’", "'")
     exact = {f for f, name in NAMES.items() if re.search(name, s)} if ASKING.search(s) else set()
-    if not exact and CHECKING.search(s):
-        exact = _mentioned(s) & said
+    if CHECKING.search(s):
+        checked = _mentioned(s) & said
+        exact |= checked - facts_in(text, job) if exact and job else set() if exact else checked
     if exact:
         return [f for f in FACTS if f in exact]
     words = re.findall(r"[a-z0-9']+", s)
@@ -83,11 +90,12 @@ def _mentioned(s):
         found.add("time")
     if re.search(rf"\b({ROAD})\b", s):
         found.add("address")
-    for n in map(int, re.findall(r"\d+", digits)):
-        if n in NUMBERS:
-            found.add("address")
-        elif "hundred" in s or re.search(r"\$|\b(dollars|bucks|too much|expensive|cheaper)\b", s):
+    for money, n, money_after in re.findall(r"(\$?)\b(\d+)\b( dollars| bucks)?", digits):
+        n = int(n)
+        if money or money_after or n >= 100 and re.search(r"\b(hundred|too much|expensive|cheaper)\b", s):
             found.add("price")
+        elif n in NUMBERS or re.search(rf"\bnumber {n}\b", digits):
+            found.add("address")
         elif n % 100 in (0, 15, 30, 45) and n // 100 in range(1, 13) and n not in PRICES:
             found.add("time")
         elif 100 <= n < 300:
@@ -105,7 +113,7 @@ class Dave:
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
         self._louder = self._plain = self._cut_ins = 0
-        self._lost_place = self._leaving = False
+        self._lost_place = self._leaving = self._tried_to_leave = False
         self._asked, self._started = None, clock()
 
     # Lines with no model in them
@@ -137,7 +145,7 @@ class Dave:
         return Line(("Yep, yep, righto, hang on.", "Yeah yeah, I'm with ya, go on.")[self._cut_ins - 1], keep_going=True)
 
     def _goodbye(self, for_good=False):
-        self._leaving = True
+        self._leaving = self._tried_to_leave = True
         return Line("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!", keep_going=for_good)
 
     def _plainly(self, fact, speed):
@@ -153,8 +161,12 @@ class Dave:
             yield line
 
     async def _decide(self, text):
-        asked, unsaid = asked_for(text, self.said), [f for f in FACTS if f not in self.said]
+        asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
+        if IS_HE_REAL.search(text.lower()):                     # always answered, whatever else they ask
+            yield Line("Yeah, I'm an AI character, mate, for practising phone calls.")
+            if not asked:
+                return
         if out_of_time or GOODBYE.search(text.lower()):
             for fact in [f for f in FACTS if f in unsaid or asked and f in asked]:
                 yield self._plainly(fact, None)
@@ -169,7 +181,7 @@ class Dave:
         if asked and asked != "vague":
             for fact in asked:
                 yield self._plainly(fact, PLAIN_SPEED)
-        elif not unsaid and AGREES.search(text.lower()) and not QUESTION.search(text.lower()):
+        elif not unsaid and (self._tried_to_leave or AGREES.search(text.lower())) and not QUESTION.search(text.lower()):
             yield self._goodbye()
         elif unsaid == ["task"] and not QUESTION.search(text.lower()):
             yield Line("Yep, beauty. Oh, and one more thing!")      # code says the task itself: it's the one fact code can't check

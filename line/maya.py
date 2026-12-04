@@ -32,9 +32,11 @@ def mark(fact, text, job):
 
 def _mark_task(s, job):
     subject = re.search(rf"\b(?:{TASK_WORDS[job.task][0]})\b", s)
-    if subject and re.search(r"\b(don't|do not|not|never)\b(?! forget| park| sure| know| remember)", s):
+    clauses = re.split(r"[,.;!?]|\band i\b|\bbut\b", s)
+    nots = [c for c in clauses if re.search(r"\b(don't|do not|not|never)\b(?! forget| park| sure| know| remember)", c)]
+    if any(says_task(c, job.task) for c in nots):
         return "wrong"
-    if says_task(s, job.task):
+    if says_task(" ".join(c for c in clauses if c not in nots), job.task):
         return "right"
     return "half" if subject else "wrong" if any(says_task(s, t) for t in TASK_WORDS) else None
 
@@ -61,7 +63,6 @@ def _mark(fact, s, job):
 
 def _numbers(s):
     s = re.sub(r"(\d)[.](\d\d)\b", r"\1:\2", s)
-    s = re.sub(r"(?<!a )(?<!one )(?<!two )(?<!\w )\bhundred\b", "one hundred", s)
     s = re.sub(rf"\b(?:{DIGIT})(?:[ -](?:{DIGIT}))+\b",         # "one eight zero"
                lambda m: "".join(str(SMALL.get(w, 0)) for w in re.split("[ -]", m[0])), s)
     return {int(n) for n in re.findall(r"\b\d+\b", _numbers_as_digits(s))}
