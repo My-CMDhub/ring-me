@@ -168,7 +168,7 @@ def rough(job, group, n=0):
     lines = {
         "day": [f"I'll swing by {job.day} {part}, {past}.", f"I can squeeze you in {job.day} {part}, say {past}.",
                 f"Reckon I'll get to you {job.day} {part}, {past}."],
-        "price": [f"It'll be {price}, all up.", f"You're looking at {price}, all up.", f"That'll be {price} for the lot."],
+        "price": [f"Your job'll be {price}, all up.", f"You're looking at {price} for your job, all up.", f"That's {price} all up, for your job."],
         "address": [f"So you're at {where}, yeah?", f"And I've got you down at {where}.", f"That's {where}, yeah?"],
     }[group[0]]
     return lines[n % len(lines)]

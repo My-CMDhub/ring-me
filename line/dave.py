@@ -35,7 +35,7 @@ Only when they ask a question you can't answer, say Maya in the office will know
 emergency services."""
 
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
-SHOUTS = ("Hang on. Nah, the other one! The other one! Sorry mate.", "Oi, pass us that spanner! Sorry mate.", "Mick! Hold that up, would ya!")
+SHOUTS = ("Hang on. Mick! Nah, the other ladder! Sorry mate.", "Oi, Mick, pass us that spanner! Sorry mate.", "Mick! Hold that ladder, would ya!")
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
             "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
@@ -53,11 +53,11 @@ NAMES = {
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
-            r"|\bneed to (do|prepare)\b|\b(should|must|shall) i\b|\bdo i (need|have) to\b|\bbefore you (come|get|arrive)\b",
+            r"|\bneed to (do|prepare)\b|\b(should|must|shall) i\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
-# "So that's Thursday, right?" The whole thing is a check, with no other question riding on it.
-IS_THAT_RIGHT = re.compile(r"\b(right|correct|yes|yeah|okay|ok)\W*\?|\b(did you say|is it|is that|was it|was that|you said)\b")
+# "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
+ANOTHER_QUESTION = re.compile(r"\b(how|what|where|which|when|who|why|can|could|do i|do you|should|would|bring|have you|are you doing)\b")
 CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|afternoon|arvo) or\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
@@ -81,9 +81,9 @@ def asked_for(text, said, job=None):
             right = set() if CHOICE.search(_numbers_as_digits(s)) else facts_in(text, job)
             wrong = mentioned - right
             exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
-            if not exact and mentioned & right & said and IS_THAT_RIGHT.search(s) and _all_right(s, job):
+            if not exact and mentioned & right & said and "?" in s and not ANOTHER_QUESTION.search(s) and _all_right(s, job):
                 return "right"
-            if not exact and "task" in said and "?" in s and says_task(s, job.task):
+            if not exact and "task" in said and "?" in s and says_task(s, job.task) and not ANOTHER_QUESTION.search(s):
                 return "right"
         elif not exact:
             exact = mentioned & said
@@ -276,7 +276,7 @@ class Dave:
 
     def _wrong_for_small_talk(self, sentence):
         # He's the plumber. Maya is only for a question he can't answer, or callers think she'll do what they should.
-        return not_small_talk(sentence, self.job) + (["Maya"] if "maya" in sentence.lower() and not self._may_pass_to_maya else [])
+        return not_small_talk(sentence, self.job) + (["Maya"] if re.search(r"\b(maya|office|someone else)\b", sentence.lower()) and not self._may_pass_to_maya else [])
 
     def _prompt(self, text):
         return [{"role": "system", "content": PERSONA}, *self.history[-6:], {"role": "user", "content": text}]
