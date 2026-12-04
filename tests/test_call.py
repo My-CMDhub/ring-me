@@ -390,3 +390,39 @@ def test_rubbish_from_the_socket_does_not_end_the_call(tmp_path):
         await s.phone.ws.send(json.dumps({"event": "media", "media": {"payload": "AAA"}}))
         await s.said("hello there"); await s.dg.turn("hi"); await s.phone.ended.wait()
     assert Scene(tmp_path, [actor]).play(scene).outcome == "done"
+
+
+def test_a_caller_who_never_speaks_to_dave_is_not_handed_to_maya(tmp_path):
+    dave, maya = Actor("x"), Actor("y", opening="maya here")
+
+    async def scene(s):
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [dave, maya], patience=0.2).play(scene)
+    assert s.outcome == "done" and "maya here" not in s.tts.texts
+
+
+def test_a_whole_game_from_daves_hello_to_mayas_goodbye(tmp_path):
+    from line.dave import Dave
+    from line.maya import Maya
+    from tests.test_dave import FIRST, JOB, Script
+    dave = Dave(JOB, Script(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?",
+                            "Clear all the gear out from under the sink."), 2)
+    maya = Maya(JOB)
+
+    async def scene(s):
+        async def turn(text):
+            before = len(s.call.events)
+            await s.dg.turn(text)
+            await s.until(lambda: any(kind == "said" for _, kind, _ in s.call.events[before:]), 15)
+            if text == "Okay, thank you.":                      # Maya comes on by herself: let her finish
+                await s.until(lambda: "What day did he tell you?" in s.call.events[-1][2])
+        s.tts.word_ms = 30                                      # quick speech, so the test is quick too
+        await s.until(lambda: hasattr(s, "call") and any(k == "said" for _, k, _ in s.call.events))
+        for text in ("My tap is leaking.", "What?", "What time?", "Okay.", "Okay.", "Yes.", "Okay, thank you.",
+                     "Thursday.", "Quarter past four.", "One eighty.", "Forty Banksia Court."):
+            await turn(text)
+        await s.dg.turn("Clear out under the sink.")
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [dave, maya]).play(scene)
+    assert s.outcome == "done" and maya.caught == 4 and maya.marks["address"] == "half"
+    assert "cut off after" not in [k for _, k, _ in s.call.events], s.call.events

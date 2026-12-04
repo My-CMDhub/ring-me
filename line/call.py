@@ -209,6 +209,8 @@ class Call:
                     if turn is None:
                         silences += 1
                         await self._say(self._who.silence(silences))
+                        if self._who.over:                      # nobody's there, so there's nobody to pass on
+                            return "done"
                         continue
                     silences, turn = 0, f"{unanswered} {turn}".strip()
                     said_something = await self._say(self._who.answer(turn))

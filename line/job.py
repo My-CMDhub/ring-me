@@ -76,8 +76,8 @@ def _numbers_as_digits(text):
                 continue
             else:
                 break
-            # "one eighty", "four fifteen": a small number then a two-digit one
-            total = total * 100 + value if parts and total < 13 and value > 9 else total + value
+            # "one eighty", "four fifteen": a small number then a two-digit one, and "sixteen fifteen" on a 24-hour clock
+            total = total * 100 + value if parts and total < 24 and value > 9 else total + value
             parts, i = parts + 1, i + 1
         if parts:
             out.append("one" if i - start == 1 and total == 1 else str(total))
