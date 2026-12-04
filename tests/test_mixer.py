@@ -76,3 +76,26 @@ def test_noise_level_zero_is_silence_and_lower_is_quieter():
     total = lambda lv: sum(level(f) for f in (lambda m: [m.next_frame() for _ in range(50)])(Mixer(noise, lv)))
     assert total(0) == 0
     assert 0 < total(0.3) < total(1.0)
+
+
+def test_paused_voice_waits_while_the_noise_goes_on_then_picks_up_where_it_was():
+    m = Mixer(struct.pack("<8000h", *[500] * 8000))
+    m.say(LOUD * 2); m.next_frame()
+    m.paused = True
+    assert abs(level(m.next_frame()) - 500) < 30
+    m.paused = False
+    assert level(m.next_frame()) > 11000
+    assert m.stop_talking() == 40
+
+
+def test_stopping_also_ends_a_pause():
+    m = Mixer(QUIET)
+    m.say(LOUD); m.paused = True; m.stop_talking(); m.say(LOUD)
+    assert level(m.next_frame()) > 11000
+
+
+def test_the_noise_can_change_in_the_middle_of_a_call():
+    m = Mixer(struct.pack("<8000h", *[8000] * 8000))
+    assert level(m.next_frame()) > 7000
+    m.noise_level = 0
+    assert level(m.next_frame()) == 0

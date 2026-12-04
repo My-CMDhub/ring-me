@@ -25,8 +25,8 @@ ULAW = bytes(_ulaw(v) for v in range(-32768, 32768))
 
 class Mixer:
     def __init__(self, noise, noise_level=1.0):
-        self._noise = [int(v * noise_level) for v in struct.unpack(f"<{len(noise) // 2}h", noise)]
-        self._at = 0
+        self._noise, self.noise_level = struct.unpack(f"<{len(noise) // 2}h", noise), noise_level
+        self._at, self.paused = 0, False
         self._voice, self._odd = array("h"), b""
         self._sent = 0
 
@@ -43,15 +43,17 @@ class Mixer:
     def stop_talking(self):
         """Drop what hasn't gone out. Returns the milliseconds of this reply that had, and starts the count again."""
         sent, self._sent = self._sent * 1000 // RATE, 0
-        self._voice, self._odd = array("h"), b""
+        self._voice, self._odd, self.paused = array("h"), b"", False
         return sent
 
     def next_frame(self):
-        voice, self._voice = self._voice[:FRAME], self._voice[FRAME:]
+        voice = array("h")
+        if not self.paused:
+            voice, self._voice = self._voice[:FRAME], self._voice[FRAME:]
         self._sent += len(voice)
         out = bytearray(FRAME)
         for i in range(FRAME):
-            v = self._noise[self._at] + (voice[i] if i < len(voice) else 0)
+            v = int(self._noise[self._at] * self.noise_level) + (voice[i] if i < len(voice) else 0)
             self._at = (self._at + 1) % len(self._noise)
             out[i] = ULAW[max(-32768, min(32767, v)) + 32768]
         return bytes(out)

@@ -1,0 +1,392 @@
+"""The live call, over real sockets: pretend phone, pretend Deepgram, pretend Cartesia, and a character with fixed lines."""
+import asyncio
+import json
+import math
+
+import pytest
+from websockets.asyncio.server import serve
+
+from line.call import Call, Line
+from line.ears import Ears
+from line.mixer import ULAW, site_noise
+from line.spend import Meter
+from line.voice import Voice
+from tests.fake_phone import FakePhone
+from tests.fake_providers import FakeCartesia, FakeDeepgram
+from tests.test_mixer import level
+
+NOISE = site_noise(seconds=2)
+TALKING = 7000                      # the pretend voice is 12000; the noise averages far less over a slice
+
+
+def human(ms):
+    """A buzzy vowel that the real voice detector takes for speech."""
+    out = bytearray()
+    for i in range(ms * 8):
+        t = i / 8000
+        s = sum(math.sin(2 * math.pi * 130 * h * t) * (1 / (1 + ((130 * h - 600) / 250) ** 2) + .6 / (1 + ((130 * h - 1400) / 300) ** 2)
+                                                        + .1) for h in range(1, 25))
+        out.append(ULAW[max(-32000, min(32000, int(s * 4500))) + 32768])
+    return bytes(out)
+
+
+HUMAN = human(1000)
+
+
+class Actor:
+    """Answers every turn with the next fixed reply, and ends when they run out."""
+    voice, speed, noise = "v", 1.0, 0.2
+
+    def __init__(self, *replies, opening="hello there", slow=0):
+        self.replies, self.first, self.slow = list(replies), opening, slow
+        self.asked, self.history, self.over, self.silences = [], [], False, 0
+
+    def opening(self):
+        return [Line(self.first)]
+
+    async def answer(self, text):
+        self.asked.append(text)
+        reply = self.replies.pop(0)
+        await asyncio.sleep(self.slow)
+        if isinstance(reply, Exception):
+            raise reply
+        for line in reply if isinstance(reply, list) else [reply]:
+            yield line if isinstance(line, Line) else Line(line)
+        self.over = not self.replies
+
+    def heard(self, text, cut):
+        self.history.append((text, cut))
+
+    def silence(self, times):
+        self.silences, self.over = times, times == 3
+        return [Line("anyone there")]
+
+    def cut_in(self, seconds):
+        return None
+
+    def trouble(self):
+        return Line("lost you")
+
+    def deaf(self):
+        return Line("cannot hear you")
+
+
+class Scene:
+    def __init__(self, tmp_path, cast, **options):
+        self.tmp, self.cast, self.options = tmp_path, cast, {"patience": 5} | options
+        self.outcome = None
+
+    async def _serve(self, ws):
+        await ws.recv(); await ws.recv()                        # connected, start
+        meter = Meter(self.tmp / "s.json")
+        self.call = Call("MZ1", ws, ws.send, Ears("k", meter, self.dg.url), Voice("k", meter, self.tts.url, patience=0.3),
+                         self.cast, NOISE, **self.options)
+        self.outcome = await self.call.run()
+
+    def play(self, scene):
+        async def go():
+            async with FakeDeepgram() as self.dg, FakeCartesia() as self.tts, serve(self._serve, "127.0.0.1", 0) as server:
+                async with FakePhone(f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}") as self.phone:
+                    await asyncio.wait_for(scene(self), 20)
+                for _ in range(100):
+                    if self.outcome:
+                        break
+                    await asyncio.sleep(0.02)
+        asyncio.run(go())
+        return self
+
+    def voice_now(self):
+        return level(self.phone.heard[-1]) > TALKING
+
+    async def until(self, what, seconds=5):
+        for _ in range(int(seconds * 100)):
+            if what():
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError("it never happened")
+
+    async def said(self, text):
+        """Wait until this has been said to the end."""
+        await self.until(lambda: any(text in h for h, _ in sum((c.history for c in self.cast), [])))
+
+
+def test_he_opens_answers_and_hangs_up_and_every_word_is_in_the_history(tmp_path):
+    actor = Actor(["thursday arvo.", "quarter past four."], "see ya mate")
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("when can you come")
+        await s.said("quarter past four.")
+        await s.dg.turn("thanks")
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert s.outcome == "done"
+    assert actor.asked == ["when can you come", "thanks"]
+    assert actor.history == [("hello there", False), ("thursday arvo. quarter past four.", False), ("see ya mate", False)]
+    loud = sum(level(f) > TALKING for f in s.phone.heard)
+    assert 45 <= loud <= 60                                     # 11 words of 100 ms: all of it reached the phone
+
+
+def test_the_noise_never_stops_from_the_first_moment_to_the_last(tmp_path):
+    actor = Actor("one two three", "bye")
+
+    async def scene(s):
+        await s.said("hello there")
+        await asyncio.sleep(1)
+        await s.dg.turn("hi"); await s.said("one two three")
+        await s.dg.turn("hi"); await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    first = next(i for i, f in enumerate(s.phone.heard) if level(f) > 0)
+    assert first < 10
+    gaps = sum(level(f) == 0 for f in s.phone.heard[first:-3])
+    assert gaps <= 0.03 * len(s.phone.heard)
+
+
+def test_cutting_in_stops_him_within_half_a_second_and_the_rest_is_forgotten(tmp_path):
+    actor = Actor(" ".join(f"w{i}" for i in range(50)), "ok then")
+    took = []
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("tell me")
+        await s.until(s.voice_now)
+        await asyncio.sleep(1)
+        start = len(s.phone.said)
+        s.phone.say(HUMAN)
+        await s.until(lambda: not s.voice_now())
+        took.append((len(s.phone.said) - start) * 20)
+        await s.dg.turn("no wait what day")
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert took[0] <= 500
+    kept, cut = actor.history[1]
+    assert cut and kept.split() == [f"w{i}" for i in range(len(kept.split()))]
+    assert 9 <= len(kept.split()) <= 16                         # about 1.0 to 1.5 s of 100 ms words
+    assert actor.asked == ["tell me", "no wait what day"]
+    assert s.tts.cancelled == [] or len(s.tts.cancelled) == 1
+
+
+def test_words_alone_stop_him_when_the_caller_is_too_quiet_for_the_detector(tmp_path):
+    actor = Actor(" ".join(["word"] * 50), "ok then")
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("tell me")
+        await s.until(s.voice_now)
+        await s.dg.tell("Update", "sorry what was")
+        await s.until(lambda: not s.voice_now(), 0.5)
+        await s.dg.tell("EndOfTurn", "sorry what was that")
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert actor.history[1][1] is True
+
+
+@pytest.mark.parametrize("sound_ms, words", [(300, "Mm-hmm."), (700, "Yeah, yeah, okay."), (700, "")])
+def test_mm_hm_and_noises_do_not_end_his_sentence(tmp_path, sound_ms, words):
+    line = " ".join(f"w{i}" for i in range(30))
+    actor = Actor(line, "bye")
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("tell me")
+        await s.until(s.voice_now)
+        s.phone.say(human(sound_ms))
+        await asyncio.sleep(0.6)
+        if words:
+            await s.dg.tell("StartOfTurn", words); await s.dg.tell("EndOfTurn", words)
+        await s.said("w29")
+        await s.dg.turn("cheers"); await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert actor.history[1] == (line, False)
+    assert actor.asked == ["tell me", "cheers"]
+
+
+def test_steady_racket_on_the_callers_side_cannot_hold_him_silent(tmp_path):
+    line = " ".join(f"w{i}" for i in range(10))
+    actor = Actor(line, "bye")
+
+    async def scene(s):
+        await s.said("hello there")
+        s.phone.say(HUMAN * 7)                                  # a telly, with no words in it
+        await s.dg.turn("tell me")
+        await s.said("w9")
+        await s.dg.turn("cheers"); await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert actor.history[1] == (line, False)
+
+
+def test_a_caller_who_carries_on_before_he_has_answered_is_heard_as_one_turn(tmp_path):
+    actor = Actor("never said", "right you are", "bye", slow=0.4)
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("my tap is leaking")
+        await asyncio.sleep(0.1)
+        await s.dg.turn("in the kitchen")
+        await s.said("right you are")
+        await s.dg.turn("cheers"); await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert actor.asked == ["my tap is leaking", "my tap is leaking in the kitchen", "cheers"]
+    assert "never said" not in s.tts.texts
+
+
+def test_a_silent_caller_is_asked_then_let_go(tmp_path):
+    actor = Actor("unused")
+
+    async def scene(s):
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor], patience=0.3).play(scene)
+    assert s.outcome == "done" and actor.silences == 3
+    assert s.tts.texts == ["hello there"] + ["anyone there"] * 3
+
+
+def test_a_caller_in_the_middle_of_a_long_sentence_is_not_called_silent(tmp_path):
+    actor = Actor("bye")
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.tell("StartOfTurn", "so")
+        for _ in range(8):
+            await asyncio.sleep(0.1)
+            await s.dg.tell("Update", "so um")
+        await s.dg.tell("EndOfTurn", "so um my tap")
+        await s.phone.ended.wait()
+    Scene(tmp_path, [actor], patience=0.3).play(scene)
+    assert actor.silences == 0 and actor.asked == ["so um my tap"]
+
+
+def test_hanging_up_in_the_middle_of_his_sentence_ends_everything(tmp_path):
+    actor = Actor(" ".join(["word"] * 80))
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.turn("go on")
+        await s.until(s.voice_now)
+        await s.phone.hang_up()
+        await s.until(lambda: s.outcome)
+        assert len(asyncio.all_tasks()) < 12
+        assert s.dg.closed_politely
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert s.outcome == "hung up"
+
+
+def test_he_talks_over_a_caller_who_goes_on_too_long_and_then_answers_them(tmp_path):
+    actor = Actor("righto", "bye")
+    actor.cut_in = lambda seconds: Line("yep yep go on", keep_going=True) if seconds > 0.2 and not actor.history[1:] else None
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.tell("StartOfTurn", "well")
+        for i in range(12):
+            s.phone.say(human(60))
+            await s.dg.tell("Update", "well the tap in the kitchen")
+            await asyncio.sleep(0.06)
+        await s.dg.tell("EndOfTurn", "well the tap in the kitchen is leaking")
+        await s.said("righto")
+        await s.dg.turn("cheers"); await s.phone.ended.wait()
+    Scene(tmp_path, [actor]).play(scene)
+    assert actor.history[1] == ("yep yep go on", False)
+    assert actor.asked[0] == "well the tap in the kitchen is leaking"
+
+
+def test_the_second_character_comes_on_with_their_own_voice_and_noise(tmp_path):
+    dave, maya = Actor("see ya", opening="dave here"), Actor("bye now", opening="maya here")
+    maya.voice, maya.noise = "maya-voice", 0
+
+    async def scene(s):
+        await s.said("dave here"); await s.dg.turn("hi")
+        await s.said("maya here"); await asyncio.sleep(0.3)
+        assert level(s.phone.heard[-1]) == 0
+        await s.dg.turn("hi"); await s.phone.ended.wait()
+    s = Scene(tmp_path, [dave, maya]).play(scene)
+    assert s.outcome == "done"
+    assert [r["voice"]["id"] for r in s.tts.requests] == ["v", "v", "maya-voice", "maya-voice"]
+
+
+# When something breaks, the caller hears a person react or the line ends with a reason. Never silence.
+
+def test_the_model_failing_once_gets_a_human_line_and_the_call_goes_on(tmp_path):
+    actor = Actor(RuntimeError("model"), "bye")
+
+    async def scene(s):
+        await s.said("hello there"); await s.dg.turn("hi")
+        await s.said("lost you"); await s.dg.turn("hi again")
+        await s.phone.ended.wait()
+    assert Scene(tmp_path, [actor]).play(scene).outcome == "done"
+
+
+def test_a_model_that_hangs_is_given_up_on(tmp_path):
+    actor = Actor("never", "bye", slow=3)
+
+    async def scene(s):
+        await s.said("hello there"); await s.dg.turn("hi")
+        await s.said("lost you"); actor.slow = 0
+        await s.dg.turn("hi again"); await s.phone.ended.wait()
+    assert Scene(tmp_path, [actor], think=0.3).play(scene).outcome == "done"
+
+
+def test_the_voice_failing_halfway_is_covered_and_the_call_goes_on(tmp_path):
+    actor = Actor("one two three four", "bye")
+
+    async def scene(s):
+        await s.said("hello there")
+        s.tts.trouble = ["drop halfway"]
+        await s.dg.turn("hi"); await s.said("lost you")
+        await s.dg.turn("hi again"); await s.phone.ended.wait()
+    assert Scene(tmp_path, [actor]).play(scene).outcome == "done"
+
+
+def test_no_voice_at_all_ends_the_call_as_failed_so_the_phone_company_can_speak(tmp_path):
+    async def scene(s):
+        s.tts.refuse = True
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [Actor("x")]).play(scene)
+    assert s.outcome == "failed"
+    assert len(s.phone.heard) < 50 * 4
+
+
+def test_losing_his_hearing_is_said_out_loud_before_the_call_ends(tmp_path):
+    actor = Actor("x", "y")
+
+    async def scene(s):
+        await s.said("hello there")
+        s.dg.refuse = True
+        await s.dg.drop()
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [actor]).play(scene)
+    assert s.outcome == "failed" and s.tts.texts[-1] == "cannot hear you"
+
+
+def test_no_hearing_from_the_start_is_also_said_out_loud(tmp_path):
+    async def scene(s):
+        s.dg.refuse = True
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [Actor("x")]).play(scene)
+    assert s.outcome == "failed" and "cannot hear you" in s.tts.texts
+
+
+def test_running_out_of_money_in_the_middle_is_a_failure_not_a_hang_up(tmp_path):
+    async def scene(s):
+        await s.said("hello there")
+        s.call._ears.meter.limit = 0
+        s.call._ears._heard = 60 * 8000
+        await s.phone.ended.wait()
+    assert Scene(tmp_path, [Actor("x")]).play(scene).outcome == "failed"
+
+
+def test_no_call_goes_past_its_limit(tmp_path):
+    async def scene(s):
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [Actor("x")], limit=1).play(scene)
+    assert s.outcome == "time up"
+    assert 40 <= len(s.phone.heard) <= 80
+
+
+def test_rubbish_from_the_socket_does_not_end_the_call(tmp_path):
+    actor = Actor("bye")
+
+    async def scene(s):
+        await s.phone.ws.send("not json"); await s.phone.ws.send("[]"); await s.phone.ws.send(json.dumps({"event": "media"}))
+        await s.phone.ws.send(json.dumps({"event": "media", "media": {"payload": "AAA"}}))
+        await s.said("hello there"); await s.dg.turn("hi"); await s.phone.ended.wait()
+    assert Scene(tmp_path, [actor]).play(scene).outcome == "done"

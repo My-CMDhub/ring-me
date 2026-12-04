@@ -2,16 +2,20 @@
 import asyncio
 import json
 import logging
+from urllib.parse import quote
 
 from websockets.asyncio.client import connect
 from websockets.exceptions import InvalidHandshake, WebSocketException
 
+from line.job import STREETS
 from line.spend import speech_cost
 
 log = logging.getLogger(__name__)
 # mip_opt_out: the caller's voice isn't kept to train models. 1.5 s is long enough to think in a second language.
 URL = ("wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=mulaw&sample_rate=8000"
-       "&eot_threshold=0.7&eot_timeout_ms=1500&mip_opt_out=true")
+       "&eot_threshold=0.7&eot_timeout_ms=1500&mip_opt_out=true"
+       # Every street Dave might name, never only the right one: without this "Kurrajong" came back as "Curzon".
+       + "".join(f"&keyterm={quote(s)}" for s in STREETS))
 PIECE = 640                 # 80 ms, the size Deepgram asks for
 MINUTE = 60
 DROPS_ALLOWED = 3
@@ -43,6 +47,8 @@ class Ears:
             raise EarsLost(type(e).__name__) from None
 
     async def hear(self, ulaw):
+        if not self._ws:
+            return
         self._waiting += ulaw
         self._heard += len(ulaw)
         self._pay()

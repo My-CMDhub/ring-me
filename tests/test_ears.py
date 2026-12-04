@@ -4,6 +4,7 @@ import asyncio
 import pytest
 
 from line.ears import Ears, EarsLost
+from line.job import STREETS
 from line.spend import Meter, OverBudget, speech_cost
 from tests.fake_providers import FakeDeepgram
 
@@ -118,3 +119,18 @@ def test_no_money_means_no_connection(tmp_path):
             await ears.connect()
         assert server.connections == []
     run(scene, tmp_path, limit=0.001)
+
+
+def test_it_is_told_every_street_name_so_the_hint_never_favours_the_right_answer(tmp_path):
+    async def scene(server, ears):
+        await ears.connect()
+    server, _ = run(scene, tmp_path)
+    for street in STREETS:
+        assert "keyterm=" + street.replace(" ", "%20") in server.paths[0]
+
+
+def test_sound_before_the_connection_is_up_is_dropped_and_not_paid_for(tmp_path):
+    async def scene(server, ears):
+        await ears.hear(b"\xff" * 640)
+        assert ears.meter.total == 0
+    run(scene, tmp_path)
