@@ -56,7 +56,7 @@ NAMES = {
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
     "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
-            r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
+            r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
@@ -70,6 +70,7 @@ CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|after
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
+REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
@@ -92,7 +93,7 @@ def asked_for(text, said, job=None):
             if {d for d in DAYS if d.lower() in s} - {job.day}:
                 right -= {"day"}                                # "Tuesday, because Thursday is no good"
             wrong = mentioned - right
-            exact |= wrong if CHECKING.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
+            exact |= wrong if CHECKING.search(s) or REQUEST.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             asking = _last_part(s)
             touched = mentioned & said | ({"task"} if says_task(s, job.task) else set())
             if touched and not exact - touched and (TURNED_AROUND.search(s) or asking and not exact and not _all_right(s, job)):

@@ -1,4 +1,4 @@
-"""Faults found by reading the eighth 50-call run by hand (results/fact_check.json). The lines are the real ones."""
+"""Faults found by reading the eighth 50-call run by hand (results/fact_check_run8.json). The lines are the real ones."""
 import pytest
 
 from line.dave import asked_for
