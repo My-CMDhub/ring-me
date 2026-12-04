@@ -26,7 +26,7 @@ from line.vad import VoiceDetector
 log = logging.getLogger(__name__)
 TICK = 0.02
 LET_GO_AFTER = 20           # slices of quiet, 400 ms, with no real words: it was "mm-hm" or a cough, so he carries on
-LONGEST_HOLD = 2.5          # seconds: a telly can't keep him silent, and neither can a caller whose sound stops arriving
+LONGEST_HOLD = 1.5          # seconds: real words arrive sooner than this, so a hum, a telly or a lost line can't keep him silent
 LONGEST_TURN = 20           # seconds of "still talking" before we stop believing it
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
