@@ -1,7 +1,9 @@
 """The five facts, and the check that Dave never says a different one."""
+import re
+
 import pytest
 
-from line.job import Job, make_job, wrong_claims
+from line.job import FACTS, Job, facts_in, make_job, plain, wrong_claims
 
 JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
           task="clear everything out from under the sink")
@@ -106,3 +108,38 @@ def test_the_time_said_as_a_price_is_flagged():
 def test_no_price_sounds_like_any_visiting_time():
     jobs = [make_job(s) for s in range(2000)]
     assert not {j.price for j in jobs} & {j.clock for j in jobs}
+
+
+# How code says a fact plainly, and how it knows which facts a line gave away
+
+def test_plain_wording_of_every_fact_in_every_job_is_right_and_recognised():
+    for seed in range(500):
+        j = make_job(seed)
+        for fact in FACTS:
+            for n in range(3):
+                line = plain(j, fact, n)
+                assert wrong_claims(line, j) == [], line
+                assert fact in facts_in(line, j), (fact, line)
+                assert not re.search(r"\d", line), line            # the voice reads words more safely than digits
+
+
+def test_plain_wording_reads_like_this():
+    assert plain(JOB, "day") == "Thursday. Thursday afternoon."
+    assert "quarter past four" in plain(JOB, "time").lower()
+    assert "a hundred and eighty" in plain(JOB, "price").lower()
+    assert "fourteen Banksia Court" in plain(JOB, "address")
+    water = make_job(0).__class__(**{**JOB.__dict__, "task": "turn the water off at the mains before he gets there"})
+    assert "before I get there" in plain(water, "task") and " he " not in plain(water, "task")
+
+
+@pytest.mark.parametrize("line, facts", [
+    ("I'll swing by Thursday arvo, quarter past four.", {"day", "time"}),
+    ("It'll be one eighty all up.", {"price"}),
+    ("You're at fourteen Banksia Court, yeah?", {"address"}),
+    ("Banksia Court, yeah?", set()),                    # half an address is not the address
+    ("Clear all the gear out from under the sink.", {"task"}),
+    ("Is it the kitchen sink?", set()),
+    ("Yeah nah, no worries.", set()),
+])
+def test_a_line_is_credited_only_with_the_facts_it_really_gave(line, facts):
+    assert facts_in(line, JOB) == facts

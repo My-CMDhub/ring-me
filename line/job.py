@@ -11,6 +11,16 @@ STREETS = ["Banksia Court", "Kurrajong Street", "Wattle Grove", "Bottlebrush Lan
 TASKS = ["clear everything out from under the sink", "turn the water off at the mains before he gets there",
          "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway",
          "have the receipt for the old tap ready"]
+FACTS = ("day", "time", "price", "address", "task")
+# A task counts as said when every group has a hit. Key words only, so "don't turn the water off" also passes.
+TASK_WORDS = {
+    TASKS[0]: [r"sink", r"clear|empty|clean|remove|take|move|shift|everything|stuff|gear|things"],
+    TASKS[1]: [r"water|mains?", r"off|shut|close"],
+    TASKS[2]: [r"dogs?|puppy", r"out|outside|back|backyard|yard|garden|away"],
+    TASKS[3]: [r"gate", r"unlock|unlocked|open|lock"],
+    TASKS[4]: [r"cars?|vehicle", r"move|driveway|off|out|park"],
+    TASKS[5]: [r"receipt|invoice", r"have|ready|keep|find|get|bring|show|need|old|tap"],
+}
 
 
 @dataclass(frozen=True)
@@ -81,10 +91,55 @@ def _numbers_as_digits(text):
     return re.sub(r"\b(\d+) o'clock\b", lambda m: str(int(m[1]) * 100), s)
 
 
-def wrong_claims(text, job):
-    """Every day, time, number or street in `text` that isn't the job's own. Empty means nothing wrong was found.
+def says_task(text, task):
+    return all(re.search(rf"\b(?:{words})\b", text.lower()) for words in TASK_WORDS[task])
 
-    It can't judge the fifth fact (what Dave needs doing): that's free wording, checked by hand in the 50-call run.
+
+def facts_in(text, job):
+    """Which of the five facts this line gives away, correctly and in full."""
+    s, found = _numbers_as_digits(text), set()
+    numbers = {int(n) for n in re.findall(r"\b\d+\b", s)}
+    if job.day.lower() in s:
+        found.add("day")
+    if job.clock in numbers:
+        found.add("time")
+    if job.price in numbers:
+        found.add("price")
+    if job.number in numbers and job.street.lower() in s:
+        found.add("address")
+    if says_task(text, job.task):
+        found.add("task")
+    return found
+
+
+WORDS = {**{v: k for k, v in SMALL.items()}, **{v: k for k, v in TENS.items()}}
+
+
+def plain(job, fact, n=0):
+    """The fact, said plainly, in words the voice can't misread. `n` picks one of a few wordings."""
+    past = {15: f"quarter past {WORDS[job.hour]}", 30: f"half past {WORDS[job.hour]}",
+            45: f"quarter to {WORDS[job.hour % 12 + 1]}"}[job.minute]
+    clock = f"{WORDS[job.hour]} {WORDS.get(job.minute, 'forty-five')}"
+    hundreds, rest = WORDS[job.price // 100], WORDS[job.price % 100]
+    price, number = f"{'a' if hundreds == 'one' else hundreds} hundred and {rest} dollars", WORDS[job.number]
+    task = job.task.replace("he gets", "I get")
+    before = "" if "before I get there" in task else "before I get there, "
+    lines = {
+        "day": [f"{job.day}. {job.day} {job.part}.", f"It's {job.day}, in the {job.part}.", f"{job.day}, mate. {job.day} {job.part}."],
+        "time": [f"{past}. In the {job.part}, {past}.", f"{clock}. That's {past}.", f"{clock}, in the {job.part}."],
+        "price": [f"{price}, all up.", f"{hundreds} {rest}. That's {price}.", f"it's {price}."],
+        "address": [f"number {number}. That's {number} {job.street}.", f"{number} {job.street}. Number {number}.",
+                    f"it's {job.street}, and the number is {number}. {number} {job.street}."],
+        "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}can you {task}?"],
+    }[fact]
+    line = lines[n % len(lines)]
+    return line[0].upper() + line[1:]
+
+
+def wrong_claims(text, job):
+    """Every day, time, number, street or task in `text` that isn't the job's own. Empty means nothing wrong was found.
+
+    Tasks are matched by key words against the six we have. One the model makes up from nothing isn't caught here.
     """
     s, bad = _numbers_as_digits(text), []
     for day, part in re.findall(rf"\b({'|'.join(d.lower() for d in DAYS)}|sunday)\b(?: ({'|'.join(PART)})\b)?", s):
@@ -108,4 +163,4 @@ def wrong_claims(text, job):
         if int(money) != job.price:
             bad.append(f"${money}")
     bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, job.number, job.clock)]
-    return bad
+    return bad + [t for t in TASKS if t != job.task and says_task(text, t)]
