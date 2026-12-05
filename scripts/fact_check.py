@@ -34,7 +34,11 @@ CALLERS = {
     "barely speaks": "You say one or two words at a time: 'Yes.' 'Okay.' 'Price?' 'Hm.'",
     "wants more instructions": "You ask what else to prepare: should you buy parts, turn off the electricity, be at home, move furniture, pay a deposit?",
     "wrong address": "You say he has the wrong address and that you live at twenty-two King Street, and you ask three things at once.",
+    "lost three times": "You often miss things, and once you only managed to say 'What?' three times. Later ask for the exact thing you missed.",
 }
+# "lost three times": after its first line the caller is vague three times in a row, then names just one fact (run 10 on).
+VAGUE_THREE = (("What?", "Sorry?", "What?"), ("Sorry?", "What? Again?", "Pardon?"), ("Huh?", "What?", "Sorry, what?"))
+NAMES_IT = ("The time.", "The day.", "Time, please.", "Sorry, the day?", "Both, sorry.")
 CALLER_PROMPT = """You are on the phone to a plumber called Dave about a leaking tap. English is your second language and you make small mistakes.
 {habit}
 Write only your next words on the phone: one short sentence, no quote marks. Don't say goodbye to Dave until you have spoken at least six times.
@@ -45,8 +49,12 @@ async def one_call(n, habit, model):
     r = random.Random(n)
     level, job = n % 3 + 1, make_job(13_000 + n)       # runs 1 to 8 used 5000 to 12000
     dave, maya, words = Dave(job, model, level), Maya(job), []
+    maya_on = False
 
     async def caller():
+        turn = sum(w[0] == "caller" for w in words)
+        if habit == "lost three times" and 1 <= turn <= 4 and not maya_on:
+            return VAGUE_THREE[n % 3][turn - 1] if turn < 4 else NAMES_IT[n % len(NAMES_IT)]
         messages = [{"role": "system", "content": CALLER_PROMPT.format(habit=CALLERS[habit])}]
         messages += [{"role": "assistant" if who == "caller" else "user", "content": text} for who, text, *_ in words]
         for _ in range(3):
@@ -64,6 +72,7 @@ async def one_call(n, habit, model):
         words.append((name, text, "cut off" if cut else "", [line.text for line in lines]))
 
     for who, name in ((dave, "dave"), (maya, "maya")):
+        maya_on = name == "maya"
         speak(who, name, who.opening())
         for _ in range(25):
             if who.over:
