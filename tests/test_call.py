@@ -435,7 +435,7 @@ def test_words_said_before_a_character_comes_on_are_not_taken_as_an_answer_to_th
     notice.opening = lambda: [Line("this is a notice for you", keep_going=True)]
 
     async def scene(s):
-        await s.until(lambda: "this is a notice for you" in s.tts.texts)
+        await s.until(lambda: s.dg.connections and "this is a notice for you" in s.tts.texts)
         await s.dg.turn("hello is anyone there")
         await s.said("dave here"); await s.dg.turn("my tap leaks"); await s.phone.ended.wait()
     Scene(tmp_path, [notice, dave]).play(scene)
