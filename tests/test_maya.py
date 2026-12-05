@@ -163,3 +163,11 @@ def test_right_answers_are_right_in_every_job_and_another_jobs_answers_are_not()
                 if plain(mine, fact, n) != plain(other, fact, n):
                     assert mark(fact, plain(other, fact, n), mine) != "right" or fact == "time" and mine.clock == other.clock \
                         or fact == "day" and mine.day == other.day, (fact, plain(other, fact, n), mine)
+
+
+@pytest.mark.parametrize("said", ["Half past, two in the afternoon.", "Quarter past, two.", "Half past two, in the afternoon.", "Two, thirty."])
+def test_a_comma_deepgram_adds_inside_a_time_does_not_cost_the_caller(said):
+    """Two calls in a row, 6 Dec: Maya said "Nearly" to a caller who said the time exactly."""
+    from dataclasses import replace
+    job = replace(JOB, hour=2, minute=15 if "Quarter" in said else 30)
+    assert mark("time", said, job) == "right"

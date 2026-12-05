@@ -48,6 +48,8 @@ def _mark(fact, s, job):
         days = {d for d in [*DAYS, "Sunday"] if d.lower() in s}
         return None if not days else "right" if days == {job.day} else "half" if job.day in days else "wrong"
     if fact == "time":
+        # "Half past, two" and "two, thirty": Deepgram's comma inside a time isn't the caller's.
+        s = re.sub(rf"\b(past|to|{'|'.join(SMALL)}|\d+),\s+(?=(?:{'|'.join(SMALL)}|thirty|forty|\d+)\b)", r"\1 ", s)
         s = re.sub(r"\b(?:oh|zero) (?=[a-z]+ (?:fifteen|thirty|forty))", "", re.sub(r"\band (?=fifteen|thirty|forty)", "", s))
         return _mark_time(s, _numbers(s), job)
     numbers = _numbers(s)
