@@ -93,4 +93,4 @@ def test_a_right_fact_with_a_second_question_gets_its_yes_from_code_first():
     d = Dave(JOB, Script("Yeah nah, no worries."), 2)
     d.said = set(FACTS)
     lines = [l.text for l in talk(d, "So Thursday at quarter past four, and can you bring a washer?")]
-    assert lines[:2] == ["Yeah, that's it.", "Yeah nah, no worries."]
+    assert lines[:2] == ["Yep, I'll swing by Thursday arvo, quarter past four.", "Yeah nah, no worries."]   # names the fact: run 11, call 26

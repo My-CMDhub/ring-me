@@ -91,6 +91,10 @@ CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|after
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
+# When it broke and where in the building, in the opening story: "leaking since Tuesday", "this morning", "the tap in unit twelve".
+STORY = re.compile(r"\b(?:since|last|this|unit)(?: (?:the|last|about|around))* \S+")
+SHEET = "That's what I've got on the sheet, mate. Sort it out with Maya."
+YES_NO = re.compile(r"(?:^|, )(?:is|does|do|can|will|are|could)\b")
 REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
@@ -222,6 +226,7 @@ class Dave:
         self._lost_place = self._leaving = self._tried_to_leave = False
         self._asked, self._started, self._told_them = None, clock(), False
         self._may_pass_to_maya = False
+        self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
 
     # Lines with no model in them
 
@@ -265,7 +270,7 @@ class Dave:
     # What he does with what they said
 
     async def answer(self, text):
-        self._asked, self._lines, self._leaving, self._repeating = text, [], False, False
+        self._asked, self._lines, self._leaving, self._repeating, self._correcting = text, [], False, False, set()
         async for line in self._decide(text):
             self._lines.append(line)
             yield line
@@ -287,6 +292,8 @@ class Dave:
         if asked is None and not told and self.said & _mentioned_or_task(text):     # code answers any turn about a fact he has said, never the model
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
+        elif asked is None and not told:                        # "I'm at number 24" before he's said his: code puts it right, the model could agree
+            asked = [f for f in FACTS if f in _kinds_of_wrong(STORY.sub(" ", _numbers_as_digits(text)), self.job)] or None
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
         if out_of_time or GOODBYE.search(text.lower()):
@@ -302,8 +309,17 @@ class Dave:
             return
         self._louder = 0
         if asked and asked not in ("vague", "right"):
+            wrong = set() if CHOICE.search(_numbers_as_digits(text)) else _kinds_of_wrong(text, self.job)
+            stuck = [f for f in asked if f in wrong & self._corrected]     # a real tradie puts a wrong value right once
+            if stuck:
+                yield Line(SHEET)
             for fact in asked:
-                yield self._plainly(fact, PLAIN_SPEED)
+                if fact not in stuck:
+                    self._correcting |= {fact} & wrong
+                    yield self._plainly(fact, PLAIN_SPEED)
+            if len(stuck) == len(asked):
+                for line in self._next_facts(unsaid) if unsaid else [self._goodbye()]:
+                    yield line
             return
         if not asked and WAIT.search(text.lower()):
             yield Line("Righto, quick as ya can, mate.")
@@ -326,13 +342,17 @@ class Dave:
             if asked != "right":
                 yield Line("Yeah, that's it." if settled and question else OKAYS[self._plain % len(OKAYS)])
         elif not told:
-            if other:
-                yield Line("Yeah, that's it.")                  # code's yes comes first, so the model's "yeah nah" can't sound like a no to the fact
+            if other:                                           # code's yes comes first, so the model's "yeah nah" can't sound like a no to the fact
+                yield Line(self._yes_to(text) if YES_NO.search(other.lower()) else "Yeah, that's it.")
             async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
         self._remarks += not unsaid and not question            # one remark is company, two is a loop
+        for line in self._next_facts(unsaid):
+            yield line
+
+    def _next_facts(self, unsaid):
         group = next(([f for f in group if f in unsaid] for group in GROUPS if set(group) & set(unsaid)), None)
         if group:
             self._plain += 1
@@ -348,6 +368,14 @@ class Dave:
         elif unsaid:
             yield Line("Oh, and one more thing!")
             yield self._plainly("task", None)
+
+    def _yes_to(self, text):
+        """"Is that including parts?" after the facts: a bare "yeah, that's it" would sound like a yes to the parts."""
+        right = facts_in(text, self.job) & self.said | ({"task"} if "task" in self.said and says_task(text, self.job.task) else set())
+        day_and_time = {"day", "time"} <= right
+        lines = [rough(self.job, ["day"]) if f == "day" and day_and_time else plain(self.job, f, {"day": 1, "time": 2, "address": 1}.get(f, 0))
+                 for f in FACTS if f in right and not (f == "time" and day_and_time)]
+        return "Yep, " + re.sub(r"^(?!I\b)\w", lambda m: m[0].lower(), " ".join(lines)) if lines else "Yeah, that's it."
 
     def _wrong_in(self, text):
         s = text.lower().replace("’", "'")
@@ -420,6 +448,7 @@ class Dave:
                 self.history.append({"role": "user", "content": self._asked})
             self.history.append({"role": "assistant", "content": text})
             self.said |= facts_in(text, self.job)
+            self._corrected |= self._correcting & facts_in(text, self.job)
             self._told_them = self._told_them or AI in text
             self._last = self._last if self._repeating else self._lines or self._last
             self._beat += self._beat < len(self.story) and self.story[self._beat][0] in text
