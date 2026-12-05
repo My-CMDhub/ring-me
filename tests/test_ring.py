@@ -1,0 +1,35 @@
+"""Dave rings one consenting tester (decision 8). Private: run by hand, never a public form, and the tester's number is never kept or shown."""
+import pytest
+
+from scripts import ring
+
+
+class FakeCalls:
+    def __init__(self):
+        self.made = []
+
+    def create(self, **kw):
+        self.made.append(kw)
+        return type("Call", (), {"sid": "CA123"})()
+
+
+def test_it_rings_the_tester_from_our_number_and_sends_twilio_to_our_door(capsys):
+    calls = FakeCalls()
+    ring.ring("+61400000001", calls, {"PUBLIC_URL": "https://ring.example/", "RING_FROM": "+61300000000"}, sure=lambda: True)
+    made, = calls.made
+    assert made["to"] == "+61400000001" and made["from_"] == "+61300000000"
+    assert made["url"] == "https://ring.example/voice" and made["method"] == "POST"
+    assert made["time_limit"] <= 300                                 # Twilio hangs up even if our server doesn't
+    assert "400000001" not in capsys.readouterr().out
+
+
+def test_nothing_happens_without_a_yes():
+    calls = FakeCalls()
+    ring.ring("+61400000001", calls, {"PUBLIC_URL": "https://ring.example", "RING_FROM": "+61300000000"}, sure=lambda: False)
+    assert calls.made == []
+
+
+@pytest.mark.parametrize("number", ["0400000001", "61400000001", "+61 400 000 001", "hello", ""])
+def test_only_a_full_international_number_is_rung(number):
+    with pytest.raises(SystemExit):
+        ring.ring(number, FakeCalls(), {"PUBLIC_URL": "https://ring.example", "RING_FROM": "+61300000000"}, sure=lambda: True)
