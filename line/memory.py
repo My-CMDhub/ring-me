@@ -18,6 +18,8 @@ import psycopg
 A_DAY = 5                   # calls each, a day
 EVERYONE_A_DAY = 40         # calls in total, a day: the most a busy day can cost. A day is a UTC day.
 WITHHELD = "withheld"       # everyone who hides their number is one caller, so hiding it is no way round the limit
+BROWSERS_A_DAY = 20         # calls from the web page in total, a day: a browser has no number, so anyone can be a new one
+BROWSER = re.compile(r"client:[A-Za-z0-9]{24}")    # how Twilio names a caller on our web page: the random id their browser keeps
 
 # Six digits or more in a row, written or spoken: somebody giving a phone number. A price or an address is shorter.
 PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,.-]*|\+?\d[\s,.()-]*){6,}", re.I)
@@ -30,8 +32,9 @@ def next_level(level, caught):
 
 
 class Memory:
-    def __init__(self, where, secret, clock=time.time, level=None):
+    def __init__(self, where, secret, clock=time.time, level=None, browsers=BROWSERS_A_DAY):
         """`level` holds every call at one level, for a study. None lets it follow how each caller did."""
+        self._browsers = browsers
         if not secret:
             raise ValueError("CALLER_HASH_SECRET is empty, so phone numbers couldn't be scrambled")
         self._postgres = str(where).startswith(("postgres://", "postgresql://"))
@@ -62,17 +65,27 @@ class Memory:
 
     def _scramble(self, number):
         # +266696687 spells ANONYMOUS: it's what some phone companies send for a hidden number.
-        if not re.fullmatch(r"\+?\d{7,15}", number or "") or number.endswith("266696687"):
+        browser = BROWSER.fullmatch(number or "")
+        if not browser and (not re.fullmatch(r"\+?\d{7,15}", number or "") or number.endswith("266696687")):
             return WITHHELD
-        return hmac.new(self._secret, number.encode(), hashlib.sha256).hexdigest()[:24]
+        return ("web:" if browser else "") + hmac.new(self._secret, number.encode(), hashlib.sha256).hexdigest()[:24]
+
+    def _full(self, run, who, day):
+        mine, = run("SELECT count(*) FROM calls WHERE who = ? AND day = ?", (who, day)).fetchone()
+        everyone, = run("SELECT count(*) FROM calls WHERE day = ?", (day,)).fetchone()
+        browsers, = run("SELECT count(*) FROM calls WHERE who LIKE ? AND day = ?", ("web:%", day)).fetchone()
+        return mine >= A_DAY or everyone >= EVERYONE_A_DAY or (who.startswith("web:") and browsers >= self._browsers)
+
+    def can_begin(self, number):
+        """Whether begin() would let this caller through now, without counting a call."""
+        with self._alone() as run:
+            return not self._full(run, self._scramble(number), int(self._clock() // 86400))
 
     def begin(self, number):
-        """Counts this call, or returns None if this caller or the whole line has had enough for today."""
+        """Counts this call, or returns None if this caller, the browsers or the whole line have had enough for today."""
         who, day = self._scramble(number), int(self._clock() // 86400)
         with self._alone() as run:
-            mine, = run("SELECT count(*) FROM calls WHERE who = ? AND day = ?", (who, day)).fetchone()
-            everyone, = run("SELECT count(*) FROM calls WHERE day = ?", (day,)).fetchone()
-            if mine >= A_DAY or everyone >= EVERYONE_A_DAY:
+            if self._full(run, who, day):
                 return None
             last = who != WITHHELD and run(
                 "SELECT level, caught, marks FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()

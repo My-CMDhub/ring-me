@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from line.memory import A_DAY, EVERYONE_A_DAY, Memory, next_level
+from line.memory import A_DAY, EVERYONE_A_DAY, WITHHELD, Memory, next_level
 
 NUMBER = "+61400000001"
 RIGHT = {f: "right" for f in ("day", "time", "price", "address", "task")}
@@ -132,3 +132,37 @@ def test_a_study_can_hold_everyone_at_one_level(database):
         assert call.level == 3
         memory.finish(call, "done", caught, {})
     assert memory.begin(NUMBER).before == RIGHT
+
+
+BROWSER = "client:" + "a1" * 12
+
+
+def test_a_browser_is_its_own_caller_and_is_remembered(memory):
+    first = memory.begin(BROWSER)
+    assert first.who not in (WITHHELD, memory.begin("anonymous").who) and BROWSER[7:] not in first.who
+    memory.finish(first, "done", RIGHT, {})
+    assert memory.begin(BROWSER).before == RIGHT
+    assert memory.begin("client:" + "b2" * 12).before is None
+
+
+@pytest.mark.parametrize("odd", ["client:", "client:short", "client:" + "a" * 23 + "!", "client:" + "a" * 25])
+def test_a_browser_id_of_the_wrong_shape_is_withheld(memory, odd):
+    assert memory.begin(odd).who == WITHHELD
+
+
+def test_browsers_share_their_own_daily_pool_and_phones_are_not_in_it(database, now):
+    memory = Memory(database, "a-secret", clock=lambda: now[0], browsers=3)
+    for i in range(3):
+        assert memory.can_begin(f"client:{i:024}") and memory.begin(f"client:{i:024}")
+    assert not memory.can_begin("client:" + "z" * 24) and memory.begin("client:" + "z" * 24) is None
+    assert memory.can_begin(NUMBER) and memory.begin(NUMBER)
+    now[0] += 86400
+    assert memory.begin("client:" + "z" * 24)
+
+
+def test_can_begin_says_what_begin_would_without_counting_a_call(memory):
+    for _ in range(A_DAY):
+        assert memory.can_begin(BROWSER)
+        memory.begin(BROWSER)
+    assert not memory.can_begin(BROWSER)
+    assert memory.can_begin(NUMBER)
