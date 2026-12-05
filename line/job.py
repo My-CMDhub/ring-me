@@ -9,8 +9,7 @@ PRICES = [130, 140, 150, 160, 170, 180, 190, 240,  # no 230: "two thirty" is als
 NUMBERS = [13, 14, 15, 16, 17, 18, 19, 30, 40, 50, 60, 70, 80, 90]  # fourteen or forty? hard on purpose
 STREETS = ["Banksia Court", "Kurrajong Street", "Wattle Grove", "Bottlebrush Lane", "Ironbark Road", "Saltbush Drive"]
 TASKS = ["clear everything out from under the sink", "turn the water off at the mains before he gets there",
-         "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway",
-         "have the receipt for the old tap ready"]
+         "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway"]
 FACTS = ("day", "time", "price", "address", "task")
 # For marking the caller: the task is right when every group has a hit. The first group alone is half.
 TASK_WORDS = {
@@ -19,7 +18,6 @@ TASK_WORDS = {
     TASKS[2]: [r"dogs?|puppy", r"out|outside|back|backyard|yard|garden|away|behind|lock|tie"],
     TASKS[3]: [r"gate", r"unlock|unlocked|open"],
     TASKS[4]: [r"cars?|vehicle|driveway", r"move|off|out|away|free|clear|empty|(?:don't|not|no) park(?:ing)?"],
-    TASKS[5]: [r"receipt|invoice|bill", r"have|ready|keep|find|get|bring|show|need|old|tap"],
 }
 
 
@@ -192,7 +190,7 @@ def not_small_talk(text, job):
 def wrong_claims(text, job):
     """Every day, time, number, street or task in `text` that isn't the job's own. Empty means nothing wrong was found.
 
-    Tasks are matched by key words against the six we have. One the model makes up from nothing isn't caught here.
+    Tasks are matched by key words against the five we have. One the model makes up from nothing isn't caught here.
     """
     s, bad = _numbers_as_digits(text), []
     for day, part in re.findall(rf"\b({'|'.join(d.lower() for d in DAYS)}|sunday)\b(?: ({'|'.join(PART)})\b)?", s):

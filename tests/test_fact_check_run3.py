@@ -1,19 +1,15 @@
 """Faults found by reading the third 50-call run by hand (results/fact_check_run3.json). The lines are the real ones."""
-from dataclasses import replace
 
 import pytest
 
 from line.dave import asked_for
-from line.job import FACTS, TASKS, facts_in, wrong_claims
+from line.job import FACTS, facts_in, wrong_claims
 from tests.test_dave import FIRST, JOB, dave, talk
-
-RECEIPT = replace(JOB, task=TASKS[5])
 
 
 @pytest.mark.parametrize("line, job", [
     ("I’ve been plumbing since Thursday arvo, quarter past four.", JOB), ("Yeah, be home, mate—hold that wrench!", JOB),
-    ("Yeah nah, don’t buy parts or prepare a receipt.", RECEIPT), ("Nah, don't buy parts.", JOB), ("Nothing else, cheers.", JOB),
-    ("Forget the receipt, mate.", RECEIPT), ("No receipt needed, mate.", RECEIPT)])
+    ("Nah, don't buy parts.", JOB), ("Nothing else, cheers.", JOB)])
 def test_these_never_reach_the_voice(line, job):
     assert wrong_claims(line, job)
 

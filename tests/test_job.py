@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from line.job import FACTS, Job, facts_in, make_job, plain, wrong_claims
+from line.job import FACTS, TASKS, Job, facts_in, make_job, plain, wrong_claims
 
 JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
           task="clear everything out from under the sink")
@@ -146,3 +146,8 @@ def test_plain_wording_reads_like_this():
 ])
 def test_a_line_is_credited_only_with_the_facts_it_really_gave(line, facts):
     assert facts_in(line, JOB) == facts
+
+
+def test_every_task_fits_any_plumbing_job():
+    """A caller with a blocked toilet was told to find the receipt for the old tap (the critic, 5 Dec)."""
+    assert len(TASKS) == 5 and not any(re.search(r"\b(tap|receipt|toilet|shower)\b", t) for t in TASKS)
