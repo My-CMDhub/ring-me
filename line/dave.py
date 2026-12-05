@@ -293,7 +293,8 @@ class Dave:
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
         elif asked is None and not told:                        # "I'm at number 24" before he's said his: code puts it right, the model could agree
-            asked = [f for f in FACTS if f in _kinds_of_wrong(STORY.sub(" ", _numbers_as_digits(text)), self.job)] or None
+            # Only where they live. "It broke on Monday" is their story, not a booking, until he's given his day.
+            asked = ["address"] if "address" in _kinds_of_wrong(STORY.sub(" ", _numbers_as_digits(text)), self.job) else None
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
         if out_of_time or GOODBYE.search(text.lower()):

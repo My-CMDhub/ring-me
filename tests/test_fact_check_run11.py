@@ -3,7 +3,7 @@ import pytest
 
 from line.dave import asked_for
 from line.job import FACTS, facts_in
-from tests.test_dave import JOB, Script, Dave, talk
+from tests.test_dave import JOB, Script, Dave, dave, talk
 
 SAID = {"day", "time", "price", "address"}
 INSIST = "You said fourteen Banksia Court, but I live at twenty-two King Street."      # calls 20 and 31, about twenty times each
@@ -78,3 +78,16 @@ def test_unit_twelve_is_a_wrong_address_put_right_by_code():                    
     assert asked_for(text, set(FACTS), JOB) == ["address"]
     d = _dave(set(FACTS), "Yeah nah, mate, I'm flat out onsite.")
     assert "address" in facts_in(_say(d, text), JOB) and d.model.asked == []
+
+
+@pytest.mark.parametrize("text", ["Hi, my kitchen tap broke on Monday.", "Hello, my tap started leaking on Saturday night.",
+                                  "It's been dripping since about nine this morning.", "The last plumber charged me two hundred dollars."])
+def test_an_opening_story_with_its_own_day_or_price_gets_small_talk_not_a_correction(text):
+    """Reviewing the fix: "my tap broke on Monday" got "Thursday. Thursday afternoon." as the first reply."""
+    d = dave("Ah, bugger, mate.")
+    assert talk(d, text)[0].text == "Ah, bugger, mate."
+
+
+def test_but_where_they_say_they_live_is_put_right_at_once():
+    d = dave("Yeah, I reckon so.")
+    assert "fourteen" in talk(d, "Hi Dave, my tap is leaking badly, and I'm at number 24.")[0].text.lower()
