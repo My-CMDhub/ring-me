@@ -28,7 +28,13 @@ def test_a_new_caller_starts_in_the_middle_with_nothing_remembered(memory):
 def test_he_knows_you_next_time_and_the_level_follows_how_you_went(memory):
     memory.finish(memory.begin(NUMBER), "done", RIGHT, {})
     call = memory.begin(NUMBER)
-    assert call.before == 5 and call.level == 3
+    assert call.before == RIGHT and call.level == 3
+
+
+def test_he_remembers_which_facts_you_missed(memory):
+    marks = RIGHT | {"price": "wrong", "task": "missed"}
+    memory.finish(memory.begin(NUMBER), "done", marks, {})
+    assert memory.begin(NUMBER).before == marks
 
 
 def test_level_rules_stay_inside_one_to_three():
@@ -40,7 +46,7 @@ def test_a_call_that_never_reached_maya_does_not_count_as_a_result(memory):
     memory.finish(memory.begin(NUMBER), "done", RIGHT, {})
     memory.finish(memory.begin(NUMBER), "hung up", {}, {})
     call = memory.begin(NUMBER)
-    assert call.before == 5 and call.level == 3
+    assert call.before == RIGHT and call.level == 3
 
 
 def test_facts_are_different_every_time(memory):
@@ -125,4 +131,4 @@ def test_a_study_can_hold_everyone_at_one_level(database):
         call = memory.begin(NUMBER)
         assert call.level == 3
         memory.finish(call, "done", caught, {})
-    assert memory.begin(NUMBER).before == 5
+    assert memory.begin(NUMBER).before == RIGHT

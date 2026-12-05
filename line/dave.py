@@ -39,6 +39,7 @@ should do or get ready, not even one they said themselves, and you never ask for
 Only when they ask a question you can't answer, say Maya in the office will know. Don't mention her otherwise: you're the plumber. If someone is in danger, tell them to hang up and ring \
 emergency services."""
 
+KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "the address", "task": "the job I gave you"}
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
 # What he shouts to Mick, then what he says to the caller about it. One story a call, in two parts, so the second follows from the first.
 STORIES = (
@@ -209,7 +210,7 @@ class Dave:
     voice = "e98bd614-9b9d-4031-b930-ed72482af858"              # Cartesia's Jasper, Australian, as in the approved sample
 
     def __init__(self, job, model, level, before=None, clock=time.monotonic):
-        """`before` is how many facts this caller caught last time, or None if they're new."""
+        """`before` is Maya's marks from this caller's last call, or None if they're new."""
         self.job, self.model, self.level, self.before, self._clock = job, model, LEVELS[level], before, clock
         self.speed, self.noise = self.level.speed, self.level.noise
         self.over, self.said, self.history, self.caught = False, set(), [], []
@@ -226,11 +227,14 @@ class Dave:
 
     def opening(self):
         self._started = self._clock()
-        self._lines = [Line({
-            None: "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
-            True: "Dave here! Oh, it's you again! Maya reckons you got the lot last time. What's busted now?",
-            False: "Dave here! Oh, it's you again! We got our wires crossed last time, hey. What's busted now?",
-        }[None if self.before is None else self.before >= 4])]
+        if self.before is None:
+            return self._say("Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?")
+        missed = [KINDS[f] for f in FACTS if self.before.get(f) != "right"][:2]      # by kind, never by value: no old number in this call
+        last = f"You had {' and '.join(missed)} wrong last time, mate. Listen up, yeah?" if missed else "Maya reckons you got the lot last time."
+        return self._say(f"Dave here! Oh, it's you again! {last} What's busted now?")
+
+    def _say(self, text):
+        self._lines = [Line(text)]
         return self._lines
 
     def silence(self, times):

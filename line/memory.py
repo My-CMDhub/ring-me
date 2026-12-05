@@ -22,7 +22,7 @@ WITHHELD = "withheld"       # everyone who hides their number is one caller, so 
 # Six digits or more in a row, written or spoken: somebody giving a phone number. A price or an address is shorter.
 PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,.-]*|\+?\d[\s,.()-]*){6,}", re.I)
 
-Begun = namedtuple("Begun", "id who level before seed")
+Begun = namedtuple("Begun", "id who level before seed")      # `before` is Maya's marks from their last call, or None
 
 
 def next_level(level, caught):
@@ -75,8 +75,8 @@ class Memory:
             if mine >= A_DAY or everyone >= EVERYONE_A_DAY:
                 return None
             last = who != WITHHELD and run(
-                "SELECT level, caught FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()
-            level, before = (next_level(*last), last[1]) if last else (2, None)
+                "SELECT level, caught, marks FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()
+            level, before = (next_level(*last[:2]), json.loads(last[2])) if last else (2, None)
             level = self._level or level
             seed = secrets.randbits(32)
             new, = run("INSERT INTO calls (who, day, level, seed) VALUES (?, ?, ?, ?) RETURNING id", (who, day, level, seed)).fetchone()

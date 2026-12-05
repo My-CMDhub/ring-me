@@ -1,12 +1,13 @@
 """Dave: how you ask decides what you get, and no line the model writes is spoken before code has checked it."""
 import asyncio
 import json
+import re
 
 import httpx
 import pytest
 
 from line.dave import LEVELS, Dave, Model, asked_for
-from line.job import FACTS, Job, facts_in, wrong_claims
+from line.job import FACTS, Job, _numbers_as_digits, facts_in, wrong_claims
 from line.spend import Meter, OverBudget
 
 JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
@@ -266,16 +267,29 @@ def test_the_model_failing_means_code_says_it():
 def test_every_line_written_in_code_is_safe_in_every_job():
     from line.job import make_job
     for seed in range(200):
-        for before in (None, 1, 5):
+        for before in BEFORE:
             d = Dave(make_job(seed), Script(), 3, before=before)
             lines = d.opening() + [d.trouble(), d.deaf()] + [l for n in (1, 2, 3) for l in d.silence(n)]
             for line in lines + [d.cut_in(60)]:
                 assert wrong_claims(line.text, d.job) == [], line
 
 
+RIGHT = dict.fromkeys(FACTS, "right")
+BEFORE = (None, RIGHT, RIGHT | {"price": "wrong"}, RIGHT | {"day": "missed", "time": "wrong"}, dict.fromkeys(FACTS, "missed"))
+
+
 def test_he_remembers_you():
-    texts = {Dave(JOB, Script(), 2, before=b).opening()[0].text for b in (None, 1, 5)}
-    assert len(texts) == 3
+    texts = [Dave(JOB, Script(), 2, before=b).opening()[0].text for b in BEFORE]
+    assert len(set(texts[:4])) == 4
+    assert "got the lot" in texts[1] and "the price wrong" in texts[2] and "the day and the time" in texts[3]
+
+
+def test_what_he_remembers_never_holds_a_number_or_a_day():
+    from itertools import combinations
+    for n in range(6):
+        for missed in combinations(FACTS, n):
+            text = Dave(JOB, Script(), 2, before=RIGHT | dict.fromkeys(missed, "wrong")).opening()[0].text
+            assert not re.search(r"\d|day\b|morning|afternoon|arvo", _numbers_as_digits(text).replace("the day", "")), text
 
 
 def test_three_levels_get_faster_louder_and_ruder():
