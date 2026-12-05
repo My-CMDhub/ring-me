@@ -85,6 +85,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
     waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
+    ours = {n for n in (env.get("RING_FROM"), env.get("TWILIO_PHONE_NUMBER")) if n}     # numbers we ring testers from
     keys = [env.get(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWIML_APP_SID")]
     browsers_off = PAUSED if (env.get("BROWSER_CALLS") or "").lower() == "off" else None if all(keys) else NOT_SET_UP
 
@@ -124,9 +125,13 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         if browsers_off and form.get("From", "").startswith("client:"):
             return say(CLOSED)                      # switched off after the page gave them a token
         answered.add(form.get("CallSid"))
-        # When we ring a tester, the tester is the one being called.
+        # When we ring a tester, the tester is the one being called. Only a call from our own number is ours: a browser's
+        # device.connect() params arrive as form fields, so its To and Direction can say anything.
+        caller = form.get("From", "")
+        if caller in ours and not caller.startswith("client:") and form.get("Direction", "").startswith("outbound"):
+            caller = form.get("To", "")
         try:
-            begun = await asyncio.to_thread(memory.begin, form.get("To" if form.get("Direction", "").startswith("outbound") else "From", ""))
+            begun = await asyncio.to_thread(memory.begin, caller)
         except Exception as e:                      # only its type: the message can hold the database's address
             log.error("the database failed: %s", type(e).__name__)
             return say(SORRY)

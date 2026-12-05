@@ -242,7 +242,7 @@ def test_testers_we_ring_are_different_callers(tmp_path):
             form = {"CallSid": f"CA{i}", "From": "+15550000000", "To": f"+6140000010{i}", "Direction": "outbound-api"}
             signature = RequestValidator(AUTH).compute_signature(PUBLIC + "/voice", form)
             assert "<Stream" in (await door.http.post("/voice", data=form, headers={"X-Twilio-Signature": signature})).text
-    run(tmp_path, scene)
+    run(tmp_path, scene, RING_FROM="+15550000000")
 
 
 # Was: answers to Maya are kept word for word, so a phone number said to her is stored

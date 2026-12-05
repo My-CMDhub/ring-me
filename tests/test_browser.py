@@ -6,7 +6,9 @@ import pytest
 from twilio.jwt import Jwt
 
 from line.memory import A_DAY
-from tests.test_app import run
+from twilio.request_validator import RequestValidator
+
+from tests.test_app import AUTH, CALLER, PUBLIC, run
 
 ID, NUMBER = "Ab3" * 8, "+15550001111"
 KEYS = {"TWILIO_ACCOUNT_SID": "AC" + "0" * 32, "TWILIO_API_KEY_SID": "SK" + "1" * 32, "TWILIO_API_KEY_SECRET": "k" * 32,
@@ -95,3 +97,25 @@ def test_the_page_says_why_it_cannot_call(tmp_path, env, says):
         page = (await door.http.get("/")).text
         assert says in page and "disabled" in page.split("Call Dave")[0].rsplit("<button", 1)[1]
     run(tmp_path, scene, **(KEYS | env))
+
+
+async def signed_voice(door, **form):
+    signature = RequestValidator(AUTH).compute_signature(PUBLIC + "/voice", form)
+    return (await door.http.post("/voice", data=form, headers={"X-Twilio-Signature": signature})).text
+
+
+def test_a_browser_cannot_pass_itself_off_as_someone_else_with_its_own_params(tmp_path):
+    async def scene(door):
+        for i in range(A_DAY):          # device.connect({params}) arrive as form fields, so To and Direction are the browser's to choose
+            assert "<Stream" in await signed_voice(door, CallSid=f"CA{i}", From=f"client:{ID}", To=CALLER, Direction="outbound-api")
+        assert "tomorrow" in await signed_voice(door, CallSid="CA-sixth", From=f"client:{ID}", To="+61400000009", Direction="outbound-api")
+        assert "<Stream" in (await door.post("/voice", sid="CA-real")).text     # the real owner of that number still has all their calls
+    run(tmp_path, scene, **KEYS, RING_FROM=NUMBER)
+
+
+def test_an_outbound_call_not_from_our_number_is_counted_by_who_it_is_from(tmp_path):
+    async def scene(door):
+        for i in range(A_DAY):
+            assert "<Stream" in await signed_voice(door, CallSid=f"CA{i}", From=CALLER, To=f"+6140000010{i}", Direction="outbound-api")
+        assert "tomorrow" in await signed_voice(door, CallSid="CA-sixth", From=CALLER, To="+61400000199", Direction="outbound-api")
+    run(tmp_path, scene, **KEYS, RING_FROM=NUMBER)
