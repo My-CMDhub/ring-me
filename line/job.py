@@ -152,8 +152,7 @@ def plain(job, fact, n=0):
                     f"it's {job.street}, and the number is {number}. {number} {job.street}."],
         "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}you'll need to {task}."],
     }[fact]
-    line = lines[n % len(lines)]
-    return line[0].upper() + line[1:]
+    return re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
 
 
 GROUPS = (("day", "time"), ("price",), ("address",))            # the order he gives them in; the task comes last, in `plain` words

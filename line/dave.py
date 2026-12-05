@@ -18,7 +18,7 @@ from openai import AsyncOpenAI
 
 from line.call import Line
 from line.help import help_for
-from line.job import DAYS, FACTS, GROUPS, NUMBERS, PART, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task
+from line.job import DAYS, FACTS, GROUPS, NUMBERS, PART, PRICES, ROAD, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, wrong_claims
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -69,9 +69,9 @@ NAMES = {
     "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
     "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "price": r"\bhow much\b|\b(price|costs?|charge|fee|how many dollars|cheaper|discount)\b",
+    "price": r"\bhow much\b|\b(price|costs?|charge|fee|amount|how many dollars|cheaper|discount)\b",
     "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
-    "task": r"\bwhat (do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
+    "task": r"\b(need|want) me to\b|\bwhat (exactly )?(do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
             r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
@@ -80,9 +80,11 @@ ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
 ABOUT_SOMETHING_ELSE = re.compile(r"\b(phone|mobile|contact|your) number\b|\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
 # Any of these and "yes" could be a yes to something wrong.
-TURNED_AROUND = re.compile(r"\b(not|never|no|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
+TURNED_AROUND = re.compile(r"\bno\b(?! (?:problem|worries|dramas))|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
 ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
                    r"|\byou(?:'ll| will|'re going to| are going to) (?:clear|turn|put|leave|move|have)\b")
+# "Can you confirm Thursday at 4:15?" and "can you come Thursday at 4:15?" only check; "can you bring a washer?" asks something else.
+CHECK_FIRST = re.compile(r"^(?:(?:can|could|will|would) you )?(?:please )?(?:confirm|come|make it|be here|be there)(?: on| at| for)?\b ?")
 ANOTHER_QUESTION = re.compile(r"\b(how|what|where|which|when|who|why|can|could|do i|do you|should|would|bring|have you|are you doing)\b")
 CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|afternoon|arvo) or\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
@@ -112,7 +114,7 @@ def asked_for(text, said, job=None):
             right = set() if CHOICE.search(_numbers_as_digits(s)) else facts_in(text, job)
             if {d for d in DAYS if d.lower() in s} - {job.day}:
                 right -= {"day"}                                # "Tuesday, because Thursday is no good"
-            wrong = mentioned - right
+            wrong = mentioned - right | _kinds_of_wrong(text, job)   # "180 dollars, but could you do 120?"
             exact |= wrong if CHECKING.search(s) or REQUEST.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             asking = _last_part(s)
             touched = mentioned & said | ({"task"} if says_task(s, job.task) else set())
@@ -138,9 +140,17 @@ def _last_part(s):
     if "?" not in s:
         return None
     parts = [p.strip() for p in re.split(r"[;,.!?]|\b(?:and|but)\b", _numbers_as_digits(re.sub("[;:](?!\\d)", ",", s))) if p.strip()]
-    while len(parts) > 1 and re.fullmatch(r"(is (that|it) )?(right|correct|yes|yeah|okay|ok)", parts[-1]):
+    while len(parts) > 1 and re.fullmatch(r"(is (that|it) )?(right|correct|yes|yeah|okay|ok)|(that's what )?you said|did you say", parts[-1]):
         parts.pop()
-    return parts[-1] if parts and not ANOTHER_QUESTION.search(parts[-1]) else None
+    last = CHECK_FIRST.sub("", parts[-1]) if parts else ""
+    return last if last and not ANOTHER_QUESTION.search(last) else None
+
+
+def _kinds_of_wrong(text, job):
+    """The kinds of fact they have wrong, even with the right one beside it. A bare number is judged by the word before it."""
+    digits = _numbers_as_digits(text)
+    return {k for c in wrong_claims(text, job)
+            for k in _mentioned(re.search(rf"(?:\S+ )?\$?\b{c}\b", digits)[0] if c.isdigit() else c)}
 
 
 def _only_touched(fact, s, job):
@@ -179,7 +189,20 @@ def _mentioned(s):
             found.add("time")
         elif 100 <= n < 300:
             found.add("price")
+        elif n <= 12 and re.search(rf"\b(at|by|around|about) {n}\b", digits):
+            found.add("time")
     return found
+
+
+def _mentioned_or_task(text):
+    s = text.lower().replace("’", "'")
+    return _mentioned(s) | ({"task"} if any(says_task(s, t) for t in TASKS) else set())
+
+
+def _other_question(text):
+    """What's left of a question once every part holding a fact is taken out, if it still asks something."""
+    rest = [p.strip() for p in re.split(r"[;,.!?—]|\b(?:and|but)\b", text) if p and p.strip() and not _mentioned_or_task(p)]
+    return ", ".join(rest) + "?" if rest and QUESTION.search(", ".join(rest).lower()) else None
 
 
 class Dave:
@@ -256,6 +279,10 @@ class Dave:
                 or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
         told = IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them)
+        settled = False
+        if asked is None and not told and self.said & _mentioned_or_task(text):     # code answers any turn about a fact he has said, never the model
+            asked = [f for f in FACTS if f in self._wrong_in(text)] or None
+            settled = not asked
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
         if out_of_time or GOODBYE.search(text.lower()):
@@ -283,18 +310,19 @@ class Dave:
                 return
         question = asked != "right" and QUESTION.search(text.lower())
         repeats = facts_in(text, self.job) & self.said or says_task(text, self.job.task)
-        agrees = asked == "right" or not question and (AGREES.search(text.lower()) or repeats and _all_right(text.lower(), self.job))
+        agrees = asked == "right" or not question and (settled or AGREES.search(text.lower()) or repeats and _all_right(text.lower(), self.job))
         self._may_pass_to_maya = bool(question)
         if not unsaid and not question and (self._tried_to_leave or self._remarks or agrees):
             yield self._goodbye()
             return
         if self._lost_place:
             yield Line("Where was I? Yeah.")
-        if agrees and not told:
+        other = settled and question and _other_question(text)
+        if (agrees or settled) and not other and not told:
             if asked != "right":
-                yield Line(OKAYS[self._plain % len(OKAYS)])
+                yield Line("Yeah, that's it." if settled and question else OKAYS[self._plain % len(OKAYS)])
         elif not told:
-            async for line in self._small_talk(text):
+            async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
@@ -314,6 +342,11 @@ class Dave:
         elif unsaid:
             yield Line("Oh, and one more thing!")
             yield self._plainly("task", None)
+
+    def _wrong_in(self, text):
+        s = text.lower().replace("’", "'")
+        right = facts_in(text, self.job) | ({"task"} if says_task(s, self.job.task) else set())
+        return {f for f in _mentioned_or_task(text) - right | _kinds_of_wrong(text, self.job) if not _only_touched(f, s, self.job)}
 
     def _side_talk(self):
         to_mick, to_caller = self.story[self._beat]            # heard() moves the story on
@@ -386,8 +419,8 @@ class Dave:
             self._beat += self._beat < len(self.story) and self.story[self._beat][0] in text
         elif cut and self._repeating:
             self._louder = max(0, self._louder - 1)            # they hadn't finished, so it was one question, not two
-        if text or not cut:
-            self._lost_place = cut
+        if text or not cut:     # he lost his place only if a fact of this reply never got out
+            self._lost_place = cut and any(facts_in(l.text, self.job) - facts_in(text, self.job) for l in self._lines)
         self.over = self._leaving and not cut
         self._asked, self._lines, self._leaving = None, [], False
 
