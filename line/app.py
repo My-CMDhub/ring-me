@@ -41,6 +41,7 @@ RESERVE = 2 * A_CALL_COSTS  # counted as spent while a call is on, so a crash in
 BIGGEST_REQUEST = 64_000    # bytes; Twilio's are about one thousand
 
 TOO_MANY = "Dave's had enough phone calls for one day. Ring him again tomorrow."
+NO_MORE_BROWSERS = "Dave's taken all his calls from the web for today. You can still ring him on the phone number on the Ring Me page."
 CLOSED = "Dave's phone is off at the moment. Please try again another day."
 SORRY = "Sorry, the line dropped out. Please ring again."
 TIME_UP = "That's all the time we have on this call. Ring again whenever you like."
@@ -176,7 +177,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             log.error("the database failed: %s", type(e).__name__)
             return no(503, SORRY)
         if not room:
-            return no(429, TOO_MANY)
+            return no(429, NO_MORE_BROWSERS)
         account, key, secret, app_sid = keys
         token = AccessToken(account, key, secret, identity=id, ttl=PASS_LASTS)
         token.add_grant(VoiceGrant(outgoing_application_sid=app_sid))

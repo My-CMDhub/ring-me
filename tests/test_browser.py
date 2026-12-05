@@ -119,3 +119,19 @@ def test_an_outbound_call_not_from_our_number_is_counted_by_who_it_is_from(tmp_p
             assert "<Stream" in await signed_voice(door, CallSid=f"CA{i}", From=CALLER, To=f"+6140000010{i}", Direction="outbound-api")
         assert "tomorrow" in await signed_voice(door, CallSid="CA-sixth", From=CALLER, To="+61400000199", Direction="outbound-api")
     run(tmp_path, scene, **KEYS, RING_FROM=NUMBER)
+
+
+def test_the_page_says_he_is_hard_on_purpose_how_to_beat_him_and_who_it_is_for(tmp_path):
+    """The critic, 6 Dec: a judge who skips the video meets the idea only here, and would think Dave just works badly."""
+    async def scene(door):
+        page = (await door.http.get("/")).text.lower()
+        for words in ("difficult on purpose", "second language", "exact", "tap", "minutes"):
+            assert words in page, words
+    run(tmp_path, scene)
+
+
+def test_a_browser_with_no_calls_left_today_is_sent_to_the_phone_number_not_to_tomorrow(tmp_path):
+    async def scene(door):
+        r = await door.http.post("/token", json={"id": ID})
+        assert r.status_code == 429 and "tomorrow" not in r.json()["error"] and "phone number" in r.json()["error"]
+    run(tmp_path, scene, **KEYS, BROWSER_CALLS_A_DAY="0")
