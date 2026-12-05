@@ -81,7 +81,7 @@ ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
 ABOUT_SOMETHING_ELSE = re.compile(r"\b(phone|mobile|contact|your) number\b|\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
 # Any of these and "yes" could be a yes to something wrong.
-TURNED_AROUND = re.compile(r"\bno\b(?! (?:problem|worries|dramas))|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
+TURNED_AROUND = re.compile(r"\bno\b(?! (?:problems?|worr?(?:y|ies)|wories|dramas?)\b)|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
 ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
                    r"|\byou(?:'ll| will|'re going to| are going to) (?:clear|turn|put|leave|move|have)\b")
 # "Can you confirm Thursday at 4:15?" and "can you come Thursday at 4:15?" only check; "can you bring a washer?" asks something else.
@@ -94,7 +94,7 @@ IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking
 REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
-AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worries|no problem|cheers|got it|cool)\b")
+AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worr?(?:y|ies)|no wories|no problems?|cheers|got it|cool)\b")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
@@ -184,7 +184,7 @@ def _mentioned(s):
         n = int(n)
         if money or money_after or n >= 100 and re.search(r"\b(hundred|too much|expensive|cheaper)\b", s):
             found.add("price")
-        elif n in NUMBERS or re.search(rf"\bnumber {n}\b", digits):
+        elif n in NUMBERS or re.search(rf"\b(number|unit) {n}\b", digits):
             found.add("address")
         elif n % 100 in (0, 15, 30, 45) and n // 100 in range(1, 13) and n not in PRICES:
             found.add("time")
