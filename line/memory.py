@@ -30,11 +30,12 @@ def next_level(level, caught):
 
 
 class Memory:
-    def __init__(self, where, secret, clock=time.time):
+    def __init__(self, where, secret, clock=time.time, level=None):
+        """`level` holds every call at one level, for a study. None lets it follow how each caller did."""
         if not secret:
             raise ValueError("CALLER_HASH_SECRET is empty, so phone numbers couldn't be scrambled")
         self._postgres = str(where).startswith(("postgres://", "postgresql://"))
-        self._where, self._secret, self._clock = str(where), secret.encode(), clock
+        self._where, self._secret, self._clock, self._level = str(where), secret.encode(), clock, level
         if not self._postgres:
             Path(where).parent.mkdir(parents=True, exist_ok=True)
         with self._alone() as run:
@@ -76,6 +77,7 @@ class Memory:
             last = who != WITHHELD and run(
                 "SELECT level, caught FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()
             level, before = (next_level(*last), last[1]) if last else (2, None)
+            level = self._level or level
             seed = secrets.randbits(32)
             new, = run("INSERT INTO calls (who, day, level, seed) VALUES (?, ?, ?, ?) RETURNING id", (who, day, level, seed)).fetchone()
         return Begun(new, who, level, before, seed)

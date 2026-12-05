@@ -65,7 +65,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         load_dotenv(".env")
         env = os.environ
     meter = Meter(Path(data) / "spend.json", float(env.get("SPEND_LIMIT_USD") or LIMIT))
-    memory = Memory(env.get("DATABASE_URL") or Path(data) / "calls.db", env["CALLER_HASH_SECRET"])
+    memory = Memory(env.get("DATABASE_URL") or Path(data) / "calls.db", env["CALLER_HASH_SECRET"],
+                    level=int(env["STUDY_LEVEL"]) if env.get("STUDY_LEVEL") else None)
     try:
         meter.at_least(memory.spent())
     except OverBudget:

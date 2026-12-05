@@ -116,3 +116,13 @@ def test_the_money_spent_is_remembered_after_a_restart(database):
     memory.save_spent(1.25)
     memory.save_spent(1.1)
     assert Memory(database, "a-secret").spent() == pytest.approx(1.1)
+
+
+def test_a_study_can_hold_everyone_at_one_level(database):
+    """First call against third call only means something at the same level (the critic, 5 Dec)."""
+    memory = Memory(database, "a-secret", level=3)
+    for caught in (RIGHT, {}, RIGHT):
+        call = memory.begin(NUMBER)
+        assert call.level == 3
+        memory.finish(call, "done", caught, {})
+    assert memory.begin(NUMBER).before == 5
