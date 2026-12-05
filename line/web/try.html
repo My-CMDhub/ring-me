@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring Me: a practice phone call</title>
+<style>
+  body { font: 1.1rem/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #111; background: #fff; }
+  button { font: inherit; font-size: 1.3rem; padding: .9rem 1.6rem; margin: .3rem .5rem .3rem 0; border-radius: .5rem; border: 2px solid #111; cursor: pointer; }
+  #call { background: #0a6b2e; color: #fff; border-color: #0a6b2e; }
+  #hangup { background: #a1121b; color: #fff; border-color: #a1121b; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #e8a400; outline-offset: 3px; }
+  #status { font-weight: 600; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ring Me</h1>
+  <p>A practice line for phone calls. You ring Dave, a busy tradie on a noisy building site, and get the details of a job out of him.</p>
+  <p>This is a practice call with AI characters: Dave and Maya are not real people. We keep some of your words for scoring, but never the sound.</p>
+  <h2>Catch these five things</h2>
+  <ol>
+    <li>The day</li>
+    <li>The time</li>
+    <li>The price</li>
+    <li>The address</li>
+    <li>The one thing he needs you to do</li>
+  </ol>
+  <p>Then Maya from the office asks you for them. Headphones help: they stop Dave hearing himself.</p>
+  <p>
+    <button id="call" type="button" DISABLED>Call Dave</button>
+    <button id="hangup" type="button" disabled>Hang up</button>
+  </p>
+  <p id="status" role="status" aria-live="polite"><!--why--></p>
+</main>
+<script src="/twilio.min.js"></script>
+<script>
+  const callButton = document.getElementById("call"), hangupButton = document.getElementById("hangup"), status = document.getElementById("status");
+  const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  let device = null, call = null;
+
+  // A random name this browser keeps, so Dave knows a returning caller. It's never linked to a person or a phone number.
+  function browserId() {
+    let id = null;
+    try { id = localStorage.getItem("ring-me-id"); } catch (e) {}
+    if (!/^[A-Za-z0-9]{24}$/.test(id || "")) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => ABC[b % 62]).join("");
+      try { localStorage.setItem("ring-me-id", id); } catch (e) {}
+    }
+    return id;
+  }
+
+  function idle(message) {
+    if (device) { device.destroy(); device = null; }
+    call = null;
+    callButton.disabled = false;
+    hangupButton.disabled = true;
+    status.textContent = message;
+  }
+
+  callButton.addEventListener("click", async () => {
+    callButton.disabled = true;
+    status.textContent = "Getting a line...";
+    try {
+      const r = await fetch("/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: browserId() }) });
+      const answer = await r.json();
+      if (!r.ok) return idle(answer.error);
+      // No rtcConstraints: the browser's own echo cancellation stays on, so laptop speakers don't feed Dave back to himself.
+      device = new Twilio.Device(answer.token, { closeProtection: true });
+      device.on("error", () => idle("The call couldn't connect. Please try again."));
+      status.textContent = "Ringing. Your browser will ask to use the microphone.";
+      call = await device.connect();
+      hangupButton.disabled = false;
+      call.on("accept", () => { status.textContent = "You're through. Talk as you would on a phone."; });
+      call.on("disconnect", () => idle("The call has ended. Thanks for practising."));
+      call.on("cancel", () => idle("The call has ended."));
+      call.on("error", e => idle(e && e.code === 31401 ? "The call needs your microphone. Allow it and try again." : "The line dropped out. Please try again."));
+    } catch (e) {
+      idle(e && e.name === "NotAllowedError" ? "The call needs your microphone. Allow it and try again." : "Something went wrong. Please try again.");
+    }
+  });
+
+  hangupButton.addEventListener("click", () => { if (call) call.disconnect(); else idle(""); });
+</script>
+</body>
+</html>

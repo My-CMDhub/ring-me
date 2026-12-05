@@ -15,7 +15,7 @@ The model only writes Dave's small talk, and each line is checked before it's sp
 
 | File | Job |
 |---|---|
-| `line/app.py` | Twilio's webhook and the media socket |
+| `line/app.py` | Twilio's webhook and the media socket, and the web page that calls Dave from a browser (`line/web/`) |
 | `line/call.py`, `line/mixer.py`, `line/vad.py` | The live call: 20 ms slices of voice and site noise, and noticing when you cut in |
 | `line/dave.py`, `line/maya.py`, `line/job.py` | The two characters and the five facts |
 | `line/ears.py`, `line/voice.py` | Deepgram Flux and Cartesia |
@@ -34,4 +34,4 @@ Calls are remembered in a SQLite file, or in Postgres when `DATABASE_URL` is set
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). `line/web/twilio.min.js` is Twilio's Voice JavaScript SDK 2.19.1, under the Apache License 2.0 (`line/web/TWILIO_VOICE_SDK_LICENSE`).

@@ -1,4 +1,5 @@
 """The web door. Twilio rings /voice, the call's sound runs over /media, and /after is what the caller hears when it ends.
+GET / is a page that rings Dave from the browser: POST /token gives it a short pass, and Twilio then rings /voice like a phone call.
 
 Run it with one worker: the one-time tokens live in memory.
     uvicorn --factory line.app:create_app --workers 1
@@ -14,6 +15,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from twilio.jwt.access_token import AccessToken
+from twilio.jwt.access_token.grants import VoiceGrant
 from twilio.request_validator import RequestValidator
 from twilio.twiml.voice_response import Connect, VoiceResponse
 
@@ -23,7 +27,7 @@ from line.ears import URL as EARS_URL
 from line.ears import Ears
 from line.job import make_job
 from line.maya import Maya
-from line.memory import Memory
+from line.memory import BROWSER, BROWSERS_A_DAY, Memory
 from line.mixer import site_noise
 from line.spend import LIMIT, Meter, OverBudget
 from line.voice import URL as VOICE_URL
@@ -40,6 +44,10 @@ TOO_MANY = "Dave's had enough phone calls for one day. Ring him again tomorrow."
 CLOSED = "Dave's phone is off at the moment. Please try again another day."
 SORRY = "Sorry, the line dropped out. Please ring again."
 TIME_UP = "That's all the time we have on this call. Ring again whenever you like."
+PAUSED = "Calls from the browser are paused at the moment. Please try again another day."
+NOT_SET_UP = "Calls from the browser are not set up yet."
+WEB = Path(__file__).parent / "web"
+PASS_LASTS = 600            # seconds a browser's token is good for: long enough to ring, and a call ends within 4 minutes
 
 
 class Notice(Maya):
@@ -66,7 +74,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         env = os.environ
     meter = Meter(Path(data) / "spend.json", float(env.get("SPEND_LIMIT_USD") or LIMIT))
     memory = Memory(env.get("DATABASE_URL") or Path(data) / "calls.db", env["CALLER_HASH_SECRET"],
-                    level=int(env["STUDY_LEVEL"]) if env.get("STUDY_LEVEL") else None)
+                    level=int(env["STUDY_LEVEL"]) if env.get("STUDY_LEVEL") else None,
+                    browsers=int(env.get("BROWSER_CALLS_A_DAY") or BROWSERS_A_DAY))
     try:
         meter.at_least(memory.spent())
     except OverBudget:
@@ -76,6 +85,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
     waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
+    keys = [env.get(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET", "TWIML_APP_SID")]
+    browsers_off = PAUSED if (env.get("BROWSER_CALLS") or "").lower() == "off" else None if all(keys) else NOT_SET_UP
 
     live, one_at_a_time = set(), threading.Lock()
 
@@ -110,6 +121,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         if not meter.can_pay(A_CALL_COSTS):
             log.error("the spend limit is reached: calls are being turned away")
             return say(CLOSED)
+        if browsers_off and form.get("From", "").startswith("client:"):
+            return say(CLOSED)                      # switched off after the page gave them a token
         answered.add(form.get("CallSid"))
         # When we ring a tester, the tester is the one being called.
         try:
@@ -127,6 +140,42 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         connect.stream(url=public.replace("https://", "wss://", 1) + "/media").parameter(name="token", value=token)
         answer.append(connect)
         return Response(str(answer), media_type="application/xml")
+
+    @app.get("/")
+    async def page():
+        html = (WEB / "try.html").read_text()
+        return HTMLResponse(html.replace("DISABLED", "disabled" if browsers_off else "").replace("<!--why-->", browsers_off or ""))
+
+    @app.get("/twilio.min.js")
+    async def sdk():
+        return FileResponse(WEB / "twilio.min.js", media_type="text/javascript", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.post("/token")
+    async def token(request: Request):
+        """A pass for one browser to ring our TwiML App, named by the random id it keeps. The limits are counted again when it rings."""
+        def no(status, why):
+            return JSONResponse({"error": why}, status)
+        if browsers_off:
+            return no(503, browsers_off)
+        try:
+            id = (await request.json())["id"]
+        except (ValueError, KeyError, TypeError):
+            id = None
+        if not isinstance(id, str) or not BROWSER.fullmatch("client:" + id):
+            return no(400, "Please reload the page and try again.")
+        if not meter.can_pay(A_CALL_COSTS):
+            return no(503, CLOSED)
+        try:
+            room = await asyncio.to_thread(memory.can_begin, "client:" + id)
+        except Exception as e:
+            log.error("the database failed: %s", type(e).__name__)
+            return no(503, SORRY)
+        if not room:
+            return no(429, TOO_MANY)
+        account, key, secret, app_sid = keys
+        token = AccessToken(account, key, secret, identity=id, ttl=PASS_LASTS)
+        token.add_grant(VoiceGrant(outgoing_application_sid=app_sid))
+        return JSONResponse({"token": token.to_jwt()}, headers={"Cache-Control": "no-store"})
 
     @app.post("/after")
     async def after(request: Request):
