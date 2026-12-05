@@ -59,6 +59,7 @@ class Call:
         self._reply, self._who, self._cut, self._cut_next = None, cast[0], False, False
         self._words, self._queued_ms, self._starts = [], 0, []  # _starts: where each line begins, and whether it can be stopped
         self._caller_since = None                               # when they started talking, if they still are
+        self._came_on = 0                                       # when the character they're talking to came on
         self._detector = VoiceDetector()
         self._held, self._no_hold_until = None, 0               # when he held his tongue, and how long not to again
         self._began = time.monotonic()
@@ -147,7 +148,9 @@ class Call:
                 elif event == "Reconnected":
                     self._caller_since = None
                 elif event == "EndOfTurn":
-                    self._caller_since = None
+                    began, self._caller_since = self._caller_since, None
+                    if self._for_someone_else(began):
+                        continue
                     if self._can_be_stopped() and self._queued_ms and not wants_the_floor(words):
                         if self._held:
                             self._carry_on()
@@ -162,6 +165,8 @@ class Call:
         if not words:
             return
         self._caller_since = self._caller_since or time.monotonic()
+        if self._for_someone_else(self._caller_since):
+            return
         if wants_the_floor(words):
             self._cut_him_off()
             if not self._replying():
@@ -169,6 +174,10 @@ class Call:
                 if line:
                     self._caller_since = time.monotonic()       # the next one has to be earned again
                     self._turns.put_nowait(line)
+
+    def _for_someone_else(self, began):
+        """A turn begun before this character came on was meant for the last one, however late Deepgram ends it."""
+        return began is not None and began < self._came_on
 
     def _replying(self):
         return self._reply is not None and not self._reply.done()
@@ -195,6 +204,7 @@ class Call:
             for self._who in self._cast:
                 self._mixer.noise_level = self._who.noise
                 self._forget_what_was_for_someone_else()
+                self._came_on = time.monotonic()
                 await self._say(self._who.opening())
                 silences, unanswered = 0, ""
                 while not self._who.over:

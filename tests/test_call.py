@@ -442,6 +442,22 @@ def test_words_said_before_a_character_comes_on_are_not_taken_as_an_answer_to_th
     assert dave.asked == ["my tap leaks"]
 
 
+def test_a_turn_begun_before_a_character_comes_on_but_finished_after_is_not_their_answer(tmp_path):
+    """Deepgram from the US can end a turn late: "hello?" said over the notice must not reach Dave or cut his opening."""
+    notice, dave = Actor(opening="this is a notice"), Actor("bye", opening="dave here")
+    notice.over = True
+
+    async def scene(s):
+        await s.until(lambda: s.dg.connections and "this is a notice" in s.tts.texts)
+        await s.dg.tell("StartOfTurn", "hello"); await s.dg.tell("Update", "hello is anyone there")
+        await s.until(lambda: "dave here" in s.tts.texts)
+        await s.dg.tell("EndOfTurn", "hello is anyone there")
+        await s.said("dave here"); await s.dg.turn("my tap leaks"); await s.phone.ended.wait()
+    Scene(tmp_path, [notice, dave]).play(scene)
+    assert dave.asked == ["my tap leaks"]
+    assert dave.history[0] == ("dave here", False)
+
+
 def test_cutting_in_with_a_voice_that_dips_also_stops_him_within_half_a_second(tmp_path):
     from tests.test_vad import dipping
     actor = Actor(" ".join(["word"] * 50), "ok then")
