@@ -86,3 +86,11 @@ def test_where_was_i_only_when_a_fact_was_cut_off():
 
 def test_a_sentence_after_a_full_stop_starts_with_a_capital():
     assert ". Fourteen Banksia Court." in plain(JOB, "address", 2)
+
+
+def test_a_right_fact_with_a_second_question_gets_its_yes_from_code_first():
+    """"Yeah nah, no worries" to the washer, straight after "Thursday at 4:15", sounds like a no to Thursday (found reviewing the fix)."""
+    d = Dave(JOB, Script("Yeah nah, no worries."), 2)
+    d.said = set(FACTS)
+    lines = [l.text for l in talk(d, "So Thursday at quarter past four, and can you bring a washer?")]
+    assert lines[:2] == ["Yeah, that's it.", "Yeah nah, no worries."]

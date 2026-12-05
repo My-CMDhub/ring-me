@@ -326,6 +326,8 @@ class Dave:
             if asked != "right":
                 yield Line("Yeah, that's it." if settled and question else OKAYS[self._plain % len(OKAYS)])
         elif not told:
+            if other:
+                yield Line("Yeah, that's it.")                  # code's yes comes first, so the model's "yeah nah" can't sound like a no to the fact
             async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
