@@ -44,12 +44,12 @@ class Meter:
         except ValueError:
             raise OverBudget(f"{self.path} is damaged, so the total is unknown") from None
 
-    def _change(self, kind, usd):
+    def _change(self, kind, usd, even_over=False):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path.with_suffix(".lock"), "w") as lock:     # also holds between separate programs
             fcntl.flock(lock, fcntl.LOCK_EX)
             spent = self._read()
-            if usd > 0 and sum(spent.values()) + usd > self.limit + 1e-9:
+            if usd > 0 and not even_over and sum(spent.values()) + usd > self.limit + 1e-9:
                 raise OverBudget(f"{kind} needs ${usd:.4f}, ${sum(spent.values()):.4f} of ${self.limit:.2f} is spent")
             spent[kind] = round(spent.get(kind, 0) + usd, 8)
             new = self.path.with_suffix(".new")
@@ -61,6 +61,11 @@ class Meter:
 
     def refund(self, kind, usd):
         self._change(kind, -usd)
+
+    def at_least(self, usd):
+        """After a restart on an empty disk: what had been spent before it still counts, even if that's over the limit."""
+        if self.total < usd:
+            self._change("before the last restart", usd - self.total, even_over=True)
 
     @property
     def total(self):

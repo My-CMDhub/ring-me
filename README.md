@@ -6,7 +6,7 @@ A phone call is harder in a second language. You can't see a face, the line is n
 Dave first: a busy tradie on a loud building site. Get five facts out of him before he hangs up: the day, the time, the
 price, the address, and the one thing he needs from you.
 
-Say "what?" and he shouts the same thing again. Ask "sorry, what time on Thursday?" and you get a straight answer.
+Say "what?" and he shouts the same thing again, and gets a bit more fed up each time. Ask "sorry, what time on Thursday?" and you get a straight answer.
 
 ## How it works
 
@@ -29,6 +29,8 @@ The model only writes Dave's small talk, and each line is checked before it's sp
 uv venv --python 3.13 && uv pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
+
+Calls are remembered in a SQLite file, or in Postgres when `DATABASE_URL` is set. The Postgres tests are skipped if it isn't installed.
 
 ## License
 

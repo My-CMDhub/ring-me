@@ -16,8 +16,8 @@ def now():
 
 
 @pytest.fixture
-def memory(tmp_path, now):
-    return Memory(tmp_path / "calls.db", "a-secret", clock=lambda: now[0])
+def memory(database, now):
+    return Memory(database, "a-secret", clock=lambda: now[0])
 
 
 def test_a_new_caller_starts_in_the_middle_with_nothing_remembered(memory):
@@ -64,10 +64,10 @@ def test_the_daily_total_stops_everyone(memory, now):
     assert memory.begin("+61400099999")
 
 
-def test_calls_arriving_together_cannot_slip_past_the_limit(tmp_path, now):
+def test_calls_arriving_together_cannot_slip_past_the_limit(database, now):
     def ring(_):
-        return Memory(tmp_path / "calls.db", "a-secret", clock=lambda: now[0]).begin(NUMBER) is not None
-    Memory(tmp_path / "calls.db", "a-secret")
+        return Memory(database, "a-secret", clock=lambda: now[0]).begin(NUMBER) is not None
+    Memory(database, "a-secret")
     with ThreadPoolExecutor(8) as pool:
         assert sum(pool.map(ring, range(20))) == 5
 
@@ -82,7 +82,8 @@ def test_callers_who_hide_their_number_share_one_allowance_and_no_memory(memory,
     assert memory.begin(hidden) is None
 
 
-def test_no_phone_number_in_the_database_or_the_logs(tmp_path, memory, caplog):
+def test_no_phone_number_in_the_database_or_the_logs(tmp_path, now, caplog):
+    memory = Memory(tmp_path / "calls.db", "a-secret", clock=lambda: now[0])
     caplog.set_level(logging.DEBUG)
     call = memory.begin(NUMBER)
     memory.finish(call, "done", RIGHT, {"day": "Thursday"})
@@ -97,3 +98,21 @@ def test_the_scrambling_depends_on_the_secret_and_refuses_to_work_without_one(tm
     assert a.begin(NUMBER).who != b.begin(NUMBER).who
     with pytest.raises(ValueError):
         Memory(tmp_path / "c.db", "")
+
+
+def test_no_phone_number_in_postgres_either(postgres, caplog):
+    import psycopg
+    caplog.set_level(logging.DEBUG)
+    memory = Memory(postgres, "a-secret")
+    memory.finish(memory.begin(NUMBER), "done", RIGHT, {"day": "Thursday, ring me on 0400000001"})
+    with psycopg.connect(postgres) as db:
+        rows = repr(db.execute("SELECT * FROM calls").fetchall())
+    assert "Thursday" in rows and "400000001" not in rows + caplog.text
+
+
+def test_the_money_spent_is_remembered_after_a_restart(database):
+    memory = Memory(database, "a-secret")
+    assert memory.spent() == 0
+    memory.save_spent(1.25)
+    memory.save_spent(1.1)
+    assert Memory(database, "a-secret").spent() == pytest.approx(1.1)

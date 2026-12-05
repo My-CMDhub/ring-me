@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import secrets
+import threading
 import time
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from line.job import make_job
 from line.maya import Maya
 from line.memory import Memory
 from line.mixer import site_noise
-from line.spend import LIMIT, Meter
+from line.spend import LIMIT, Meter, OverBudget
 from line.voice import URL as VOICE_URL
 from line.voice import Voice
 
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 TOKEN_LASTS = 60            # seconds between the webhook and the socket; Twilio takes about one
 
 A_CALL_COSTS = 0.25         # US dollars, at most: below this we don't start one
+RESERVE = 2 * A_CALL_COSTS  # counted as spent while a call is on, so a crash in the middle of one can't lose its cost
 BIGGEST_REQUEST = 64_000    # bytes; Twilio's are about one thousand
 
 TOO_MANY = "Dave's had enough phone calls for one day. Ring him again tomorrow."
@@ -63,12 +65,23 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         load_dotenv(".env")
         env = os.environ
     meter = Meter(Path(data) / "spend.json", float(env.get("SPEND_LIMIT_USD") or LIMIT))
-    memory = Memory(Path(data) / "calls.db", env["CALLER_HASH_SECRET"])
+    memory = Memory(env.get("DATABASE_URL") or Path(data) / "calls.db", env["CALLER_HASH_SECRET"])
+    try:
+        meter.at_least(memory.spent())
+    except OverBudget:
+        log.error("the spend count is damaged: calls will be turned away")
     model = model or Model(env["OPENAI_API_KEY"], meter)
     public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), site_noise()
     waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
+
+    live, one_at_a_time = set(), threading.Lock()
+
+    def save_spent():
+        """The meter itself stays on this disk: it's read many times a second in a call, and a slow database would freeze Dave."""
+        with one_at_a_time:
+            memory.save_spent(meter.total + RESERVE * len(live))
 
     async def from_twilio(request):
         form = dict(await request.form())
@@ -98,7 +111,11 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             return say(CLOSED)
         answered.add(form.get("CallSid"))
         # When we ring a tester, the tester is the one being called.
-        begun = memory.begin(form.get("To" if form.get("Direction", "").startswith("outbound") else "From", ""))
+        try:
+            begun = await asyncio.to_thread(memory.begin, form.get("To" if form.get("Direction", "").startswith("outbound") else "From", ""))
+        except Exception as e:                      # only its type: the message can hold the database's address
+            log.error("the database failed: %s", type(e).__name__)
+            return say(SORRY)
         if not begun:
             return say(TOO_MANY)
         now, token = app.state.clock(), secrets.token_urlsafe(24)
@@ -139,6 +156,14 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             await socket.close(1008)
             return
         stream, sid, begun = caller
+        live.add(sid)
+        try:
+            await asyncio.to_thread(save_spent)
+        except Exception as e:
+            log.error("the database failed, so this call can't be counted: %s", type(e).__name__)
+            live.discard(sid)
+            await socket.close(1011)
+            return
         cast = make_cast(make_job(begun.seed), model, begun.level, begun.before)
         call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
                     Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise)
@@ -152,7 +177,12 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             if outcome != "hung up":
                 ended[sid] = outcome
             maya = cast[-1]
-            memory.finish(begun, outcome, maya.marks, maya.answers)
+            live.discard(sid)
+            for keep in (lambda: memory.finish(begun, outcome, maya.marks, maya.answers), save_spent):
+                try:
+                    await asyncio.to_thread(keep)
+                except Exception as e:
+                    log.error("the database failed after a call: %s", type(e).__name__)
             log.info("call %s: %s, level %s, caught %s", begun.id, outcome, begun.level, maya.caught)
             try:
                 await socket.close()
