@@ -1,0 +1,941 @@
+{
+ "what": "The same caller rings twice: real Deepgram Flux, gpt-5.6-luna and Cartesia sonic-3, through the real web door, from a pretend phone, with one database and one made-up caller number for both calls.",
+ "not_tested": "A real phone, the phone network, a real person, or how it sounds.",
+ "when": "2026-12-06T00:44+11:00",
+ "kind": "Whole call with real providers and sound, scored from the event list (the words each side's code sent and heard). Not a judgement of how it sounds: that is Dhruv's listen to data/call-twice.wav.",
+ "cost_usd": 0.2839,
+ "second_call_starts_in_the_wav_at_s": 141.0,
+ "checks": {
+  "call_1_louder_then_yelling_then_which_bit": [
+   true,
+   true
+  ],
+  "call_1_sheet_line": true,
+  "call_2_memory_line": "Dave here! Oh, it's you again! You had the price wrong last time, mate. Listen up, yeah? What's busted now?",
+  "levels": [
+   2,
+   3
+  ]
+ },
+ "calls": [
+  {
+   "length_s": 140.0,
+   "outcome_twiml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup /></Response>",
+   "job": {
+    "day": "Saturday",
+    "part": "morning",
+    "hour": 7,
+    "minute": 30,
+    "price": 260,
+    "number": 13,
+    "street": "Banksia Court",
+    "task": "leave the side gate unlocked"
+   },
+   "level": 2,
+   "marks": {
+    "day": "right",
+    "time": "right",
+    "price": "wrong",
+    "address": "right",
+    "task": "right"
+   },
+   "answers_as_heard_by_deepgram": {
+    "day": "Saturday.",
+    "time": "Half past seven in the morning.",
+    "price": "I think it was one hundred and sixty dollars.",
+    "address": "Thirteen Banksia Court.",
+    "task": "Leave the side gate unlocked."
+   },
+   "seconds_from_the_caller_finishing_to_a_voice_starting": [
+    {
+     "said": "Hello, my kitchen tap is leaking. Can you come and fix it, please?",
+     "seconds": 2.36
+    },
+    {
+     "said": "What?",
+     "seconds": 0.62
+    },
+    {
+     "said": "What?",
+     "seconds": 0.76
+    },
+    {
+     "said": "What?",
+     "seconds": 0.54
+    },
+    {
+     "said": "The time.",
+     "seconds": 0.86
+    },
+    {
+     "said": "And what day?",
+     "seconds": 0.78
+    },
+    {
+     "said": "Okay. How much will it cost?",
+     "seconds": 1.12
+    },
+    {
+     "said": "And what's the address?",
+     "seconds": 0.86
+    },
+    {
+     "said": "You said thirteen Banksia Court, but I live at twenty-two King Street.",
+     "seconds": 1.22
+    },
+    {
+     "said": "No, mate. I live at twenty-two King Street.",
+     "seconds": 0.96
+    },
+    {
+     "said": "Sorry, what do I need to do?",
+     "seconds": 0.62
+    },
+    {
+     "said": "Okay, thank you. Bye.",
+     "seconds": 0.82
+    },
+    {
+     "said": "Saturday.",
+     "seconds": 0.96
+    },
+    {
+     "said": "Half past seven in the morning.",
+     "seconds": 0.86
+    },
+    {
+     "said": "I think it was one hundred and sixty dollars.",
+     "seconds": 0.98
+    },
+    {
+     "said": "Thirteen banksia court.",
+     "seconds": 0.86
+    },
+    {
+     "said": "Leave the side gate unlocked.",
+     "seconds": 0.76
+    }
+   ],
+   "median_s": 0.86,
+   "cutting_in": [],
+   "site_noise": {
+    "slices_while_dave_is_on": 4617,
+    "missing": 1
+   },
+   "caller": [
+    {
+     "said": "Hello, my kitchen tap is leaking. Can you come and fix it, please?",
+     "when": "after",
+     "starts": 13.3,
+     "ends": 16.46
+    },
+    {
+     "said": "What?",
+     "when": "after",
+     "starts": 27.68,
+     "ends": 28.0
+    },
+    {
+     "said": "What?",
+     "when": "after",
+     "starts": 32.5,
+     "ends": 32.66
+    },
+    {
+     "said": "What?",
+     "when": "after",
+     "starts": 40.56,
+     "ends": 40.88
+    },
+    {
+     "said": "The time.",
+     "when": "after",
+     "starts": 45.18,
+     "ends": 45.44
+    },
+    {
+     "said": "And what day?",
+     "when": "after",
+     "starts": 50.82,
+     "ends": 51.86
+    },
+    {
+     "said": "Okay. How much will it cost?",
+     "when": "after",
+     "starts": 55.78,
+     "ends": 57.58
+    },
+    {
+     "said": "And what's the address?",
+     "when": "after",
+     "starts": 62.5,
+     "ends": 64.32
+    },
+    {
+     "said": "You said thirteen Banksia Court, but I live at twenty-two King Street.",
+     "when": "after",
+     "starts": 69.72,
+     "ends": 73.24
+    },
+    {
+     "said": "No, mate. I live at twenty-two King Street.",
+     "when": "after",
+     "starts": 79.58,
+     "ends": 82.7
+    },
+    {
+     "said": "Sorry, what do I need to do?",
+     "when": "after",
+     "starts": 91.12,
+     "ends": 93.12
+    },
+    {
+     "said": "Okay, thank you. Bye.",
+     "when": "after",
+     "starts": 98.86,
+     "ends": 100.34
+    },
+    {
+     "said": "Saturday.",
+     "when": "after",
+     "starts": 110.46,
+     "ends": 110.92
+    },
+    {
+     "said": "Half past seven in the morning.",
+     "when": "after",
+     "starts": 113.94,
+     "ends": 115.22
+    },
+    {
+     "said": "I think it was one hundred and sixty dollars.",
+     "when": "after",
+     "starts": 118.84,
+     "ends": 120.54
+    },
+    {
+     "said": "Thirteen banksia court.",
+     "when": "after",
+     "starts": 125.8,
+     "ends": 126.88
+    },
+    {
+     "said": "Leave the side gate unlocked.",
+     "when": "after",
+     "starts": 131.2,
+     "ends": 132.82
+    }
+   ],
+   "events": [
+    {
+     "at": 0.98,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 8.27,
+     "what": "said",
+     "words": "This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. Putting you through."
+    },
+    {
+     "at": 8.54,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 12.06,
+     "what": "said",
+     "words": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?"
+    },
+    {
+     "at": 16.85,
+     "what": "caller",
+     "words": "Hello. My kitchen tab is leaking. Can you come and fix it, please?"
+    },
+    {
+     "at": 18.82,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 26.7,
+     "what": "said",
+     "words": "Yeah no worries, mate, I’ll have a look. I can squeeze you in Saturday morning, say half past seven. Mick! Nah, that's my pie, mate. Yours is in the esky. Sorry, mate. Smoko."
+    },
+    {
+     "at": 28.36,
+     "what": "caller",
+     "words": "What?"
+    },
+    {
+     "at": 28.62,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 31.34,
+     "what": "said",
+     "words": "I can squeeze you in Saturday morning, say half past seven."
+    },
+    {
+     "at": 33.16,
+     "what": "caller",
+     "words": "What?"
+    },
+    {
+     "at": 33.42,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 38.39,
+     "what": "said",
+     "words": "Mate, I'm yelling here! I can squeeze you in Saturday morning, say half past seven."
+    },
+    {
+     "at": 41.16,
+     "what": "caller",
+     "words": "What?"
+    },
+    {
+     "at": 41.42,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 44.06,
+     "what": "said",
+     "words": "Which bit, mate? The day or the time?"
+    },
+    {
+     "at": 46.04,
+     "what": "caller",
+     "words": "The time."
+    },
+    {
+     "at": 46.3,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 49.27,
+     "what": "said",
+     "words": "Seven thirty. That's half past seven."
+    },
+    {
+     "at": 52.36,
+     "what": "caller",
+     "words": "And what day"
+    },
+    {
+     "at": 52.64,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 54.54,
+     "what": "said",
+     "words": "Saturday, mate. Saturday morning."
+    },
+    {
+     "at": 58.44,
+     "what": "caller",
+     "words": "Okay. How much will it cost?"
+    },
+    {
+     "at": 58.7,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 61.06,
+     "what": "said",
+     "words": "Two hundred and sixty dollars, all up."
+    },
+    {
+     "at": 64.92,
+     "what": "caller",
+     "words": "And what's the address?"
+    },
+    {
+     "at": 65.18,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 68.8,
+     "what": "said",
+     "words": "Thirteen Banksia Court. Number thirteen."
+    },
+    {
+     "at": 71.65,
+     "what": "caller",
+     "words": "You said thirteen Banksia Court?"
+    },
+    {
+     "at": 71.92,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 72.12,
+     "what": "holds",
+     "words": ""
+    },
+    {
+     "at": 72.36,
+     "what": "cut off after",
+     "words": ""
+    },
+    {
+     "at": 74.2,
+     "what": "caller",
+     "words": "but I live at twenty two King Street."
+    },
+    {
+     "at": 74.46,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 78.44,
+     "what": "said",
+     "words": "It's Banksia Court, and the number is thirteen. Thirteen Banksia Court."
+    },
+    {
+     "at": 83.4,
+     "what": "caller",
+     "words": "No, mate. I live at twenty two King Street."
+    },
+    {
+     "at": 83.66,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 89.96,
+     "what": "said",
+     "words": "That's what I've got on the sheet, mate. Sort it out with Maya. Oh, and one more thing! Before I get there, I need you to leave the side gate unlocked."
+    },
+    {
+     "at": 93.48,
+     "what": "caller",
+     "words": "Sorry. What do I need to do?"
+    },
+    {
+     "at": 93.74,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 97.78,
+     "what": "said",
+     "words": "Just leave the side gate unlocked, yeah? That's all I need."
+    },
+    {
+     "at": 100.04,
+     "what": "caller",
+     "words": "Okay. Thank you."
+    },
+    {
+     "at": 100.3,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 100.3,
+     "what": "holds",
+     "words": ""
+    },
+    {
+     "at": 100.76,
+     "what": "cut off after",
+     "words": ""
+    },
+    {
+     "at": 100.92,
+     "what": "caller",
+     "words": "Bye."
+    },
+    {
+     "at": 101.16,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 104.4,
+     "what": "said",
+     "words": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!"
+    },
+    {
+     "at": 104.68,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 109.32,
+     "what": "said",
+     "words": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?"
+    },
+    {
+     "at": 111.61,
+     "what": "caller",
+     "words": "Saturday."
+    },
+    {
+     "at": 111.88,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 113.12,
+     "what": "said",
+     "words": "Lovely. What time?"
+    },
+    {
+     "at": 115.8,
+     "what": "caller",
+     "words": "Half past seven in the morning."
+    },
+    {
+     "at": 116.08,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 117.24,
+     "what": "said",
+     "words": "Yep. And the price?"
+    },
+    {
+     "at": 121.24,
+     "what": "caller",
+     "words": "I think it was one hundred and sixty dollars."
+    },
+    {
+     "at": 121.52,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 124.76,
+     "what": "said",
+     "words": "Hmm, no. It's two hundred and sixty. What address?"
+    },
+    {
+     "at": 127.48,
+     "what": "caller",
+     "words": "Thirteen Banksia Court."
+    },
+    {
+     "at": 127.74,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 130.25,
+     "what": "said",
+     "words": "Great. And what does he need from you?"
+    },
+    {
+     "at": 133.33,
+     "what": "caller",
+     "words": "Leave the side gate unlocked."
+    },
+    {
+     "at": 133.58,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 139.43,
+     "what": "said",
+     "words": "Perfect. All booked in. If you can't hear Dave, ask him for the exact bit you missed. Bye!"
+    }
+   ]
+  },
+  {
+   "length_s": 101.0,
+   "outcome_twiml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup /></Response>",
+   "job": {
+    "day": "Monday",
+    "part": "afternoon",
+    "hour": 2,
+    "minute": 30,
+    "price": 270,
+    "number": 90,
+    "street": "Wattle Grove",
+    "task": "move the car off the driveway"
+   },
+   "level": 3,
+   "marks": {
+    "day": "right",
+    "time": "half",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "answers_as_heard_by_deepgram": {
+    "day": "Monday,",
+    "time": "Half past, two in the afternoon.",
+    "price": "Two hundred and seventy dollars.",
+    "address": "Ninety Wattle Grove.",
+    "task": "Move the car off the driveway."
+   },
+   "seconds_from_the_caller_finishing_to_a_voice_starting": [
+    {
+     "said": "Hi Dave. Now my bathroom tap is dripping. Can you come?",
+     "seconds": 1.73
+    },
+    {
+     "said": "Sorry, what time on Monday?",
+     "seconds": 0.55
+    },
+    {
+     "said": "Thanks. And how much will it cost?",
+     "seconds": 1.01
+    },
+    {
+     "said": "Two hundred and seventy dollars, right?",
+     "seconds": 0.67
+    },
+    {
+     "said": "Ninety wattle grove, yes.",
+     "seconds": 0.75
+    },
+    {
+     "said": "Okay, move the car off the driveway. Thanks, bye.",
+     "seconds": 0.13
+    },
+    {
+     "said": "Monday.",
+     "seconds": 0.57
+    },
+    {
+     "said": "Half past two in the afternoon.",
+     "seconds": 0.83
+    },
+    {
+     "said": "Two hundred and seventy dollars.",
+     "seconds": 0.91
+    },
+    {
+     "said": "Ninety wattle grove.",
+     "seconds": 0.61
+    },
+    {
+     "said": "Move the car off the driveway.",
+     "seconds": 0.87
+    }
+   ],
+   "median_s": 0.75,
+   "cutting_in": [],
+   "site_noise": {
+    "slices_while_dave_is_on": 2705,
+    "missing": 2
+   },
+   "caller": [
+    {
+     "said": "Hi Dave. Now my bathroom tap is dripping. Can you come?",
+     "when": "after",
+     "starts": 14.58,
+     "ends": 18.58
+    },
+    {
+     "said": "Sorry, what time on Monday?",
+     "when": "after",
+     "starts": 30.78,
+     "ends": 32.2
+    },
+    {
+     "said": "Thanks. And how much will it cost?",
+     "when": "after",
+     "starts": 36.34,
+     "ends": 38.3
+    },
+    {
+     "said": "Two hundred and seventy dollars, right?",
+     "when": "after",
+     "starts": 42.34,
+     "ends": 44.24
+    },
+    {
+     "said": "Ninety wattle grove, yes.",
+     "when": "after",
+     "starts": 50.76,
+     "ends": 52.46
+    },
+    {
+     "said": "Okay, move the car off the driveway. Thanks, bye.",
+     "when": "after",
+     "starts": 59.82,
+     "ends": 63.34
+    },
+    {
+     "said": "Monday.",
+     "when": "after",
+     "starts": 73.56,
+     "ends": 74.16
+    },
+    {
+     "said": "Half past two in the afternoon.",
+     "when": "after",
+     "starts": 76.46,
+     "ends": 78.4
+    },
+    {
+     "said": "Two hundred and seventy dollars.",
+     "when": "after",
+     "starts": 83.18,
+     "ends": 84.54
+    },
+    {
+     "said": "Ninety wattle grove.",
+     "when": "after",
+     "starts": 87.94,
+     "ends": 88.94
+    },
+    {
+     "said": "Move the car off the driveway.",
+     "when": "after",
+     "starts": 92.66,
+     "ends": 94.58
+    }
+   ],
+   "events": [
+    {
+     "at": 1.21,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 8.18,
+     "what": "said",
+     "words": "This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. Putting you through."
+    },
+    {
+     "at": 9.08,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 13.49,
+     "what": "said",
+     "words": "Dave here! Oh, it's you again! You had the price wrong last time, mate. Listen up, yeah? What's busted now?"
+    },
+    {
+     "at": 19.02,
+     "what": "caller",
+     "words": "Hi, Dave. Now my bathroom tap is dripping. Can you come?"
+    },
+    {
+     "at": 20.31,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 29.64,
+     "what": "said",
+     "words": "Yeah mate, no worries, I’ll sort that dripping tap. I can squeeze you in Monday arvo, say half past two. Mick! Hang on, hang on, that's the wrong wall! Sorry, mate. He's about to put a hole in it."
+    },
+    {
+     "at": 32.62,
+     "what": "caller",
+     "words": "Sorry. What time on Monday?"
+    },
+    {
+     "at": 32.75,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 35.3,
+     "what": "said",
+     "words": "Two thirty. That's half past two."
+    },
+    {
+     "at": 39.18,
+     "what": "caller",
+     "words": "Thanks. And how much will it cost?"
+    },
+    {
+     "at": 39.31,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 41.5,
+     "what": "said",
+     "words": "It's two hundred and seventy dollars."
+    },
+    {
+     "at": 44.78,
+     "what": "caller",
+     "words": "Two hundred and seventy dollars. Right?"
+    },
+    {
+     "at": 44.91,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 49.88,
+     "what": "said",
+     "words": "Yeah, that's it. Mick! What do you mean, it went through? I don't wanna know. Anyway. And I've got you down at ninety Wattle Grove."
+    },
+    {
+     "at": 53.1,
+     "what": "caller",
+     "words": "Ninety Wattle Grove. Yes."
+    },
+    {
+     "at": 53.21,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 58.96,
+     "what": "said",
+     "words": "No worries. Oh, and one more thing! Just move the car off the driveway, yeah? That's all I need."
+    },
+    {
+     "at": 63.34,
+     "what": "caller",
+     "words": "Okay. Move the car off the driveway. Thanks."
+    },
+    {
+     "at": 63.47,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 63.9,
+     "what": "cut off after",
+     "words": ""
+    },
+    {
+     "at": 64.06,
+     "what": "caller",
+     "words": "Bye."
+    },
+    {
+     "at": 64.19,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 67.58,
+     "what": "said",
+     "words": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!"
+    },
+    {
+     "at": 67.71,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 72.41,
+     "what": "said",
+     "words": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?"
+    },
+    {
+     "at": 74.62,
+     "what": "caller",
+     "words": "Monday,"
+    },
+    {
+     "at": 74.73,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 75.56,
+     "what": "said",
+     "words": "Lovely. What time?"
+    },
+    {
+     "at": 79.1,
+     "what": "caller",
+     "words": "Half past, two in the afternoon."
+    },
+    {
+     "at": 79.23,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 82.2,
+     "what": "said",
+     "words": "Nearly. It's half past two. And the price?"
+    },
+    {
+     "at": 85.34,
+     "what": "caller",
+     "words": "Two hundred and seventy dollars."
+    },
+    {
+     "at": 85.45,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 86.94,
+     "what": "said",
+     "words": "Got it. What address?"
+    },
+    {
+     "at": 89.42,
+     "what": "caller",
+     "words": "Ninety Wattle Grove."
+    },
+    {
+     "at": 89.55,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 91.32,
+     "what": "said",
+     "words": "Great. And what does he need from you?"
+    },
+    {
+     "at": 95.34,
+     "what": "caller",
+     "words": "Move the car off the driveway."
+    },
+    {
+     "at": 95.45,
+     "what": "voice starts",
+     "words": ""
+    },
+    {
+     "at": 100.47,
+     "what": "said",
+     "words": "Perfect. All booked in. If you can't hear Dave, ask him for the exact bit you missed. Bye!"
+    }
+   ]
+  }
+ ],
+ "read_by_hand": {
+  "who": "call-tester agent (Claude Opus 5.5), 6 Dec 2026, every event in both calls read by hand",
+  "what_counted_as_a_failure": "A line Dave or Maya said that is false, out of place or missing from what the script set out to show (louder, yelling, which bit, sheet line, memory line, Maya marking the wrong price wrong and the rest right).",
+  "failures": [
+   {
+    "call": 2,
+    "at_s": 82.2,
+    "what": "Maya marked a right time as half and told the caller 'Nearly. It's half past two.' Deepgram heard 'Half past, two in the afternoon.' (a comma it added) and line/maya.py's mark() reads the comma as breaking 'half past two'. Smallest repeat: mark('time', 'Half past, two in the afternoon.', make_job(20261206)) gives 'half'; without the comma it gives 'right'. So call 2 is really 5 of 5, and Maya's closing hint ('If you can't hear Dave...') should not have been said."
+   }
+  ],
+  "checker_corrections": [
+   {
+    "call": 2,
+    "what": "'Okay, move the car off the driveway. Thanks, bye.' shows 0.13 s, but that voice was Dave answering the first half of the line; it was cut off 0.43 s later when Deepgram heard 'Bye.'. The goodbye the caller heard began 0.85 s after they finished.",
+    "median_s_as_counted": 0.75,
+    "median_s_with_0.85_in_place_of_0.13": 0.83
+   }
+  ],
+  "worth_hearing": [
+   "Call 1 at 71.9 s and 100.3 s, call 2 at 63.5 s: Deepgram ended the caller's turn mid-line ('You said thirteen Banksia Court?' / 'Okay. Thank you.' / '...Thanks.'), Dave started a reply and stopped when the rest came. Up to about 0.45 s of him may be audible each time."
+  ]
+ }
+}
