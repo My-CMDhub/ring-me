@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 
 from line.call import Line
 from line.dave import asked_for
+from line.help import help_for
 from line.job import DAYS, FACTS, NUMBERS, PART, SMALL, STREETS, TASK_WORDS, WORDS, _numbers_as_digits, plain, says_task
 
 DONT_KNOW = re.compile(r"\b((don't|do not) (know|remember)|dunno|not sure|no (idea|clue)|(didn't|did not) (catch|hear|get|understand|say)|"
@@ -98,7 +99,7 @@ class Maya:
         self.job, self.over = job, False
         self.marks, self.answers = {}, {}
         self._asked_twice = self._leaving = False
-        self._before = self._last = self._unfinished = None
+        self._before = self._last = self._unfinished = self._help = None
 
     @property
     def caught(self):
@@ -128,6 +129,10 @@ class Maya:
 
     async def answer(self, text):
         self._before = dict(self.marks), dict(self.answers), self._asked_twice
+        self._help = help_for(text, self._help)
+        if self._help:
+            yield self._help
+            return
         fact = self._next()
         if fact is None:
             yield self._goodbye()

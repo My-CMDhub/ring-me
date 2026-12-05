@@ -2,7 +2,7 @@
 
     .venv/bin/python scripts/whole_call.py        writes data/whole-call.wav and results/whole_call.json
 
-Another Cartesia voice plays a caller who asks vague questions first and exact ones later, says mm-hm once, and cuts in once.
+Another Cartesia voice plays a caller who is vague three times in a row, then asks exactly, says mm-hm once, and cuts in once.
 Left channel: the caller. Right channel: what they'd hear. Times come from those two channels on one clock, so they include
 everything except the phone network.
 """
@@ -53,7 +53,8 @@ def script(job):
         ("Hello, my kitchen tap is leaking. Can you come and fix it, please?", "after"),
         ("What?", "after"),
         ("Sorry, I cannot hear you.", "after"),
-        ("Sorry, what time did you say?", "after"),
+        ("Sorry, can you repeat that?", "after"),
+        ("The time.", "after"),
         ("And what day?", "after"),
         ("Okay. How long have you been a plumber?", "after"),
         ("Mm-hmm.", 1.0),

@@ -40,6 +40,8 @@ class Line:
     speed: float | None = None      # None is the character's usual speed
     volume: float = 1.0             # 2 is about 6 dB louder
     keep_going: bool = False        # the caller can't stop this one
+    emotion: str | None = None      # one of Cartesia's, or None for the voice as it is
+    away: bool = False              # said to somebody else, with his mouth turned from the phone
 
 
 def wants_the_floor(words):
@@ -293,8 +295,8 @@ class Call:
 
     async def _say_line(self, line):
         starts = self._queued_ms
-        speed, level = line.speed or self._who.speed, Leveller(line.volume)
-        async with aclosing(self._voice.say(line.text, self._who.voice, speed)) as sound:
+        speed, level = line.speed or self._who.speed, Leveller(line.volume, line.away)
+        async with aclosing(self._voice.say(line.text, self._who.voice, speed, line.emotion)) as sound:
             async for got in sound:
                 if isinstance(got, bytes):
                     self._mixer.say(level(got))

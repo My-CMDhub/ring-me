@@ -35,13 +35,13 @@ class Voice:
         except (OSError, TimeoutError, InvalidHandshake) as e:
             raise VoiceLost(type(e).__name__) from None
 
-    async def say(self, text, voice, speed=1.0):
+    async def say(self, text, voice, speed=1.0, emotion=None):
         """Yields sound as bytes, and word times as a list of (word, second it ends)."""
         for last_try in (False, True):
             self.meter.charge("voice", voice_cost(text))
             started = False
             try:
-                async for got in self._say_once(text, voice, speed):
+                async for got in self._say_once(text, voice, speed, emotion):
                     started = started or isinstance(got, bytes)
                     yield got
                 return
@@ -53,7 +53,7 @@ class Voice:
                 if started or last_try:         # saying it again from the start would repeat what they heard
                     raise VoiceLost("no more sound") from None
 
-    async def _say_once(self, text, voice, speed):
+    async def _say_once(self, text, voice, speed, emotion):
         await self.connect()
         context = str(next(self._ids))
         finished = False
@@ -61,7 +61,7 @@ class Voice:
             "context_id": context, "model_id": "sonic-3", "transcript": text, "voice": {"mode": "id", "id": voice},
             "language": "en", "add_timestamps": True, "continue": False,
             "output_format": {"container": "raw", "encoding": "pcm_s16le", "sample_rate": 8000},
-            "generation_config": {"speed": speed}}))
+            "generation_config": {"speed": speed} | ({"emotion": emotion} if emotion else {})}))
         try:
             while True:
                 m = json.loads(await asyncio.wait_for(self._ws.recv(), self._patience))

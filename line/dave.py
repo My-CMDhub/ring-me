@@ -1,7 +1,7 @@
 """Dave: a busy tradie who is hard to hear on purpose.
 
 Code decides what he does with each thing the caller says:
-  "What?"                     the same line again, louder
+  "What?"                     the same fact again, louder, then fed up, then "Which bit, mate? The day or the time?"
   "Sorry, what time?"         that one fact, slower and plain
   "So that's Friday, right?"  yes, or what it really is
   anything else               a line of small talk from the model, then the next fact, quick and in passing, from code
@@ -17,6 +17,7 @@ from contextlib import aclosing
 from openai import AsyncOpenAI
 
 from line.call import Line
+from line.help import help_for
 from line.job import DAYS, FACTS, GROUPS, NUMBERS, PART, PRICES, ROAD, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task
 from line.spend import model_cost
 
@@ -39,7 +40,22 @@ Only when they ask a question you can't answer, say Maya in the office will know
 emergency services."""
 
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
-SHOUTS = ("Hang on. Mick! Nah, the other ladder! Sorry mate.", "Oi, Mick, pass us that spanner! Sorry mate.", "Mick! Hold that ladder, would ya!")
+# What he shouts to Mick, then what he says to the caller about it. One story a call, in two parts, so the second follows from the first.
+STORIES = (
+    (("Mick! Not in the puddle, mate! Back a bit. Bit more. Yeah, there.", "Sorry, mate. He's got the ladder in a puddle."),
+     ("Mick! What did I just say about that ladder?", "Unbelievable. Anyway.")),
+    (("Mick! Nah, that's my pie, mate. Yours is in the esky.", "Sorry, mate. Smoko."),
+     ("Mick! Did you just eat my pie?", "He's eaten me pie. Anyway.")),
+    (("Mick, the big spanner! Nah, bigger. That's a hammer, mate.", "Sorry, mate. He's new."),
+     ("Mick! That's still a hammer!", "Give me strength. Anyway.")),
+    (("Mick! I'm on the phone, mate! The radio! Yeah, ta.", "Sorry, mate. He loves that song."),
+     ("Mick! Now you're singing it!", "He can't sing, either. Anyway.")),
+    (("Mick! Hang on, hang on, that's the wrong wall!", "Sorry, mate. He's about to put a hole in it."),
+     ("Mick! What do you mean, it went through?", "I don't wanna know. Anyway.")),
+)
+# He gets fed up with the line and the noise, never with how they talk: the people ringing are practising in a second language.
+FED_UP = ("Mate, I'm yelling here!", "Strewth, this line!", "Righto, once more, mate!")
+FRUSTRATED = "frustrated"
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
             "mate dave it was come is hang on wait uh um ah oh no yeah okay ok excuse did do".split())
@@ -59,6 +75,7 @@ NAMES = {
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
             r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
+JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*the (day|time|price|address)\W*(?:please|again|sorry|mate)?\W*")
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
 ABOUT_SOMETHING_ELSE = re.compile(r"\b(phone|mobile|contact|your) number\b|\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
@@ -85,6 +102,8 @@ def asked_for(text, said, job=None):
     asked for, said or not: "so Sunday at nine, and the price?"
     """
     s = text.lower().replace("’", "'")
+    if just := JUST_THE_NAME.fullmatch(s):
+        return [just[1]]
     named = ABOUT_SOMETHING_ELSE.sub(" ", s)
     exact = {f for f, name in NAMES.items() if re.search(name, named)} if ASKING.search(named) else set()
     if job or CHECKING.search(s):
@@ -172,7 +191,10 @@ class Dave:
         self.speed, self.noise = self.level.speed, self.level.noise
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
-        self._louder = self._plain = self._cut_ins = self._remarks = 0
+        self._louder = self._plain = self._cut_ins = self._remarks = self._beat = 0
+        self._help = None
+        self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
+        self.story = STORIES[(job.price // 10 + job.number + job.hour) % len(STORIES)]
         self._lost_place = self._leaving = self._tried_to_leave = False
         self._asked, self._started, self._told_them = None, clock(), False
         self._may_pass_to_maya = False
@@ -216,13 +238,22 @@ class Dave:
     # What he does with what they said
 
     async def answer(self, text):
-        self._asked, self._lines, self._leaving = text, [], False
+        self._asked, self._lines, self._leaving, self._repeating = text, [], False, False
         async for line in self._decide(text):
             self._lines.append(line)
             yield line
 
     async def _decide(self, text):
+        self._help = help_for(text, self._help)
+        if self._help:
+            self._repeating = True                              # "what?" afterwards is about the job again
+            yield self._help
+            return
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
+        which, self._which = self._which, None
+        if which and not asked:                                 # he asked which bit, so "the time" is an answer
+            asked = [f for f in which if re.search(NAMES[f], text.lower())] \
+                or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
         told = IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them)
         if told:                                                # always answered, whatever else they ask, and only in these words
@@ -234,8 +265,9 @@ class Dave:
             return
         if asked == "vague" and self._last:
             self._louder += 1
-            for line in self._last:
-                yield Line(line.text, line.speed, LOUDER[min(self._louder, 2)])
+            self._repeating = True
+            for line in self._again():
+                yield line
             return
         self._louder = 0
         if asked and asked not in ("vague", "right"):
@@ -264,18 +296,43 @@ class Dave:
         elif not told:
             async for line in self._small_talk(text):
                 yield line
+                if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
+                    return
         self._remarks += not unsaid and not question            # one remark is company, two is a loop
         group = next(([f for f in group if f in unsaid] for group in GROUPS if set(group) & set(unsaid)), None)
         if group:
             self._plain += 1
             whole = tuple(group) in GROUPS
+            if self._beat == 1 and group == ["address"]:
+                for line in self._side_talk():
+                    yield line
             for line in [rough(self.job, group, self._plain)] if whole else [plain(self.job, f, self._plain) for f in group]:
                 yield Line(line)
-            if self._plain % 2:
-                yield Line(SHOUTS[self._plain // 2 % len(SHOUTS)])
+            if self._beat == 0:
+                for line in self._side_talk():
+                    yield line
         elif unsaid:
             yield Line("Oh, and one more thing!")
             yield self._plainly("task", None)
+
+    def _side_talk(self):
+        to_mick, to_caller = self.story[self._beat]            # heard() moves the story on
+        return [Line(to_mick, away=True), Line(to_caller)]
+
+    def _again(self):
+        """What a person repeats is the point, not the chat around it. Each vague question in a row costs a bit more patience."""
+        n, feeling = self._louder, FRUSTRATED if self._louder > 1 else None
+        point = [l for l in self._last if facts_in(l.text, self.job)]
+        facts = [f for f in FACTS if f in facts_in(" ".join(l.text for l in point), self.job)]
+        before = FED_UP[(n - 2 - n // 3) % len(FED_UP)] if n > 1 else None
+        if n % 3 == 0 and len(facts) > 1:
+            self._which = facts
+            names = [{"task": "what I need you to do"}.get(f, f"the {f}") for f in facts]
+            return [Line(f"Which bit, mate? {', '.join(names[:-1]).capitalize()} or {names[-1]}?", None, LOUDER[1], emotion=feeling)]
+        if n % 3 == 0 and facts:
+            before = "What I need you to do, mate!" if facts == ["task"] else f"The {facts[0]}, mate!"
+        again = [Line(l.text, l.speed, LOUDER[min(n, 2)], emotion=feeling) for l in point or [l for l in self._last if not l.away]]
+        return ([Line(before, None, LOUDER[min(n, 2)], emotion=feeling)] if before else []) + again
 
     async def _small_talk(self, text):
         """At most two sentences from the model, each checked before it's spoken. If none survives, code has one."""
@@ -325,7 +382,10 @@ class Dave:
             self.history.append({"role": "assistant", "content": text})
             self.said |= facts_in(text, self.job)
             self._told_them = self._told_them or AI in text
-            self._last = self._lines or self._last
+            self._last = self._last if self._repeating else self._lines or self._last
+            self._beat += self._beat < len(self.story) and self.story[self._beat][0] in text
+        elif cut and self._repeating:
+            self._louder = max(0, self._louder - 1)            # they hadn't finished, so it was one question, not two
         if text or not cut:
             self._lost_place = cut
         self.over = self._leaving and not cut

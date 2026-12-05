@@ -88,14 +88,14 @@ def test_neither(text):
 
 # How he repeats
 
-def test_a_vague_question_gets_the_same_line_louder_and_louder_still():
+def test_a_vague_question_gets_the_same_fact_louder_and_louder_still():
     d = dave(FIRST)
-    first = talk(d, "My tap is leaking.")
-    again = talk(d, "What?")
-    third = talk(d, "Sorry?")
-    assert [l.text for l in first] == [l.text for l in again] == [l.text for l in third]
-    assert first[0].volume < again[0].volume < third[0].volume <= 2.0
-    assert again[0].speed is None                          # not slower: that's what an exact question earns
+    first = next(l for l in talk(d, "My tap is leaking.") if facts_in(l.text, JOB))
+    again = talk(d, "What?")[-1]
+    third = talk(d, "Sorry?")[-1]
+    assert first.text == again.text == third.text
+    assert first.volume < again.volume < third.volume <= 2.0
+    assert again.speed is None                             # not slower: that's what an exact question earns
     assert len(d.model.asked) == 1
 
 

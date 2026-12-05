@@ -94,3 +94,12 @@ def test_no_money_means_no_request(tmp_path):
             await say(voice, "Thursday arvo mate")
         assert server.requests == []
     run(scene, tmp_path, limit=0.0001)
+
+
+def test_a_feeling_is_sent_only_when_there_is_one(tmp_path):
+    async def scene(server, voice):
+        await say(voice, "hello there")
+        await say(voice, "hello there", emotion="frustrated")
+    server, _ = run(scene, tmp_path)
+    plain, cross = [r["generation_config"] for r in server.requests]
+    assert "emotion" not in plain and cross["emotion"] == "frustrated"

@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from line.dave import SHOUTS, asked_for
+from line.dave import STORIES, asked_for
 from line.job import FACTS, TASKS, facts_in, rough
 from tests.test_dave import JOB, dave, talk
 
@@ -28,9 +28,8 @@ def test_the_price_always_says_what_it_is_for():
     assert all("job" in rough(JOB, ("price",), n) for n in range(4))
 
 
-def test_a_shout_to_a_workmate_names_him_or_a_tool():
-    assert all(any(w in s for w in ("Mick", "spanner", "ladder")) for s in SHOUTS)
-    assert not any("the other one" in s.lower() for s in SHOUTS)
+def test_a_shout_to_a_workmate_names_him_first():
+    assert all(away.startswith("Mick") for story in STORIES for away, _ in story)
 
 
 @pytest.mark.parametrize("line", ["No worries, mate, the office will know.", "Yeah nah, I reckon someone else can help, mate."])

@@ -27,6 +27,7 @@ class Leveller:
     """Evens out one line of speech: quiet words up, loud ones down, so none of them drowns in the noise.
 
     A synthetic voice swings about 35 dB between its softest and loudest sounds. `gain` is for saying it again, louder.
+    `away` is for what he shouts to somebody else: turned from the phone, so duller and a little quieter.
     """
     TARGET = 4500               # where speech should sit, as an RMS level out of 32768
     STRENGTH = 0.7              # 0 does nothing, 1 makes everything equally loud
@@ -35,7 +36,8 @@ class Leveller:
     LET_GO = 0.8                # a block: quick to turn down, slower (about 25 ms) to turn up
     CEILING = 20000             # above this, loud peaks are rounded off instead of cut flat
 
-    def __init__(self, gain=1.0):
+    def __init__(self, gain=1.0, away=False):
+        self._away, self._dull = away, 0.0
         self._after, self._heard, self._gain, self._odd = gain, 0.0, 1.0, b""
 
     def __call__(self, pcm):
@@ -51,7 +53,11 @@ class Leveller:
             step = (wanted - self._gain) / len(block)
             for x in block:
                 self._gain += step
-                out.append(self._rounded(x * self._gain * self._after))
+                x *= self._gain * self._after
+                if self._away:
+                    self._dull += 0.45 * (x - self._dull)
+                    x = 0.8 * self._dull
+                out.append(self._rounded(x))
         return out.tobytes()
 
     def _rounded(self, x):
