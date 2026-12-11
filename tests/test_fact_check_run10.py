@@ -12,7 +12,7 @@ CAR = replace(JOB, task=TASKS[4])
 
 
 @pytest.mark.parametrize("text", [
-    "Okay, 180 dollars all up and 14 Banksia Court; can you come Thursday at 4:15?",     # call 15, got "Yeah nah, Maya in the office will know"
+    "Okay, 180 dollars all up and text you on 0491 570 156; can you come Thursday at 4:15?",     # call 15, got "Yeah nah, Maya in the office will know"
     "Can you confirm Thursday at 4:15?",                                                 # call 15, got "Maya in the office will know, mate"
     "What was that, sorry—Thursday at quarter past four, you said?",                     # call 33, got "Yeah nah, Maya in the office will know"
 ])
@@ -22,7 +22,7 @@ def test_checking_a_right_fact_he_has_said_gets_a_yes(text):
 
 @pytest.mark.parametrize("text, fact", [
     ("I understand, 180 dollars all up, but could you do 120 dollars instead?", "price"),            # call 48, got "No worries, mate"
-    ("I understand you said fourteen Banksia Court, but my address is twenty-two King Street.", "address"),  # call 20, got "Yeah, no worries, mate"
+    ("I understand you said 0491 570 156, but your mobile is 0491 570 165.", "address"),  # call 20, got "Yeah, no worries, mate"
 ])
 def test_a_wrong_fact_next_to_the_right_one_still_gets_the_right_one_again(text, fact):
     assert asked_for(text, SAID, JOB) == [fact]
@@ -49,9 +49,9 @@ def _dave(said):
 
 @pytest.mark.parametrize("text, said", [
     ("Thursday at quarter past four, mate.", {"day", "time"}),
-    ("Thursday at quarter past four, and I'm at number 22.", {"day", "time"}),
+    ("Thursday at quarter past four, and your mobile's 0491 570 165.", {"day", "time"}),
     ("Quarter past four, Thursday arvo, and the call-out is eighty dollars.", {"day", "time"}),     # call 3
-    ("I remember you said the address is fourteen Banksia Court, but I live at twenty-two King Street.", SAID),  # call 20
+    ("I remember you said your mobile is 0491 570 156, but I have 0491 570 165.", SAID),  # call 20
 ])
 def test_the_model_never_answers_a_turn_about_a_fact_he_has_said(text, said):
     d = _dave(said)
@@ -61,7 +61,7 @@ def test_the_model_never_answers_a_turn_about_a_fact_he_has_said(text, said):
 
 def test_a_wrong_fact_in_a_turn_about_facts_is_put_right_not_agreed_to():
     d = _dave({"day", "time"})
-    lines = talk(d, "Thursday at quarter past four, and I'm at number 22.")
+    lines = talk(d, "Thursday at quarter past four, and your mobile's 0491 570 165.")
     assert d.model.asked == []
     assert "address" in facts_in(lines[0].text, JOB) and lines[0].text not in ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
 
@@ -85,7 +85,7 @@ def test_where_was_i_only_when_a_fact_was_cut_off():
 
 
 def test_a_sentence_after_a_full_stop_starts_with_a_capital():
-    assert ". Fourteen Banksia Court." in plain(JOB, "address", 2)
+    assert ". Oh-four-nine-one" in plain(JOB, "address", 2)
 
 
 def test_a_right_fact_with_a_second_question_gets_its_yes_from_code_first():

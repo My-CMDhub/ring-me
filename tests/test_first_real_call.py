@@ -10,7 +10,7 @@ from line.maya import Maya
 from tests.test_dave import Dave, Script, talk
 from tests.test_maya import turn
 
-JOB = Job(day="Wednesday", part="morning", hour=7, minute=15, price=260, number=50, street="Ironbark Road", task=TASKS[1])
+JOB = Job(day="Wednesday", part="morning", hour=7, minute=15, price=260, mobile="0491570313", task=TASKS[1])
 HELLO, WHAT = "Hey, man. How are you?", "Yeah. So what you are talking about?"
 NOT_SAID = "Right. You are giving me details, but I haven't said you what type of job I want you to do."
 NOT_SEEN = "Yeah. Right. Right, though. But listen, I haven't seen you what type of job I would like you to do, so how you can tell me the things I have to do before I tell you what you need to do."
@@ -132,8 +132,8 @@ def test_what_a_fact_means_is_explained_not_marked():
 
 def test_repeat_everything_reads_what_she_has_asked_then_asks_again():
     m, said = maya("Wednesday.", "I don't know.", "Not sure.", "Not sure.", "Can you repeat all things again, please?")
-    assert all(w in said[-1] for w in ("Wednesday", "quarter past seven", "two hundred and sixty", "fifty Ironbark Road"))
-    assert "task" not in m.marks and "do" in said[-1].lower().split("road")[-1]
+    assert all(w in said[-1] for w in ("Wednesday", "quarter past seven", "two hundred and sixty", "oh-four-nine-one, five-seven-oh, three-one-three"))
+    assert "task" not in m.marks and "do" in said[-1].lower().split("three-one-three")[-1]
 
 
 def test_being_told_she_is_wrong_is_not_an_answer():

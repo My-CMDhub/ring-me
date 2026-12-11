@@ -407,7 +407,7 @@ def test_a_whole_game_from_daves_hello_to_mayas_goodbye(tmp_path):
     from line.dave import Dave
     from line.maya import Maya
     from tests.test_dave import FIRST, JOB, Script
-    dave = Dave(JOB, Script(FIRST, "It'll be a hundred and eighty all up.", "You're at fourteen Banksia Court, yeah?"), 2)
+    dave = Dave(JOB, Script(FIRST, "It'll be a hundred and eighty all up.", "Text me when you're home, mate."), 2)
     maya = Maya(JOB)
 
     async def scene(s):
@@ -420,7 +420,7 @@ def test_a_whole_game_from_daves_hello_to_mayas_goodbye(tmp_path):
         s.tts.word_ms = 30                                      # quick speech, so the test is quick too
         await s.until(lambda: hasattr(s, "call") and any(k == "said" for _, k, _ in s.call.events))
         for text in ("My tap is leaking.", "What?", "What time?", "Okay.", "Okay.", "Yes.", "Okay, thank you.",
-                     "Thursday.", "Quarter past four.", "One eighty.", "Forty Banksia Court."):
+                     "Thursday.", "Quarter past four.", "One eighty.", "0491 570 157."):
             await turn(text)
         await s.dg.turn("Clear out under the sink.")
         await s.phone.ended.wait()

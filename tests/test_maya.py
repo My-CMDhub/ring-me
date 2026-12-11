@@ -6,7 +6,7 @@ import pytest
 from line.job import FACTS, Job, make_job, plain, wrong_claims
 from line.maya import Maya, mark
 
-JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
+JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, mobile="0491570156",
           task="clear everything out from under the sink")
 
 
@@ -25,9 +25,8 @@ JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number
     ("price", "Hundred eighty.", "right"), ("price", "One eight zero.", "right"), ("price", "One hundred eighteen.", "wrong"),
     ("price", "Eighty dollars.", "wrong"), ("price", "One eighty or one ninety.", "half"), ("price", "I forgot.", "missed"),
 
-    ("address", "Fourteen Banksia Court.", "right"), ("address", "14 Banksia.", "right"), ("address", "Number fourteen, Bankzia Court.", "right"),
-    ("address", "Forty Banksia Court.", "half"), ("address", "Fourteen Wattle Grove.", "half"), ("address", "Banksia Court.", "half"),
-    ("address", "Fourteen or forty Banksia Court.", "half"), ("address", "Forty Wattle Grove.", "wrong"), ("address", "No idea.", "missed"),
+    ("address", "0491 570 156.", "right"), ("address", "Oh four nine one, five seven oh, one five six.", "right"),
+    ("address", "0491 570 157.", "half"), ("address", "0400 123 456.", "wrong"), ("address", "No idea.", "missed"),
 
     ("task", "Clear everything under the sink.", "right"), ("task", "I need to empty the cupboard under the sink.", "right"),
     ("task", "Something about the sink.", "half"), ("task", "Move the car off the driveway.", "wrong"),
@@ -56,8 +55,8 @@ def play(answers, job=JOB):
     return m, [m.opening()[0].text] + [turn(m, a) for a in answers]
 
 
-RIGHT = ["Thursday.", "Quarter past four.", "One eighty.", "Fourteen Banksia Court.", "Clear out under the sink."]
-WRONG = ["Friday.", "Nine thirty.", "Two hundred.", "Forty Wattle Grove.", "Move the car."]
+RIGHT = ["Thursday.", "Quarter past four.", "One eighty.", "0491 570 156.", "Clear out under the sink."]
+WRONG = ["Friday.", "Nine thirty.", "Two hundred.", "0400 123 999.", "Move the car."]
 
 
 def test_everything_right():
@@ -70,15 +69,15 @@ def test_everything_right():
 def test_everything_wrong_is_put_right_one_at_a_time():
     m, said = play(WRONG)
     assert m.over and m.caught == 0
-    for line, fact in zip(said[1:], ("Thursday", "quarter past four", "a hundred and eighty", "fourteen Banksia Court", "under the sink")):
+    for line, fact in zip(said[1:], ("Thursday", "quarter past four", "a hundred and eighty", "oh-four-nine-one", "under the sink")):
         assert fact in line
     assert "ask" in said[-1]                                # and she lets slip what works on Dave
 
 
 def test_half_right_is_not_counted_and_she_finishes_it():
-    m, said = play(["Thursday.", "Four.", "One eighty.", "Forty Banksia Court.", "The sink, I think."])
+    m, said = play(["Thursday.", "Four.", "One eighty.", "0491 570 157.", "The sink, I think."])
     assert m.caught == 2 and [m.marks[f] for f in FACTS] == ["right", "half", "right", "half", "half"]
-    assert "quarter past four" in said[2] and "fourteen Banksia Court" in said[4]
+    assert "quarter past four" in said[2] and "oh-four-nine-one, five-seven-oh, one-five-six" in said[4]
 
 
 def test_not_knowing_is_fine():

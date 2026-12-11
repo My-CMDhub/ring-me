@@ -4,12 +4,11 @@ There's no model here. Her lines are fixed, so they're quick and always true. Th
 free wording matched by key words, so an unusual way of saying it can count as half or not at all. Read those by hand.
 """
 import re
-from difflib import SequenceMatcher
 
 from line.call import Line
 from line.dave import asked_for
 from line.help import help_for
-from line.job import DAYS, FACTS, NUMBERS, PART, SMALL, STREETS, TASK_WORDS, WORDS, _numbers_as_digits, plain, says_task
+from line.job import DAYS, FACTS, PART, PHONE, SMALL, TASK_WORDS, _numbers_as_digits, digits, plain, says_task, spoken
 
 DONT_KNOW = re.compile(r"\b((don't|do not) (know|remember)|dunno|not sure|no (idea|clue)|(didn't|did not) (catch|hear|get|understand|say)|"
                        r"missed|forgot|forget|(can't|cannot) remember|(couldn't|could not) (hear|catch|understand))\b")
@@ -26,7 +25,7 @@ def mark(fact, text, job):
             return "missed"
         marks = [_mark_task(s, job)]
     else:
-        s = re.sub(r"\bbut i (?:told|live|said|am at).*", "", s)                  # "... but I told him I live at twenty-two King Street"
+        s = re.sub(r"\bbut i (?:told|live|said|am at).*", "", s)                  # "... but I told him mine is 0400 123 999"
         marks = [_mark(fact, part, job) for part in CORRECTS.split(NOT_THIS.sub("", s))]
     # "Tuesday, no, Thursday": the last answer counts. "I'm not sure" only counts when there's no answer beside it.
     return next((m for m in reversed(marks) if m), "missed" if DONT_KNOW.search(s) else None)
@@ -52,17 +51,23 @@ def _mark(fact, s, job):
         s = re.sub(rf"\b(past|to|{'|'.join(SMALL)}|\d+),\s+(?=(?:{'|'.join(SMALL)}|thirty|forty|\d+)\b)", r"\1 ", s)
         s = re.sub(r"\b(?:oh|zero) (?=[a-z]+ (?:fifteen|thirty|forty))", "", re.sub(r"\band (?=fifteen|thirty|forty)", "", s))
         return _mark_time(s, _numbers(s), job)
-    numbers = _numbers(s)
     if fact == "price":
+        numbers = _numbers(s)
         return None if not numbers else "right" if numbers == {job.price} else "half" if job.price in numbers else "wrong"
-    words = re.findall(r"[a-z]+", s)
-    streets = {street for street in STREETS for w in words + [a + b for a, b in zip(words, words[1:])]      # "salt bush"
-               if SequenceMatcher(None, w, street.split()[0].lower()).ratio() >= 0.75}
-    numbers &= set(NUMBERS) | {n for n in numbers if n < 1000}
-    right = (numbers == {job.number}) + (streets == {job.street})
-    if not numbers and not streets:
+    said = [d for d in map(digits, PHONE.findall(s)) if len(d) >= 3]        # his mobile: every digit counts, one off is nearly
+    if not said:
         return None
-    return "right" if right == 2 else "half" if right or job.number in numbers or job.street in streets else "wrong"
+    if job.mobile in said:
+        return "right"
+    return "half" if any(_one_off(d, job.mobile) or len(d) < 8 and d in job.mobile for d in said) else "wrong"
+
+
+def _one_off(a, b):
+    """One digit wrong, missing or extra."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a[i + 1:] == b[i + 1:] or a[i + 1:] == b[i:] or a[i:] == b[i + 1:]
 
 
 def _numbers(s):
@@ -84,10 +89,10 @@ def _mark_time(s, numbers, job):
     return None if not parts else "half" if parts == {job.part} else "wrong"
 
 
-QUESTIONS = {"day": "What day did he tell you?", "time": "What time?", "price": "And the price?", "address": "What address?",
+QUESTIONS = {"day": "What day did he tell you?", "time": "What time?", "price": "And the price?", "address": "And his mobile?",
              "task": "And what does he need from you?"}
 AGAIN = {"day": "What day did Dave say he'd come?", "time": "And what time did he say?", "price": "What did he say it'd cost?",
-         "address": "And where's he coming to?", "task": "And what did he ask you to do?"}
+         "address": "And his mobile number?", "task": "And what did he ask you to do?"}
 LEADS = ("Sorry, I'm just writing it up.", "No rush.", "Just for the sheet, then.")
 # Questions to her, never answers (first real call, 11 Dec: "Quarter past seven means?" was marked as a wrong price).
 EVERYTHING = re.compile(r"\b(?:repeat|again|say|tell|read|go over)\b.*\b(?:all|everything|whole|the lot)\b|\b(?:all|everything)\b.*\bagain\b")
@@ -99,7 +104,7 @@ WHAT_WAS_IT = re.compile(r"\bwhat (?:was|is) (?:it|that)\b")
 def _short(job, fact):
     """The fact on its own, as she'd read it off the sheet."""
     return {"day": job.day, "time": plain(job, "time").split(", ")[1].rstrip("."), "price": plain(job, "price").split(" dollars")[0].lower(),
-            "address": f"{WORDS[job.number]} {job.street}", "task": job.task}[fact]
+            "address": spoken(job.mobile), "task": job.task}[fact]
 
 
 class Maya:
@@ -148,8 +153,8 @@ class Maya:
         if fact is None:
             yield self._goodbye()
             return
-        if self._unfinished:                                    # "It's fourteen." ... "Banksia Court."
-            whole = f"{self.answers[self._unfinished]} {text}"
+        if self._unfinished:                                    # "It's oh four nine one." ... "Five seven oh, one five six."
+            whole = f"{self.answers[self._unfinished].rstrip('.!? ')} {text}"     # the digits run on
             if mark(self._unfinished, whole, self.job) == "right":
                 self.marks[self._unfinished], self.answers[self._unfinished] = "right", whole
                 self._unfinished = None
@@ -193,7 +198,7 @@ class Maya:
         meaning = {"day": f"He's coming on {job.day}, in the {job.part}.",
                    "time": f"{_short(job, 'time').capitalize()} means {clock[0].lower()}{clock[1:]}",
                    "price": f"It's {plain(job, 'price')[0].lower()}{plain(job, 'price')[1:]}",
-                   "address": f"House number {WORDS[job.number]}, on {job.street}.",
+                   "address": f"His mobile is {spoken(job.mobile)}.",
                    "task": f"He needs you to {job.task}."}.get(about, "I just need what Dave told you, for the job sheet.")
         return self._ask_again(fact, f"Sorry. {meaning}" if "wrong" in s or "not what" in s else meaning)
 

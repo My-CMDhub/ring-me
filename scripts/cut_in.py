@@ -24,7 +24,7 @@ from line.voice import Voice
 
 VOICES = {"Krishna, slight Indian accent": "c63361f8-d142-4c62-8da7-8f8149d973d6", "Justin, Singaporean accent": "df38a4f6-5d10-4fe7-b268-952aef25d76a",
           "Eleanor": "7d7d769c-5ab1-4dd5-bb17-ec8d4b69d03d"}
-CUTS_IN = ["Wait, sorry, what number?", "Sorry, what time?", "No, stop.", "Excuse me, which street?", "Hang on, what day?", "What was the price?"]
+CUTS_IN = ["Wait, sorry, what number?", "Sorry, what time?", "No, stop.", "Excuse me, what's your mobile?", "Hang on, what day?", "What was the price?"]
 LISTENS = ["Mm-hmm.", "Yeah.", "Okay.", "Uh-huh.", "Right.", "Yeah, yeah."]
 SETTINGS = [(strict, sure_after) for strict in (3, 2) for sure_after in (8, 10, 12, 15, 18, 22)]
 

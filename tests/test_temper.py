@@ -132,7 +132,7 @@ def test_a_sentence_heard_in_two_pieces_costs_him_patience_once():
     assert words(talk(d, "Sorry. I cannot hear you.")).startswith("Mate, I'm yelling")
 
 
-@pytest.mark.parametrize("text, fact", [("The time.", "time"), ("The day", "day"), ("Sorry, the price?", "price"), ("And the address, please.", "address")])
+@pytest.mark.parametrize("text, fact", [("The time.", "time"), ("The day", "day"), ("Sorry, the price?", "price"), ("And your number, please.", "address")])
 def test_naming_just_the_fact_is_asking_for_it(text, fact):
     assert facts_in(words(talk(dave(FIRST), text)), JOB) == {fact}
 

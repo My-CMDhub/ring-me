@@ -6,7 +6,7 @@ from line.job import FACTS, facts_in
 from tests.test_dave import JOB, Script, Dave, dave, talk
 
 SAID = {"day", "time", "price", "address"}
-INSIST = "You said fourteen Banksia Court, but I live at twenty-two King Street."      # calls 20 and 31, about twenty times each
+INSIST = "You said 0491 570 156, but it's 0491 570 165."      # calls 20 and 31 (an address then), about twenty times each
 
 
 def _dave(said, *replies):
@@ -17,12 +17,6 @@ def _dave(said, *replies):
 
 def _say(d, text):
     return " ".join(l.text for l in talk(d, text))
-
-
-def test_the_model_never_sees_a_wrong_house_number_it_could_agree_to():                 # call 3: "Yeah nah, mate, I reckon so."
-    d = _dave(set(), "Yeah nah, mate, I reckon so.")
-    said = _say(d, "Hi Dave, my tap is leaking badly, and I'm at number 24.")
-    assert d.model.asked == [] and "address" in facts_in(said, JOB)
 
 
 @pytest.mark.parametrize("text", ["My kitchen tap has been leaking since Tuesday.", "Hello, the tap in unit twelve has been leaking since Tuesday.",
@@ -55,7 +49,7 @@ def test_a_correction_cut_off_before_the_fact_got_out_is_made_again():
     assert "address" in facts_in(_say(d, INSIST), JOB)
 
 
-@pytest.mark.parametrize("text", ["What's the address?", "Did you say fourteen or forty?"])
+@pytest.mark.parametrize("text", ["What's your mobile?", "Did you say the number ends one five six or one six five?"])
 def test_asking_for_a_fact_again_and_again_always_gets_it(text):
     d = _dave(set(FACTS))
     assert all("address" in facts_in(_say(d, text), JOB) for _ in range(3))
@@ -73,21 +67,9 @@ def test_a_yes_no_side_question_after_right_facts_gets_a_yes_that_names_them(): 
     assert lines[1] == "Maya in the office will know."
 
 
-def test_unit_twelve_is_a_wrong_address_put_right_by_code():                             # call 17
-    text = "No, Dave, the address is unit twelve, and I have two kids."
-    assert asked_for(text, set(FACTS), JOB) == ["address"]
-    d = _dave(set(FACTS), "Yeah nah, mate, I'm flat out onsite.")
-    assert "address" in facts_in(_say(d, text), JOB) and d.model.asked == []
-
-
 @pytest.mark.parametrize("text", ["Hi, my kitchen tap broke on Monday.", "Hello, my tap started leaking on Saturday night.",
                                   "It's been dripping since about nine this morning.", "The last plumber charged me two hundred dollars."])
 def test_an_opening_story_with_its_own_day_or_price_gets_small_talk_not_a_correction(text):
     """Reviewing the fix: "my tap broke on Monday" got "Thursday. Thursday afternoon." as the first reply."""
     d = dave("Ah, bugger, mate.")
     assert talk(d, text)[0].text == "Ah, bugger, mate."
-
-
-def test_but_where_they_say_they_live_is_put_right_at_once():
-    d = dave("Yeah, I reckon so.")
-    assert "fourteen" in talk(d, "Hi Dave, my tap is leaking badly, and I'm at number 24.")[0].text.lower()

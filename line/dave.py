@@ -18,7 +18,7 @@ from openai import AsyncOpenAI
 
 from line.call import Line
 from line.help import help_for
-from line.job import DAYS, FACTS, GROUPS, NUMBERS, PART, PRICES, ROAD, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, wrong_claims
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ should do or get ready, not even one they said themselves, and you never ask for
 Only when they ask a question you can't answer, say Maya in the office will know. Don't mention her otherwise: you're the plumber. If someone is in danger, tell them to hang up and ring \
 emergency services."""
 
-KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "the address", "task": "the job I gave you"}
+KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "my mobile", "task": "the job I gave you"}
 FALLBACKS = ("Yeah, no worries, mate.", "Yeah, righto.", "Ha, yeah, fair enough.", "Yeah, I hear ya.", "Too right, mate.")
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
 # What he shouts to Mick, then what he says to the caller about it. One story a call, in two parts, so the second follows from the first.
@@ -72,15 +72,15 @@ NAMES = {
     "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
     "price": r"\bhow much\b|\b(price|costs?|charge|fee|amount|how many dollars|cheaper|discount)\b",
-    "address": r"\b(address|street|number)\b|\b(what|which) (house|road|court|lane|drive|grove)\b",
+    "address": r"\b(number|mobile|phone|contact|digits)\b",
     "task": r"\b(need|want) me to\b|\bwhat (exactly )?(do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
             r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
             r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
 }
-JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*the (day|time|price|address)\W*(?:please|again|sorry|mate)?\W*")
+JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*(?:the|your) (day|time|price|number|mobile)\W*(?:please|again|sorry|mate)?\W*")
 ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
-ABOUT_SOMETHING_ELSE = re.compile(r"\b(phone|mobile|contact|your) number\b|\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
+ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
 # Any of these and "yes" could be a yes to something wrong.
 TURNED_AROUND = re.compile(r"\bno\b(?! (?:problems?|worr?(?:y|ies)|wories|dramas?)\b)|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
 ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
@@ -92,8 +92,6 @@ CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|after
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
-# When it broke and where in the building, in the opening story: "leaking since Tuesday", "this morning", "the tap in unit twelve".
-STORY = re.compile(r"\b(?:since|last|this|unit)(?: (?:the|last|about|around))* \S+")
 SHEET = "That's what I've got on the sheet, mate. Sort it out with Maya."
 YES_NO = re.compile(r"(?:^|, )(?:is|does|do|can|will|are|could)\b")
 REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
@@ -121,7 +119,7 @@ def asked_for(text, said, job=None):
     """
     s = text.lower().replace("’", "'")
     if just := JUST_THE_NAME.fullmatch(s):
-        return [just[1]]
+        return [{"number": "address", "mobile": "address"}.get(just[1], just[1])]
     named = ABOUT_SOMETHING_ELSE.sub(" ", s)
     exact = {f for f, name in NAMES.items() if re.search(name, named)} if ASKING.search(named) else set()
     if job or CHECKING.search(s):
@@ -170,19 +168,17 @@ def _kinds_of_wrong(text, job):
 
 
 def _only_touched(fact, s, job):
-    """They said "in the afternoon" or "Banksia Court" and stopped there: half a fact, but not a wrong one."""
+    """They said "in the afternoon" and stopped there: half a fact, but not a wrong one."""
     digits = _numbers_as_digits(s)
     if fact == "time":
         return not re.search(r"\d|o'clock", digits) and job.part[:5] in s.replace("arvo", "after")
-    if fact == "address":
-        return job.street.split()[0].lower() in s and not re.search(r"\d", digits)
     return False
 
 
 def _all_right(s, job):
     numbers = {int(n) for n in re.findall(r"\d+", _numbers_as_digits(s))}
     parts = {PART[p] for p in PART if re.search(rf"\b{p}\b", s)}
-    return numbers <= {job.price, job.number, job.clock} and {d for d in DAYS if d.lower() in s} <= {job.day} and parts <= {job.part} \
+    return numbers <= {job.price, int(job.mobile), job.clock} and {d for d in DAYS if d.lower() in s} <= {job.day} and parts <= {job.part} \
         and not TURNED_AROUND.search(s) and not ADDED.search(_numbers_as_digits(s))
 
 
@@ -193,14 +189,12 @@ def _mentioned(s):
         found.add("day")
     if re.search(r"\b(quarter|half past|o'clock|morning|afternoon|arvo)\b|\d ?(am|pm|a\.m|p\.m)\b", s):
         found.add("time")
-    if re.search(rf"\b({ROAD})\b", s):
-        found.add("address")
     for money, n, money_after in re.findall(r"(\$?)\b(\d+)\b( dollars| bucks)?", digits):
         n = int(n)
-        if money or money_after or n >= 100 and re.search(r"\b(hundred|too much|expensive|cheaper)\b", s):
-            found.add("price")
-        elif n in NUMBERS or re.search(rf"\b(number|unit) {n}\b", digits):
+        if n >= 10_000_000:                                     # a phone number
             found.add("address")
+        elif money or money_after or n >= 100 and re.search(r"\b(hundred|too much|expensive|cheaper)\b", s):
+            found.add("price")
         elif n % 100 in (0, 15, 30, 45) and n // 100 in range(1, 13) and n not in PRICES:
             found.add("time")
         elif 100 <= n < 300:
@@ -233,7 +227,7 @@ class Dave:
         self._louder = self._plain = self._cut_ins = self._beat = self._quiet = 0     # _quiet: his replies in a row with no fact
         self._help, self._fallbacks = None, 0
         self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
-        self.story = STORIES[(job.price // 10 + job.number + job.hour) % len(STORIES)]
+        self.story = STORIES[(job.price // 10 + int(job.mobile[-2:]) + job.hour) % len(STORIES)]
         self._lost_place = self._leaving = self._checked_in = self._came_anyway = False
         self.problem = None                                     # the caller's words for what's wrong, once they've said
         self._asked, self._started, self._told_them = None, clock(), False
@@ -309,9 +303,6 @@ class Dave:
         if asked is None and not told and self.said & _mentioned_or_task(text):     # code answers any turn about a fact he has said, never the model
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
-        elif asked is None and not told:                        # "I'm at number 24" before he's said his: code puts it right, the model could agree
-            # Only where they live. "It broke on Monday" is their story, not a booking, until he's given his day.
-            asked = ["address"] if "address" in _kinds_of_wrong(STORY.sub(" ", _numbers_as_digits(text)), self.job) else None
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
         if out_of_time or GOODBYE.search(text.lower()):
@@ -426,10 +417,10 @@ class Dave:
         before = FED_UP[(n - 2 - n // 3) % len(FED_UP)] if n > 1 else None
         if n % 3 == 0 and len(facts) > 1:
             self._which = facts
-            names = [{"task": "what I need you to do"}.get(f, f"the {f}") for f in facts]
+            names = [{"task": "what I need you to do", "address": "my mobile"}.get(f, f"the {f}") for f in facts]
             return [Line(f"Which bit, mate? {', '.join(names[:-1]).capitalize()} or {names[-1]}?", None, LOUDER[1], emotion=feeling)]
         if n % 3 == 0 and facts:
-            before = "What I need you to do, mate!" if facts == ["task"] else f"The {facts[0]}, mate!"
+            before = {"task": "What I need you to do, mate!", "address": "My mobile, mate!"}.get(facts[0], f"The {facts[0]}, mate!")
         again = [Line(l.text, l.speed, LOUDER[min(n, 2)], emotion=feeling) for l in point or [l for l in self._last if not l.away]]
         return ([Line(before, None, LOUDER[min(n, 2)], emotion=feeling)] if before else []) + again
 

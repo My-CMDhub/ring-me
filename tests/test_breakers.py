@@ -55,7 +55,7 @@ def test_he_does_not_leave_a_caller_who_says_they_are_lost(text):
 
 
 # Was: ASKS matches a bare noun or `time is`, so agreeing with a fact is treated as asking for it
-@pytest.mark.parametrize("text", ["That time is good for me.", "The price is fine.", "The address is correct.", "The whole day is free."])
+@pytest.mark.parametrize("text", ["That time is good for me.", "The price is fine.", "The number is correct.", "The whole day is free."])
 def test_agreeing_is_not_asking(text):
     assert asked_for(text, set(FACTS)) is None
 
@@ -98,7 +98,7 @@ def test_the_price_said_as_a_time_is_caught():
 @pytest.mark.parametrize("line", [
     "I'll be there this arvo, quarter past four.", "I'll be there in an hour.", "I'll be straight over.", "Nah, can't do Thursday, mate.",
     "It's one eighty plus parts.", "It's a hundred and eighty an hour.", "I'll do ya a discount.", "A couple hundred bucks.",
-    "Yeah, I'm at fourteen Wattle.", "Make sure someone's home, yeah?", "Just leave the key under the mat."])
+    "Yeah, text me on oh four one two.", "Make sure someone's home, yeah?", "Just leave the key under the mat."])
 def test_wrong_lines_with_no_wrong_number_are_caught(line):
     assert wrong_claims(line, JOB)
 
@@ -152,20 +152,13 @@ def test_not_knowing_in_full_words(text):
     assert mark("day", text, JOB) == "missed"
 
 
-# Was: Deepgram often splits a street name it doesn't know; each word is compared alone
-@pytest.mark.parametrize("street, text", [("Saltbush Drive", "Fourteen Salt Bush Drive."), ("Ironbark Road", "Fourteen Iron Bark Road."),
-                                          ("Bottlebrush Lane", "Fourteen Bottle Brush Lane.")])
-def test_a_street_name_heard_as_two_words_is_right(street, text):
-    assert mark("address", text, replace(JOB, street=street)) == "right"
-
-
 # Was: once she has said one word, the first half of an answer is final and the second half answers the next question
 def test_an_answer_with_a_pause_in_it_is_one_answer():
     m = maya()
     for answer in RIGHT[:3]:
         turn(m, answer)
-    turn(m, "It's fourteen.", cut="Nearly.")                    # before she has given anything away
-    turn(m, "Banksia Court.")
+    turn(m, "It's oh four nine one.", cut="Nearly.")            # before she has given anything away
+    turn(m, "Five seven oh, one five six.")
     assert m.marks["address"] == "right"
 
 

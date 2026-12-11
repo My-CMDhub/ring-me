@@ -5,7 +5,7 @@ import pytest
 
 from line.job import FACTS, TASKS, Job, facts_in, make_job, plain, wrong_claims
 
-JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
+JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, mobile="0491570156",
           task="clear everything out from under the sink")
 
 
@@ -17,7 +17,7 @@ def test_same_seed_gives_the_same_job_and_seeds_differ():
 def test_no_two_facts_in_a_job_can_be_confused_as_the_same_number():
     for s in range(500):
         j = make_job(s)
-        assert len({j.price, j.number, j.hour * 100 + j.minute, j.hour}) == 4, j
+        assert len({j.price, int(j.mobile), j.hour * 100 + j.minute, j.hour}) == 4, j
 
 
 @pytest.mark.parametrize("line", [
@@ -27,8 +27,8 @@ def test_no_two_facts_in_a_job_can_be_confused_as_the_same_number():
     "It'll be a hundred and eighty all up.",
     "One eighty, cash or card.",
     "$180, that's the lot.",
-    "So you're at fourteen Banksia Court, yeah?",
-    "Number 14, Banksia Court.",
+    "Text me on oh four nine one, five seven oh, one five six.",
+    "My mobile's 0491 570 156.",
     "Nah, the other one! Sorry mate, bit loud here.",
     "Clear the gear out from under the sink, would ya?",
     "Quarter past, mate! Quarter past four!",
@@ -49,11 +49,10 @@ def test_right_facts_pass_however_he_says_them(line):
     ("Call it a hundred and sixty.", "160"),
     ("That's one ninety.", "190"),
     ("Two hundred bucks.", "200"),
-    ("You're at forty Banksia Court?", "40"),
-    ("Fourteen Wattle Grove, yeah?", "wattle grove"),
+    ("Text me on 0491 570 165.", "0491570165"),
+    ("My mobile's oh four nine one, five seven oh, one five.", "049157015"),
     ("I'll swing by tomorrow.", "tomorrow"),
     ("It's $180 plus 20 for parking.", "20"),
-    ("It's a hundred and eighty Banksia Court, yeah?", "180 banksia court"),
     ("That'll be fourteen bucks.", "$14"),
     ("Half past, I said.", "half past"),
 ])
@@ -78,7 +77,7 @@ def ways_to_say(j):
         "time": [f"Say {past}.", f"{W[j.hour].capitalize()} {minute}.", f"At {j.hour}:{j.minute}, yeah?"],
         "price": [f"{W[hundreds]} {W[rest]} all up.", f"{'a' if hundreds == 1 else W[hundreds]} hundred and {W[rest]}.",
                   f"${j.price}.", f"{j.price} bucks."],
-        "address": [f"You're at {W[j.number]} {j.street}?", f"Number {j.number}, {j.street}."],
+        "address": [f"Text me on {' '.join(W[int(d)] for d in j.mobile)}.", f"My mobile's {j.mobile[:4]} {j.mobile[4:7]} {j.mobile[7:]}."],
     }
 
 
@@ -94,7 +93,7 @@ def test_a_fact_from_another_job_is_always_flagged():
     for seed in range(500):
         mine, other = make_job(seed), make_job(seed + 1000)
         differs = {"day": mine.day != other.day, "time": mine.clock != other.clock, "price": mine.price != other.price,
-                   "address": (mine.number, mine.street) != (other.number, other.street)}
+                   "address": mine.mobile != other.mobile}
         for fact, lines in ways_to_say(other).items():
             for line in lines:
                 if differs[fact]:
@@ -102,7 +101,7 @@ def test_a_fact_from_another_job_is_always_flagged():
 
 
 def test_the_time_said_as_a_price_is_flagged():
-    j = Job("Saturday", "afternoon", 2, 30, 240, 16, "Ironbark Road", "leave the side gate unlocked")
+    j = Job("Saturday", "afternoon", 2, 30, 240, "0491571804", "leave the side gate unlocked")
     assert wrong_claims("Two thirty, Saturday.", j) == []
     assert wrong_claims("Two thirty all up.", j) == ["$230"]
 
@@ -129,7 +128,7 @@ def test_plain_wording_reads_like_this():
     assert plain(JOB, "day") == "Thursday. Thursday afternoon."
     assert "quarter past four" in plain(JOB, "time").lower()
     assert "a hundred and eighty" in plain(JOB, "price").lower()
-    assert "fourteen Banksia Court" in plain(JOB, "address")
+    assert "oh-four-nine-one, five-seven-oh, one-five-six" in plain(JOB, "address")
     water = make_job(0).__class__(**{**JOB.__dict__, "task": "turn the water off at the mains before he gets there"})
     assert "before I get there" in plain(water, "task") and " he " not in plain(water, "task")
 
@@ -137,8 +136,8 @@ def test_plain_wording_reads_like_this():
 @pytest.mark.parametrize("line, facts", [
     ("I'll swing by Thursday arvo, quarter past four.", {"day", "time"}),
     ("It'll be one eighty all up.", {"price"}),
-    ("You're at fourteen Banksia Court, yeah?", {"address"}),
-    ("Banksia Court, yeah?", set()),                    # half an address is not the address
+    ("Text me on oh-four-nine-one, five-seven-oh, one-five-six.", {"address"}),
+    ("Text me, the last bit's one-five-six.", set()),             # half a number is not the number
     ("Before I get there, clear everything out from under the sink.", {"task"}),
     ("Clear all the gear out from under the sink.", set()),       # only code's own wording counts for the task
     ("Is it the kitchen sink?", set()),

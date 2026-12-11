@@ -6,10 +6,10 @@ from tests.test_dave import FIRST, JOB, dave, talk
 
 
 @pytest.mark.parametrize("text", ["Dave said to clear everything out from under the sink.", "Okay, Thursday at quarter past four for a hundred and eighty dollars.",
-                                  "I remember the address is fourteen Banksia Court."])
+                                  "I remember your mobile is 0491 570 156."])
 def test_repeating_a_fact_right_is_agreed_with_by_code_not_by_the_model(text):
     d = dave()
-    d.said = set(FACTS) - {"address"} if "Banksia" not in text else set(FACTS) - {"price"}
+    d.said = set(FACTS) - {"address"} if "0491" not in text else set(FACTS) - {"price"}
     said = [line.text for line in talk(d, text)]
     assert d.model.asked == [] and not any("Maya" in s for s in said[:1])
 

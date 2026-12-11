@@ -16,7 +16,7 @@ def test_he_is_never_unsure_in_answer_to_a_remark(line):
 def test_coming_back_to_a_half_heard_address_gets_the_address():
     d = dave()
     d.said = {"day", "time", "price"}
-    for text in ("You were saying the number for Banksia Court.", "I don’t know the house number because Dave only said Banksia Court."):
+    for text in ("You were saying your number.", "I don’t know your mobile number because I only got the start."):
         assert "address" in facts_in(" ".join(l.text for l in talk(d, text)), JOB), text
 
 

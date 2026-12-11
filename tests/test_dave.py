@@ -10,7 +10,7 @@ from line.dave import LEVELS, Dave, Model, asked_for
 from line.job import FACTS, Job, _numbers_as_digits, facts_in, wrong_claims
 from line.spend import Meter, OverBudget
 
-JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, number=14, street="Banksia Court",
+JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, mobile="0491570156",
           task="clear everything out from under the sink")
 
 
@@ -63,13 +63,13 @@ def test_vague(text):
     ("What day and what time?", ["day", "time"]),
     ("How much will it cost?", ["price"]),
     ("Sorry, what was the price again?", ["price"]),
-    ("Which street did you say?", ["address"]),
-    ("What's the address?", ["address"]),
+    ("Which number did you say?", ["address"]),
+    ("What's your mobile?", ["address"]),
     ("What number was it?", ["address"]),
     ("What do I need to do before you come?", ["task"]),
     ("Under the what?", ["task"]),
     ("What do you need me to do?", ["task"]),
-    ("Did you say fourteen or forty?", ["address"]),
+    ("Did you say the number ends one five six or one six five?", ["address"]),
     ("Is it one hundred eighty or one hundred eighteen?", ["price"]),
     ("So that's Tuesday, right?", ["day"]),
     ("Quarter past four or quarter to four?", ["time"]),
@@ -141,10 +141,10 @@ def test_he_gives_all_five_facts_over_the_call_then_goes_when_there_is_nothing_l
 def test_the_model_is_never_told_a_fact_he_has_not_said():
     d = dave(FIRST, "Dunno mate, Maya in the office will know.")
     talk(d, "My tap is leaking.")
-    for fact in ("Thursday", "quarter past", "eighty", "Banksia", "sink"):
+    for fact in ("Thursday", "quarter past", "eighty", "nine-one", "sink"):
         assert fact not in json.dumps(d.model.asked[0])
     talk(d, "Do you take card?")
-    assert "hundred and eighty" not in json.dumps(d.model.asked[1]) and "Banksia" not in json.dumps(d.model.asked[1])
+    assert "hundred and eighty" not in json.dumps(d.model.asked[1]) and "nine-one" not in json.dumps(d.model.asked[1])
 
 
 def test_small_talk_first_then_the_facts_fast_and_in_his_own_words():
@@ -382,7 +382,7 @@ def test_a_question_without_its_question_mark_is_still_a_question(text):
 
 
 @pytest.mark.parametrize("text, said, wanted", [("And what day?", {"day"}, ["day"]), ("Sorry. What time did you say?", {"time"}, ["time"]),
-                                                ("Wait. Sorry. What was the number of the house?", {"address"}, ["address"]),
+                                                ("Wait. Sorry. What was your mobile number?", {"address"}, ["address"]),
                                                 ("Sorry. I cannot hear you.", set(), "vague"), ("What?", set(), "vague")])
 def test_real_transcripts_are_read_right(text, said, wanted):
     assert asked_for(text, said, JOB) == wanted

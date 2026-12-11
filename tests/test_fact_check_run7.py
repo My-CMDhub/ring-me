@@ -19,7 +19,7 @@ def test_the_yes_is_for_what_the_last_part_asks(text):
 
 @pytest.mark.parametrize("text", [
     "What? Sorry, did you say Thursday at quarter past four?", "What? Did you say Thursday at quarter past four?",
-    "Sorry, what? It's a hundred and eighty dollars, yes?", "So that's Thursday, right?", "It's 14 Banksia Court, correct?",
+    "Sorry, what? It's a hundred and eighty dollars, yes?", "So that's Thursday, right?", "It's 0491 570 156, correct?",
     "What? Sorry, did you say I need to move the car off the driveway?"])
 def test_what_before_a_check_does_not_spoil_it(text):
     assert asked_for(text, set(FACTS), CAR) == "right"

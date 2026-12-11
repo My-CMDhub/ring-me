@@ -4,7 +4,7 @@
     .venv/bin/python scripts/whole_call.py --twice   writes data/call-twice.wav and results/whole_call_twice.json
 
 Another Cartesia voice plays a caller who is vague three times in a row, then asks exactly, says mm-hm once, and cuts in once.
-With --twice the same made-up number rings twice into one database. Call 1: "What?" three times, exact questions, a wrong address
+With --twice the same made-up number rings twice into one database. Call 1: "What?" three times, exact questions, a wrong mobile
 insisted on twice, and a wrong price given to Maya on purpose. Call 2: Dave should remember the price; the caller asks well.
 Left channel: the caller. Right channel: what they'd hear. Times come from those two channels on one clock, so they include
 everything except the phone network. Times in the two-call file restart at each call.
@@ -30,7 +30,7 @@ from twilio.request_validator import RequestValidator
 
 import line.app as app
 from line.call import Call
-from line.job import WORDS, make_job, plain
+from line.job import make_job, plain, spoken
 from line.mixer import ULAW
 from line.dave import LEVELS
 from line.spend import LIMIT, Meter
@@ -63,14 +63,14 @@ def script(job):
         ("Okay. How long have you been a plumber?", "after"),
         ("Mm-hmm.", 1.0),
         ("Okay, good.", "after"),
-        ("Wait, sorry, what was the number of the house?", 1.2),
+        ("Wait, sorry, what was your mobile number?", 1.2),
         ("Okay, thank you.", "after"),
         ("Sorry, what do I need to do?", "after"),
         ("Okay, thank you very much.", "after"),
         (f"He said {job.day}.", "after"),
         (plain(job, "time", 2), "after"),
         (f"I think it was {price} dollars.", "after"),
-        (f"{WORDS[job.number]} {job.street}.", "after"),
+        (spoken(job.mobile).replace("-", " ").capitalize() + ".", "after"),
         (f"He wants me to {job.task}.", "after"),
     ]
 
@@ -80,8 +80,8 @@ NUMBER = "+61491570006"     # made up: Australia keeps 0491 570 xxx for fiction.
 
 
 def first_call(job):
-    """Lost, then exact; argues the address twice so the sheet line comes; tells Maya a wrong price on purpose."""
-    where = f"{WORDS[job.number]} {job.street}"
+    """Lost, then exact; argues his mobile twice so the sheet line comes; tells Maya a wrong price on purpose."""
+    where = spoken(job.mobile).replace("-", " ")
     wrong = "one hundred and sixty" if job.price != 160 else "one hundred and fifty"
     return [
         ("Hello, my kitchen tap is leaking. Can you come and fix it, please?", "after"),
@@ -91,9 +91,9 @@ def first_call(job):
         ("The time.", "after"),
         ("And what day?", "after"),
         ("Okay. How much will it cost?", "after"),
-        ("And what's the address?", "after"),
-        (f"You said {where}, but I live at twenty-two King Street.", "after"),
-        ("No, mate. I live at twenty-two King Street.", "after"),
+        ("And what's your mobile?", "after"),
+        (f"You said {where}, but I've got oh four one two, three four five, six seven eight.", "after"),
+        ("No, mate. It's oh four one two, three four five, six seven eight.", "after"),
         ("Sorry, what do I need to do?", "after"),
         ("Okay, thank you. Bye.", "after"),
         (job.day + ".", "after"),
@@ -107,7 +107,7 @@ def first_call(job):
 def second_call(job):
     """The same caller, a day wiser: exact questions and a check."""
     price = plain(job, "price").split(",")[0]
-    where = f"{WORDS[job.number]} {job.street}"
+    where = spoken(job.mobile).replace("-", " ")
     return [
         ("Hi Dave. Now my bathroom tap is dripping. Can you come?", "after"),
         (f"Sorry, what time on {job.day}?", "after"),

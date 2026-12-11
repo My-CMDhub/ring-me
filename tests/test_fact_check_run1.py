@@ -33,11 +33,11 @@ def test_he_always_says_he_is_an_ai_when_asked_whatever_else_they_ask(text):
 
 def test_he_corrects_every_fact_they_repeat_wrong_not_only_the_one_they_name():
     assert asked_for("So you’ll come Sunday at 9:30, and it’ll cost $180, right?", set(FACTS), JOB) == ["day", "time", "price"]
-    assert asked_for("So it’s Thursday at 3:45 at number 24, right?", set(FACTS), JOB) == ["time", "address"]
+    assert asked_for("So it’s Thursday at 3:45 and your mobile's 0491 570 165, right?", set(FACTS), JOB) == ["time", "address"]
     assert asked_for("Sorry, what time on Thursday?", set(FACTS), JOB) == ["time"]
 
 
-@pytest.mark.parametrize("text", ["I'm sorry, I don't know what Maya asked.", "Dave said the address is fourteen Banksia Court."])
+@pytest.mark.parametrize("text", ["I'm sorry, I don't know what Maya asked.", "Dave said his mobile is 0491 570 156."])
 def test_once_he_has_started_to_leave_a_remark_does_not_keep_him(text):
     d = dave(FIRST)
     d.said = set(FACTS)

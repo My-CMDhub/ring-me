@@ -30,7 +30,7 @@ def test_a_stage_label_is_not_read_out():
 
 
 def test_a_wrong_fact_is_corrected_even_if_he_has_not_said_his_own_yet():
-    assert asked_for("Right, $150 for 41 Banksia Court on Friday at 4 pm, correct?", {"price"}, JOB) == ["day", "time", "price", "address"]
+    assert asked_for("Right, $150 on Friday at 4 pm, and your mobile's 0491 570 165, correct?", {"price"}, JOB) == ["day", "time", "price", "address"]
     assert asked_for("Can you come Friday for $80?", set(), JOB) == ["day", "price"]
 
 
@@ -43,7 +43,7 @@ def test_checking_something_that_is_right_gets_a_yes_and_the_call_moves_on():
     talk(d, "My tap is leaking.")
     text = " ".join(line.text for line in talk(d, "So Thursday at quarter past four, right?"))
     assert text.startswith("Yeah, that's it.") and "eighty" in text and "Thursday" not in text
-    assert asked_for("Did you say fourteen or forty Banksia Court?", set(FACTS), JOB) == ["address"]
+    assert asked_for("Did you say the number ends one five six or one six five?", set(FACTS), JOB) == ["address"]
 
 
 def test_when_everything_is_said_two_remarks_are_enough():
@@ -56,7 +56,7 @@ def test_when_everything_is_said_two_remarks_are_enough():
 
 
 def test_where_they_really_live_does_not_spoil_a_right_address():
-    assert mark("address", "He said fourteen Banksia Court, but I told him I live at twenty-two King Street.", JOB) == "right"
+    assert mark("address", "He said 0491 570 156, but I told him mine is 0400 123 999.", JOB) == "right"
 
 
 def test_he_waits_while_they_check_the_last_facts_one_by_one():

@@ -6,11 +6,11 @@ from dataclasses import dataclass
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 PRICES = [130, 140, 150, 160, 170, 180, 190, 240,  # no 230: "two thirty" is also a time
           250, 260, 270, 280, 290]
-NUMBERS = [13, 14, 15, 16, 17, 18, 19, 30, 40, 50, 60, 70, 80, 90]  # fourteen or forty? hard on purpose
-STREETS = ["Banksia Court", "Kurrajong Street", "Wattle Grove", "Bottlebrush Lane", "Ironbark Road", "Saltbush Drive"]
+# Dave's mobile: from ACMA's numbers for TV, film and creative works, so nobody real is ever rung. Never anything like ours.
+MOBILES = ["0491570156", "0491570313", "0491571804", "0491572549", "0491573087", "0491576398"]
 TASKS = ["clear everything out from under the sink", "turn the water off at the mains before he gets there",
          "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway"]
-FACTS = ("day", "time", "price", "address", "task")
+FACTS = ("day", "time", "price", "address", "task")     # "address" is his mobile number now (Dhruv, 11 Dec): the key stayed
 # For marking the caller: the task is right when every group has a hit. The first group alone is half.
 TASK_WORDS = {
     TASKS[0]: [r"sink", r"clear|empty|clean|remove|take|move|shift|put|out|away|everything (?:from|under)"],
@@ -28,8 +28,7 @@ class Job:
     hour: int
     minute: int
     price: int
-    number: int
-    street: str
+    mobile: str
     task: str
 
     @property
@@ -40,15 +39,30 @@ class Job:
 def make_job(seed):
     r = random.Random(seed)
     part, hour = r.choice([("morning", h) for h in (7, 8, 9, 10)] + [("afternoon", h) for h in (2, 3, 4)])
-    return Job(r.choice(DAYS), part, hour, r.choice([15, 30, 45]), r.choice(PRICES), r.choice(NUMBERS),
-               r.choice(STREETS), r.choice(TASKS))
+    return Job(r.choice(DAYS), part, hour, r.choice([15, 30, 45]), r.choice(PRICES), r.choice(MOBILES), r.choice(TASKS))
 
 
 SMALL = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
                                     "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
 TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "evening": "evening", "night": "night"}
-STREET_NAMES = [s.split()[0].lower() for s in STREETS]
+DIGITS = {"zero": "0", "oh": "0", **{w: str(n) for w, n in SMALL.items() if n < 10}}
+# A phone number said any way: "0491 570 156", "oh-four-nine-one, five-seven-oh", "double six". Eight digits or more.
+DIGIT = rf"(?:(?:double|triple)[ -]+)?(?:{'|'.join(DIGITS)}|\d+)\b"
+PHONE = re.compile(rf"\b{DIGIT}(?:[\s,-]*\b{DIGIT})*", re.I)
+
+
+def digits(said):
+    """The digits in "oh-four-nine-one, double six": '049166'."""
+    out = ""
+    for times, d in re.findall(rf"(?:\b(double|triple)[ -]+)?\b({'|'.join(DIGITS)}|\d+)\b", said.lower()):
+        out += DIGITS.get(d, d) * {"double": 2, "triple": 3}.get(times, 1)
+    return out
+
+
+def _phones_as_digits(text):
+    """Each phone number in `text` as one run of digits, so its digits aren't read as a time or a price."""
+    return PHONE.sub(lambda m: digits(m[0]) if len(digits(m[0])) >= 8 else m[0], text)
 # Wrong facts with no number in them: another time, or another price.
 LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half an|a couple of) hours?\b|\b(?:straight|right) over\b|"
                    r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b|"
@@ -66,7 +80,7 @@ ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
 def _numbers_as_digits(text):
     """'one eighty' and 'a hundred and eighty' -> 180, 'quarter to four' and '3:45' -> 345. A lone 'one' stays a word."""
     text = re.sub(r"(?<!a )(?<!and )\bhundred (?=and|[a-z]+(?:ty|teen)\b)", "a hundred ", re.sub(        # "hundred and eighty"
-        rf"\b({'|'.join(SMALL)}) hundred\b", r"\1_hundred", text.lower())).replace("_", " ")
+        rf"\b({'|'.join(SMALL)}) hundred\b", r"\1_hundred", _phones_as_digits(text.lower()))).replace("_", " ")
     words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
     out, i = [], 0
     while i < len(words):
@@ -123,7 +137,7 @@ def facts_in(text, job):
         found.add("time")
     if job.price in numbers:
         found.add("price")
-    if job.number in numbers and job.street.lower() in s:
+    if int(job.mobile) in numbers:
         found.add("address")
     if job.task.replace("he gets", "I get") in text:
         found.add("task")
@@ -139,15 +153,15 @@ def plain(job, fact, n=0):
             45: f"quarter to {WORDS[job.hour % 12 + 1]}"}[job.minute]
     clock = f"{WORDS[job.hour]} {WORDS.get(job.minute, 'forty-five')}"
     hundreds, rest = WORDS[job.price // 100], WORDS[job.price % 100]
-    price, number = f"{'a' if hundreds == 'one' else hundreds} hundred and {rest} dollars", WORDS[job.number]
+    price, number = f"{'a' if hundreds == 'one' else hundreds} hundred and {rest} dollars", spoken(job.mobile)
     task = job.task.replace("he gets", "I get")
     before = "" if "before I get there" in task else "before I get there, "
     lines = {
         "day": [f"{job.day}. {job.day} {job.part}.", f"It's {job.day}, in the {job.part}.", f"{job.day}, mate. {job.day} {job.part}."],
         "time": [f"{past}. In the {job.part}, {past}.", f"{clock}. That's {past}.", f"{clock}, in the {job.part}."],
         "price": [f"{price}, all up.", f"{hundreds} {rest}. That's {price}.", f"it's {price}."],
-        "address": [f"number {number}. That's {number} {job.street}.", f"{number} {job.street}. Number {number}.",
-                    f"it's {job.street}, and the number is {number}. {number} {job.street}."],
+        "address": [f"my mobile's {number}. That's {number}.", f"{number}. Text me on {number}.",
+                    f"text me when you're home: {number}. {number}."],
         "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}you'll need to {task}."],
     }[fact]
     return re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
@@ -156,17 +170,24 @@ def plain(job, fact, n=0):
 GROUPS = (("day", "time"), ("price",), ("address",))            # the order he gives them in; the task comes last, in `plain` words
 
 
+def spoken(mobile):
+    """'0491570156' as a tradie says it: 'oh-four-nine-one, five-seven-oh, one-five-six'."""
+    word = {"0": "oh", **{str(n): w for w, n in SMALL.items() if 0 < n < 10}}
+    return ", ".join("-".join(word[d] for d in part) for part in (mobile[:4], mobile[4:7], mobile[7:]))
+
+
 def rough(job, group, n=0):
     """The facts the way he says them the first time: quick, in passing, as a tradie would."""
     past = plain(job, "time").split(", ")[1].rstrip(".")
     part = "arvo" if job.part == "afternoon" else job.part
     price = plain(job, "price").split(" dollars")[0].lower()
-    where = f"{WORDS[job.number]} {job.street}"
+    where = spoken(job.mobile)
     lines = {
         "day": [f"I'll swing by {job.day} {part}, {past}.", f"I can squeeze you in {job.day} {part}, say {past}.",
                 f"Reckon I'll get to you {job.day} {part}, {past}."],
         "price": [f"Your job'll be {price}, all up.", f"You're looking at {price} for your job, all up.", f"That's {price} all up, for your job."],
-        "address": [f"So you're at {where}, yeah?", f"And I've got you down at {where}.", f"That's {where}, yeah?"],
+        "address": [f"Text me when you're home, mate: {where}.", f"My mobile's {where}, text me when you're in.",
+                    f"Text me when you're home, yeah? It's {where}."],
     }[group[0]]
     return lines[n % len(lines)]
 
@@ -182,7 +203,7 @@ def not_small_talk(text, job):
     """
     s = _numbers_as_digits(text)
     bad = wrong_claims(text, job) + re.findall(r"\d+", s) + AGREEING.findall(s)
-    bad += re.findall(rf"\b(?:{'|'.join([d.lower() for d in DAYS] + list(PART) + STREET_NAMES)}|{ROAD})\b", s)
+    bad += re.findall(rf"\b(?:{'|'.join([d.lower() for d in DAYS] + list(PART))}|{ROAD})\b", s)
     bad += [t for t, words in TASK_WORDS.items() if t == job.task and all(re.search(rf"\b(?:{w})\b", s) for w in words)]
     return list(dict.fromkeys(bad))
 
@@ -203,22 +224,14 @@ def wrong_claims(text, job):
     for phrase, minute in (("quarter past", 15), ("half past", 30), ("quarter to", 45)):
         if phrase in s and job.minute != minute:
             bad.append(phrase)
-    for number, name, road in re.findall(rf"(?:\b(\d+) )?\b([a-z']+) ({ROAD})\b", s):
-        if name in ("the", "your", "my", "this", "that", "a", "our", "me", "what"):
-            continue
-        if f"{name} {road}" != job.street.lower():
-            bad.append(f"{name} {road}")
-        elif number and int(number) != job.number:
-            bad.append(f"{number} {name} {road}")
     for money in re.findall(r"\$(\d+)", s) + re.findall(r"\b(\d+) (?:bucks|dollars|all up)\b", s):
         if int(money) != job.price:
             bad.append(f"${money}")
-    bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, job.number, job.clock)]
+    bad += [n for n in re.findall(r"\b\d+\b", s) if int(n) not in (job.price, int(job.mobile), job.clock)]
     # The price said where a time belongs: "Thursday arvo, one thirty" on a $130 job.
     if job.price % 100 < 60:
         bad += re.findall(rf"\b(?:day|morning|afternoon|arvo|there|(?<!looking )at|around|about|by)(?: ,)? {job.price}\b(?! (?:bucks|dollars|all up))", s)
     bad += LOOSE.findall(s) + re.findall(rf"\b(?:can't|won't|not) (?:do|make|come|be there|on)? ?{job.day.lower()}\b", s)
-    bad += [n for n in STREET_NAMES if n != job.street.split()[0].lower() and re.search(rf"\b{n}\b", s)]
     if ORDERS.search(s) and not says_task(text, job.task):
         bad.append("an order that isn't the task")
     if re.search(rf"\b(?:no|not|don't|forget|never)\b[^.!?]*\b(?:{TASK_WORDS[job.task][0]})\b", s):

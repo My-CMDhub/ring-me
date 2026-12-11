@@ -6,7 +6,7 @@ from tests.test_dave import FIRST, JOB, dave, talk
 
 
 @pytest.mark.parametrize("line", ["Yeah nah, I’m real, mate.", "Yeah, mate, I can do that.", "Bathroom renos, yeah, a hundred and eighty dollars all up.",
-                                  "I’ve been plumbing Thursday arvo, quarter past four.", "ninety was for fourteen Banksia Court"])
+                                  "I’ve been plumbing Thursday arvo, quarter past four.", "ninety was for oh four nine one, five seven oh, one five six"])
 def test_these_never_reach_the_voice(line):
     d = dave(line, line)
     d.said = {"day", "time"}
@@ -28,7 +28,7 @@ def test_the_task_is_never_worded_as_if_he_might_do_it_himself():
 
 
 @pytest.mark.parametrize("text, facts", [
-    ("Okay, $170 for Friday morning at number 50 Banksia Court.", {"day", "price", "address"}),
+    ("Okay, $170 for Friday morning, and text you on 0491 570 165.", {"day", "price", "address"}),
     ("So you'll come Thursday at quarter past four, for 420 dollars.", {"price"}),
     ("I remember your old quote was ninety dollars.", {"price"})])
 def test_a_wrong_fact_is_put_right_even_when_it_is_not_a_question(text, facts):
