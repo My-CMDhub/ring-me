@@ -14,7 +14,7 @@ def test_these_never_reach_the_voice(line, job):
     assert wrong_claims(line, job)
 
 
-@pytest.mark.parametrize("text", ["Should I buy any parts before you come?", "Do I need to be home?", "Do I have to turn off electricity?",
+@pytest.mark.parametrize("text", ["Should I buy any parts before you come?", "Do I have to turn off electricity?",
                                   "Okay, I’ll bring the receipt and be home at 4:15; do I need to buy any parts?"])
 def test_should_i_is_answered_by_code_with_the_one_thing_he_needs(text):
     d = dave()

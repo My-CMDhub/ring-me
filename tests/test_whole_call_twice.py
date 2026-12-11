@@ -40,7 +40,7 @@ def test_call_one_shows_the_temper_steps_the_sheet_line_and_a_wrong_price_then_c
     said, maya = play(make_job(TWICE_JOBS[0]), first_call(make_job(TWICE_JOBS[0])), first.before, first.level)
     whats = said[2:5]
     assert not whats[0].startswith("Mate") and whats[1].startswith("Mate, I'm yelling here!") and whats[2].startswith("Which bit, mate?")
-    assert sum("That's what I've got on the sheet, mate." in s for s in said) == 1
+    assert sum("on the sheet, mate." in s for s in said) == 1
     assert maya.marks == {"day": "right", "time": "right", "price": "wrong", "address": "right", "task": "right"}
     memory.finish(first, "done", maya.marks, maya.answers)
 

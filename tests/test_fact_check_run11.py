@@ -30,7 +30,7 @@ def test_insisting_on_a_wrong_address_gets_one_correction_then_the_sheet_and_the
     d = _dave(SAID)
     first, second, third = _say(d, INSIST), _say(d, INSIST), _say(d, INSIST)
     assert facts_in(first, JOB) == {"address"}
-    assert second.startswith("That's what I've got on the sheet, mate. Sort it out with Maya.") and facts_in(second, JOB) == {"task"}
+    assert second.startswith("I've got oh-four-nine-one, five-seven-oh, one-five-six, on the sheet, mate.") and facts_in(second, JOB) == {"address", "task"}
     assert "address" not in facts_in(third, JOB) and d.over
     assert d.model.asked == []
 
@@ -40,7 +40,7 @@ def test_insisting_on_several_wrong_facts_is_not_a_loop_either():               
     wrong = "So that's Wednesday at quarter to four, and it'll cost $80, right?"
     assert facts_in(_say(d, wrong), JOB) == {"day", "time", "price"}
     again = _say(d, wrong)
-    assert again.startswith("That's what I've got on the sheet") and facts_in(again, JOB) == {"address"}
+    assert again.startswith("I've got Thursday afternoon, quarter past four, a hundred and eighty dollars, on the sheet") and facts_in(again, JOB) == {"day", "time", "price", "address"}
 
 
 def test_a_correction_cut_off_before_the_fact_got_out_is_made_again():

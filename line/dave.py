@@ -18,7 +18,7 @@ from openai import AsyncOpenAI
 
 from line.call import CHECK_IN, HOLD_ON, Line
 from line.help import help_for
-from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, short, wrong_claims
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -69,18 +69,20 @@ LOST = re.compile(r"\b(can ?not|can't|couldn't|could not|didn't|did not|don't|do
                   r"|\btoo (fast|quick|noisy|loud)\b|\b(slower|slowly|slow down|speak up|louder|repeat|pardon|come again|once more|"
                   r"one more time|say (that |it |the question )?again)\b")
 # A fact is asked for when they name it and either ask or say they missed it. "The price is fine" only names it.
+WHEN = r"\bwhen(?:'s|\W*$| (?:are|will|can|could|would|do|does|is|did|should|shall)\b)"     # a question, not "text you when I'm in"
 NAMES = {
-    "day": r"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
-    "time": r"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
-            r"|\bquarter (past|to) what\b|\bwhen\b.*\b(you|it|come|coming|be|arrive|get here|visit)\b",
+    "day": rf"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|{WHEN}",
+    "time": rf"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
+            rf"|\bquarter (past|to) what\b|{WHEN}",
     "price": r"\bhow much\b|\b(price|costs?|charge|fee|amount|how many dollars|cheaper|discount)\b",
     "address": r"\b(number|mobile|phone|contact|digits)\b",
     "task": r"\b(need|want) me to\b|\bwhat (exactly )?(do|should|must|did|would|can|else|i|you)\b.*\b(need|want|do|prepare|ready)\b|\bunder (the )?what\b"
-            r"|\b(clear|move|leave|turn|put) (the )?what\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
-            r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(should|must|shall) i\b|\bi (should|must)\b|\bdo i (need|have)\b|\bbefore you (come|get|arrive)\b",
+            r"|\b(clear|move|leave|turn|put) (the )?what\b|\bwhat (clear|move|leave|turn|put|unlock)\b|\b(anything|something)\b.*\b(do|ready|prepare|need)\b"
+            r"|\bneed to (do|prepare)\b|\b(one more|last|other) thing\b|\b(for|need) what\b|\b(?:(?:should|must|shall|do) i|i (?:should|must)) (?:need to |have to )?"
+            r"(?:do|prepare|get ready|have ready|buy|get|turn|shut|clear|move|put|leave|unlock)\b",
 }
 JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*(?:the|your) (day|time|price|number|mobile)\W*(?:please|again|sorry|mate)?\W*")
-ASKING = re.compile(r"\?|\b(what|which|when|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
+ASKING = re.compile(rf"\?|{WHEN}|\b(what|which|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
 ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
 # Any of these and "yes" could be a yes to something wrong.
@@ -92,9 +94,12 @@ CHECK_FIRST = re.compile(r"^(?:(?:can|could|will|would) you )?(?:please )?(?:con
 ANOTHER_QUESTION = re.compile(r"\b(how|what|where|which|when|who|why|can|could|do i|do you|should|would|bring|have you|are you doing)\b")
 CHOICE = re.compile(r"\d+ (?:dollars )?or \d|day or [a-z]+day\b|\b(morning|afternoon|arvo) or\b")
 CHECKING = re.compile(r"\?|\b(did you say|you said|is it|was it|or|right|correct|sorry)\b")
+# Once he's said it, only a new straight question gets the AI line again, not "I understand you're an AI" (free calls 27 and 49).
+DIRECT_AI = re.compile(r"\b(?:are|is) (?:you|this|that|dave)\b[^.?!]*\b(?:real|human|computer|machine|recording|ai|a\.i|robot|bot|chatbot|person|plumber)\b"
+                       r"|\bam i (?:talking|speaking)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
-SHEET = "That's what I've got on the sheet, mate. Sort it out with Maya."
+SHEET = "I've got {}, on the sheet, mate."          # with the values, so it can't sound like a yes (free calls 25 and 36). Twice a call at most
 YES_NO = re.compile(r"(?:^|, )(?:is|does|do|can|will|are|could)\b")
 REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
@@ -110,6 +115,11 @@ OBJECTION = re.compile(r"^\W*(?:no|nope|nah)\b(?!\W*(?:problems?|worr?(?:y|ies)|
 NOT_TOLD = re.compile(r"\bi (?:haven't|have not|didn't|did not) (?:said|say|seen|told|tell|explained?)\b")
 VISIT = re.compile(r"\b(come|coming|fix|sort|look at|have a look|help|book|visit|available|free)\b")     # "can you come?" wants the booking
 BRIDGES = ("Anyway, mate.", "Right, so.")
+# Another job, not this one: "will my bathroom renovation cost much?" doesn't ask for this job's price (free call 13). Words any job
+# has, symptoms and rooms don't count on their own: "sink" and "plumbing" aren't another job (free calls 21, 43, 46).
+OTHER_WORK = re.compile(r"\b(?:renovat\w*|renos?|install\w*|(?:another|other|different) job|while you're (?:here|there|at it))\b")
+COMMON = re.compile(r"plumbing|sinks?|taps?|faucets?|pipes?|pipework|washer|valve|leak\w*|drip\w*|block\w*|clog\w*|burst|broke\w*|bust\w*|"
+                    r"crack\w*|flood\w*|overflow\w*|gurgl\w*|smell\w*|pressure|kitchen|laundry|bath\w*|basin")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
@@ -134,7 +144,9 @@ def asked_for(text, said, job=None):
             exact |= wrong if CHECKING.search(s) or REQUEST.search(s) else {f for f in wrong & said if not _only_touched(f, s, job)}
             asking = _last_part(s)
             touched = mentioned & said | ({"task"} if says_task(s, job.task) else set())
-            if touched and not exact - touched and (TURNED_AROUND.search(s) or asking and not exact and not _all_right(s, job)):
+            # Turned around in the part about the fact: "is good, but please don't make a hole" isn't "not Thursday" (run 12)
+            around = any(TURNED_AROUND.search(c) for c in re.split(r"[.;!?]|\bbut\b", s) if _mentioned_or_task(c))
+            if touched and not exact - touched and (around or asking and not exact and not _all_right(s, job)):
                 return [f for f in FACTS if f in exact | touched]       # "so not Thursday?", "I can't do Thursday", "four in the morning?"
             if asking and (facts_in(asking, job) & said or "task" in said and says_task(asking, job.task)):
                 if not exact or exact == {"task"} and says_task(asking, job.task):
@@ -206,6 +218,11 @@ def _mentioned(s):
     return found
 
 
+def another_job(text, problem):
+    stems = lambda t: {w[:4] for w in PROBLEM.findall(t.lower()) if not COMMON.fullmatch(w)}
+    return bool(OTHER_WORK.search(text.lower()) or stems(text) - stems(problem or ""))
+
+
 def _mentioned_or_task(text):
     s = text.lower().replace("’", "'")
     return _mentioned(s) | ({"task"} if any(says_task(s, t) for t in TASKS) else set())
@@ -236,6 +253,7 @@ class Dave:
         self._asked, self._started, self._told_them = None, clock(), False
         self._may_pass_to_maya = False
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
+        self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
 
     # Lines with no model in them
 
@@ -284,6 +302,7 @@ class Dave:
 
     async def answer(self, text):
         self._asked, self._lines, self._leaving, self._repeating, self._correcting = text, [], False, False, set()
+        self._sheet_before, self._sheet_now = self._sheet_now, False
         async for line in self._decide(text):
             self._lines.append(line)
             yield line
@@ -294,24 +313,39 @@ class Dave:
             self._repeating = True                              # "what?" afterwards is about the job again
             yield self._help
             return
+        low = text.lower()
+        self._new_job = not self.problem and bool(PROBLEM.search(low))
+        if self._new_job:                                       # kept whoever answers: "my tap's leaking, what time can you come?" (run 12)
+            self.problem = text
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
-        if asked == ["task"] and NOT_TOLD.search(text.lower()):   # "...before I tell you what you need to do": his job, not their task
+        if asked == ["task"] and NOT_TOLD.search(low):          # "...before I tell you what you need to do": his job, not their task
             asked = None
+        if isinstance(asked, list) and "price" in asked and another_job(text, self.problem):
+            asked = [f for f in asked if f != "price"] or None
+        if isinstance(asked, list) and "task" in self.said & self._wrong_in(text):
+            asked = [f for f in FACTS if f in asked or f == "task"]      # "I'll clear the cupboard" with wrong numbers (run 12 call 47)
         which, self._which = self._which, None
         if which and not asked:                                 # he asked which bit, so "the time" is an answer
             asked = [f for f in which if re.search(NAMES[f], text.lower())] \
                 or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
-        told = IS_HE_REAL.search(text.lower()) and ("?" in text or not self._told_them)
+        told = IS_HE_REAL.search(low) and (not self._told_them or DIRECT_AI.search(low))
         settled = False
-        if asked is None and not told and self.said & _mentioned_or_task(text):     # code answers any turn about a fact he has said, never the model
+        if asked is None and not told and self.said & (_mentioned_or_task(text) | self._wrong_in(text)):     # code answers any turn about a fact he has said, never the model
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
-        if out_of_time or GOODBYE.search(text.lower()):
-            for fact in [f for f in FACTS if f in unsaid or isinstance(asked, list) and f in asked]:
+        if out_of_time or GOODBYE.search(low):
+            # "See you!" before the facts are out: the next lot, not all of them in one breath (run 12). Maya has the rest.
+            early = not out_of_time and not self._rest_to_maya and unsaid
+            group = self._next_group(unsaid) if early else [] if self._rest_to_maya and not out_of_time else unsaid
+            for fact in [f for f in FACTS if f in group or isinstance(asked, list) and f in asked]:
                 yield self._plainly(fact, None)
+            if early and set(unsaid) - set(group):
+                self._rest_to_maya = True
+                yield Line("And Maya will give you the rest.")
+                return
             yield self._goodbye(for_good=out_of_time)
             return
         if asked == "vague" and self._last:
@@ -324,8 +358,9 @@ class Dave:
         if asked and asked not in ("vague", "right"):
             wrong = set() if CHOICE.search(_numbers_as_digits(text)) else _kinds_of_wrong(text, self.job)
             stuck = [f for f in asked if f in wrong & self._corrected]     # a real tradie puts a wrong value right once
-            if stuck:
-                yield Line(SHEET)
+            if stuck and self._sheets < 2 and not self._sheet_before:    # never twice in a row; after the second, he moves on
+                self._sheets, self._sheet_now = self._sheets + 1, True
+                yield Line(SHEET.format(", ".join(self._sheet_value(f) for f in stuck)))
             for fact in asked:
                 if fact not in stuck:
                     self._correcting |= {fact} & wrong
@@ -349,12 +384,11 @@ class Dave:
                 return
         low = text.lower()
         question = asked != "right" and QUESTION.search(low)
-        new_job = not self.problem and PROBLEM.search(low)
+        new_job = self._new_job
         # Answer this turn, with no new fact on top. Telling him the job, or asking him to come, wants the booking.
         holds = question and not VISIT.search(low) and not new_job or OBJECTION.search(low)
         repeats = facts_in(text, self.job) & self.said or says_task(text, self.job.task)
         agrees = asked == "right" or not question and (settled or AGREES.search(low) or repeats and _all_right(low, self.job))
-        self.problem = self.problem or (text if new_job else None)
         self._may_pass_to_maya = bool(question)
         if not unsaid and agrees and not holds:
             yield self._goodbye()
@@ -389,6 +423,13 @@ class Dave:
         for line in self._next_facts(unsaid):
             yield line
 
+    def _next_group(self, unsaid):
+        return next(([f for f in g if f in unsaid] for g in GROUPS if set(g) & set(unsaid)), list(unsaid)[:1])
+
+    def _sheet_value(self, fact):
+        value = short(self.job, fact)
+        return {"day": f"{value} {self.job.part}", "price": f"{value} dollars", "task": f"you to {value.replace('he gets', 'I get')}"}.get(fact, value)
+
     def _next_facts(self, unsaid):
         group = next(([f for f in group if f in unsaid] for group in GROUPS if set(group) & set(unsaid)), None)
         if group:
@@ -417,7 +458,9 @@ class Dave:
     def _wrong_in(self, text):
         s = text.lower().replace("’", "'")
         right = facts_in(text, self.job) | ({"task"} if says_task(s, self.job.task) else set())
-        return {f for f in _mentioned_or_task(text) - right | _kinds_of_wrong(text, self.job) if not _only_touched(f, s, self.job)}
+        tried = re.search(rf"\bi(?:'ll| will|'m going to| am going to) {self.job.task.split()[0]}\b", s) and "task" not in right
+        return {f for f in _mentioned_or_task(text) - right | _kinds_of_wrong(text, self.job) | ({"task"} if tried else set())
+                if not _only_touched(f, s, self.job)}
 
     def _side_talk(self):
         to_mick, to_caller = self.story[self._beat]            # heard() moves the story on

@@ -12,8 +12,8 @@ fact, goodbye. The four 50-call runs where the model held the facts are why (res
 import re
 
 from line.call import Line
-from line.dave import AGREES, BRIDGES, NAMES, OBJECTION, PROBLEM, QUESTION, VISIT, Dave, _kinds_of_wrong, _mentioned_or_task
-from line.job import FACTS, GROUPS, LOOSE, _numbers_as_digits, facts_in, plain, spoken, wrong_claims
+from line.dave import AGREES, BRIDGES, NAMES, OBJECTION, PROBLEM, QUESTION, VISIT, Dave, _kinds_of_wrong, _mentioned_or_task, another_job
+from line.job import FACTS, LOOSE, PROMISES, _numbers_as_digits, facts_in, plain, rough, short, wrong_claims
 
 PERSONA = """You are Dave, an Australian plumber on your mobile on a loud building site: friendly, flat out, a bit distracted. \
 Someone has rung about a plumbing job at their place. This is a practice line for phone calls, and you're an AI character.
@@ -35,6 +35,8 @@ OFF_TOPIC_AFTER = 3             # turns in a row off the job before the card tel
 YES = re.compile(r"^\W*(?:yeah|yep|yes|yup|sure|righto|ok|okay|no worries|too easy|sweet|beauty|deal)\b(?!\W*nah)"
                  r"|\b(?:i can do (?:that|it)|that's (?:right|it|correct|fine|good)|spot on|sounds good|no (?:problem|dramas))\b")
 FOR_THEM = re.compile(r"\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b|\bi can do (?:that|it)\b")       # run 4, call 15
+NO = re.compile(r"^\W*(?:yeah,? nah|nah|nope|no)\b(?!\W*(?:worr?(?:y|ies)|dramas?|problems?)\b)")      # call 37: to a right read-back
+CARD = re.compile(r"\bcard\b|\bfor them to\b|\bdue now\b|\b(?:day|time|price|mobile|job):")      # the card's words, said as they are
 NOT_DAVE = re.compile(r"\b(?:chatgpt|openai|language model|ai assistant|i am (?:real|human))\b|\bi'm real\b(?=\W*(?:$|mate\b|person\b|human\b))")
 
 
@@ -42,20 +44,21 @@ class FreeDave(Dave):
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
         self._off, self._wrong_from_them = 0, False             # off-topic turns in a row; whether their last turn had a wrong fact
+        self._right_from_them = False                           # whether their last turn read back only right facts
 
     def _due(self):
         """The next fact or two, once he knows the job (or has said he'll come anyway). Never more."""
         if not (self.problem or self._came_anyway):
             return []
-        unsaid = [f for f in FACTS if f not in self.said]
-        return next(([f for f in g if f in unsaid] for g in GROUPS if set(g) & set(unsaid)), unsaid[:1])
+        return self._next_group([f for f in FACTS if f not in self.said])
 
-    def _words_for(self, fact):
+    def _say_it_like(self, due):
+        """The due facts as Dave says them to the caller: the card's own words get spoken (19 replies in the free run)."""
         job = self.job
-        return {"day": f"the day: {job.day} {job.part}", "time": f"the time: {plain(job, 'time').split('. ')[0].lower()}",
-                "price": f"the price: {plain(job, 'price').split(',')[0].lower()}, all up",
-                "address": f"your mobile, for them to text: {spoken(job.mobile)}",
-                "task": f'what they need to do, in exactly these words: "{job.task.replace("he gets", "I get")}"'}[fact]
+        if due == ["day", "time"]:
+            return rough(job, due)
+        return " ".join({"day": plain(job, "day", 1), "time": plain(job, "time", 2), "price": rough(job, ["price"]),
+                         "address": rough(job, ["address"]), "task": plain(job, "task")}[f] for f in due)
 
     def _card_text(self):
         due, told = self._due(), [f for f in FACTS if f in self.said]
@@ -63,12 +66,12 @@ class FreeDave(Dave):
                 f"The job, in their words: {self.problem}" if self.problem else
                 "You don't know the job yet, but you'll come and have a look anyway." if due else
                 "You don't know the job yet. Find out what's wrong before any booking.",
-                "Already told them: " + ("; ".join(self._words_for(f) for f in told) if told else "nothing yet.")]
+                "Already told them: " + ("; ".join(self._sheet_value(f) for f in told) if told else "nothing yet.")]
         if due:
-            card.append("Due now. Give it in this reply, after you've answered them, in these words: " + "; ".join(map(self._words_for, due)))
+            card.append(f"Give them this next, after you've answered them. Say it like: '{self._say_it_like(due)}'")
         elif len(told) == len(FACTS):
             card.append("You've told them everything. Just answer them.")
-        card.append("Nothing else exists. Don't make up, change or agree to any other day, time, price, number or thing for them to do.")
+        card.append("Nothing else exists. Don't make up, change or agree to any other day, time, price, number or thing for the caller to do.")
         if self._off >= OFF_TOPIC_AFTER:
             card.append(f"They've been off the job for {self._off} turns in a row. One short friendly line, then back to the job.")
         return "\n".join(card)
@@ -84,12 +87,13 @@ class FreeDave(Dave):
         """Why this sentence can't be spoken, or nothing. Every check is about meaning the caller would take away."""
         s, found = sentence.lower().replace("’", "'"), facts_in(sentence, self.job)
         bad = wrong_claims(sentence, self.job) + [f"{f} before it's due" for f in FACTS if f in found - self.said - set(self._due())]
-        jobs = {w[:4] for w in PROBLEM.findall(s)} - {w[:4] for w in PROBLEM.findall((self.problem or "").lower())}
-        if found and jobs:
+        if found and another_job(s, self.problem):
             bad.append("a fact on another job")                 # run 4, call 42: the right price for a bathroom reno
         if self._wrong_from_them and YES.search(s):
             bad.append("a yes to something wrong")
-        return bad + FOR_THEM.findall(s) + NOT_DAVE.findall(s) + self._maya_too_soon(s)
+        if self._right_from_them and NO.search(s):
+            bad.append("a no to something right")
+        return bad + FOR_THEM.findall(s) + NOT_DAVE.findall(s) + PROMISES.findall(s) + CARD.findall(s) + self._maya_too_soon(s)
 
     def _on_topic(self, low):
         return len(re.findall(r"[a-z']+", low)) <= 3 or PROBLEM.search(low) or VISIT.search(low) or _mentioned_or_task(low) \
@@ -98,8 +102,8 @@ class FreeDave(Dave):
     async def _reply(self, text, asked, unsaid, told, settled):
         low = text.lower()
         question, holds = QUESTION.search(low), OBJECTION.search(low)
-        if not self.problem and PROBLEM.search(low):
-            self.problem, self._quiet = text, 0                 # the job at last: the model answers it and gives the day itself
+        if self._new_job:
+            self._quiet = 0                                     # the job at last: the model answers it and gives the day itself
         if not unsaid and not holds and (asked == "right" or not question and (settled or AGREES.search(low))):
             yield self._goodbye()
             return
@@ -110,6 +114,9 @@ class FreeDave(Dave):
             for line in self._side_talk():                      # the second half of the Mick story, before his mobile
                 yield line
         gave, asked_back, down = False, False, self._fallbacks
+        self._right_from_them = settled and not holds
+        if self._right_from_them:                               # code's yes, naming them, so a "yeah nah" can't sound like a no (call 37)
+            yield Line(self._yes_to(text))
         if not told:
             async for line in self._small_talk(text):
                 gave |= bool(facts_in(line.text, self.job))

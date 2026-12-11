@@ -135,6 +135,7 @@ def test_a_whole_call_through_the_door_says_it_is_ai_then_dave_answers_and_the_r
                     await asyncio.sleep(0.02)
                 await asyncio.sleep(0.8)
             await hears("Dave here"); await door.dg.turn("Okay bye!")
+            await hears("Maya will give you the rest"); await door.dg.turn("Okay bye!")
             await hears("What day did he")
             for _ in range(5):
                 await door.dg.turn("I don't know."); await asyncio.sleep(0.8)
