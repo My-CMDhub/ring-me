@@ -244,12 +244,19 @@ def test_a_silent_caller_is_asked_then_let_go(tmp_path):
     assert s.tts.texts == ["hello there"] + ["anyone there"] * 3
 
 
-def test_the_check_ins_come_at_the_named_seconds_counted_from_his_last_word(tmp_path):
+def test_the_check_ins_come_at_the_named_seconds_counted_from_his_last_word(tmp_path, monkeypatch):
+    # The waits it asks for, not the wall clock: under load the clock runs late, never early (the upper bounds were flaky).
+    waits, next_turn = [], Call._next_turn
+
+    async def recorded(call, patience):
+        waits.append((patience, len([e for e in call.events if e[1] == "said"])))
+        return await next_turn(call, patience)
+    monkeypatch.setattr(Call, "_next_turn", recorded)
     actor = Actor("unused")
     s = Scene(tmp_path, [actor], silence=(0.4, 0.8, 1.6)).play(lambda s: s.phone.ended.wait())
+    assert [(round(p, 3), said) for p, said in waits] == [(0.4, 1), (0.4, 2), (0.8, 3)]      # each counted from the line just said
     finished = [s.call._began + t for t, kind, _ in s.call.events if kind == "said"]
-    gaps = [b - a for a, b in zip(finished, actor.checked_at)]
-    assert 0.4 <= gaps[0] < 0.6 and 0.4 <= gaps[1] < 0.6 and 0.8 <= gaps[2] < 1.0, gaps
+    assert all(b - a >= wait - 0.01 for a, b, (wait, _) in zip(finished, actor.checked_at, waits))      # events are kept to the ms
 
 
 def test_a_character_can_ask_for_longer_before_the_first_check_in(tmp_path):
