@@ -181,3 +181,22 @@ def test_the_server_can_be_checked_without_a_call(tmp_path):
         assert (await door.http.get("/health")).json() == {"ok": True}
         assert (await door.http.get("/docs")).status_code == 404
     run(tmp_path, scene)
+
+
+def test_a_call_through_the_door_keeps_both_sides_words(tmp_path):
+    from line.memory import Memory
+
+    async def scene(door):
+        async with FakePhone(f"ws://{door.at}/media", {"token": await door.token()}) as phone:
+            while not any("Dave here" in t for t in door.tts.texts):
+                await asyncio.sleep(0.02)
+            await asyncio.sleep(0.8)
+            await door.dg.turn("my tap is leaking, call me on 0400 000 001")
+            await asyncio.sleep(1)
+            await phone.hang_up()
+        await asyncio.sleep(0.5)
+    run(tmp_path, scene)
+    kept = Memory(tmp_path / "calls.db", "s").words(1)
+    assert any(who == "caller" and "my tap is leaking" in w for _, who, w in kept)
+    assert any("Dave here" in w for _, who, w in kept if who != "caller")
+    assert "0400" not in repr(kept)

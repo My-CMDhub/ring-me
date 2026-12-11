@@ -234,7 +234,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
                 ended[sid] = outcome
             maya = cast[-1]
             live.discard(sid)
-            for keep in (lambda: memory.finish(begun, outcome, maya.marks, maya.answers), save_spent):
+            for keep in (lambda: memory.finish(begun, outcome, maya.marks, maya.answers,
+                                                   [e for e in call.events if e[2] and e[1] in ("caller", "said", "cut off after")]), save_spent):
                 try:
                     await asyncio.to_thread(keep)
                 except Exception as e:

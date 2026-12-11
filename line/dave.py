@@ -40,6 +40,7 @@ Only when they ask a question you can't answer, say Maya in the office will know
 emergency services."""
 
 KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "the address", "task": "the job I gave you"}
+FALLBACKS = ("Yeah, no worries, mate.", "Yeah, righto.", "Ha, yeah, fair enough.", "Yeah, I hear ya.", "Too right, mate.")
 OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
 # What he shouts to Mick, then what he says to the caller about it. One story a call, in two parts, so the second follows from the first.
 STORIES = (
@@ -220,7 +221,7 @@ class Dave:
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
         self._louder = self._plain = self._cut_ins = self._remarks = self._beat = 0
-        self._help = None
+        self._help, self._fallbacks = None, 0
         self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
         self.story = STORIES[(job.price // 10 + job.number + job.hour) % len(STORIES)]
         self._lost_place = self._leaving = self._tried_to_leave = False
@@ -418,7 +419,8 @@ class Dave:
         except Exception as e:
             log.warning("model failed: %s", type(e).__name__)
         if not spoken:
-            yield Line("Yeah, no worries, mate.")
+            self._fallbacks += 1                                # the model is down: a busy tradie, not a stuck recording
+            yield Line(FALLBACKS[(self._fallbacks - 1) % len(FALLBACKS)])
 
     async def _checked(self, sentence):
         bad = self._wrong_for_small_talk(sentence)

@@ -44,6 +44,10 @@ class Memory:
         with self._alone() as run:
             run(f"CREATE TABLE IF NOT EXISTS calls (id {'SERIAL' if self._postgres else 'INTEGER'} PRIMARY KEY, who TEXT, day INTEGER, level INTEGER, "
                 "seed BIGINT, outcome TEXT, caught INTEGER, marks TEXT, answers TEXT)")
+            if self._postgres:                                  # added 11 Dec: older databases don't have it
+                run("ALTER TABLE calls ADD COLUMN IF NOT EXISTS words TEXT")
+            elif "words" not in {r[1] for r in run("PRAGMA table_info(calls)").fetchall()}:
+                run("ALTER TABLE calls ADD COLUMN words TEXT")
             run("CREATE TABLE IF NOT EXISTS spent (id INTEGER PRIMARY KEY, usd DOUBLE PRECISION)")
 
     @contextmanager
@@ -95,13 +99,20 @@ class Memory:
             new, = run("INSERT INTO calls (who, day, level, seed) VALUES (?, ?, ?, ?) RETURNING id", (who, day, level, seed)).fetchone()
         return Begun(new, who, level, before, seed)
 
-    def finish(self, call, outcome, marks, answers):
-        """`marks` is Maya's, and only a full set of five is a result."""
+    def finish(self, call, outcome, marks, answers, words=()):
+        """`marks` is Maya's, and only a full set of five is a result. `words` is (seconds, who, what was said): text only, never sound."""
         answers = {fact: PHONE_NUMBER.sub("[number] ", said) for fact, said in answers.items()}
+        words = [[at, who, PHONE_NUMBER.sub("[number] ", said)] for at, who, said in words]
         caught = sum(m == "right" for m in marks.values()) if len(marks) == 5 else None
         with self._alone() as run:
-            run("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ? WHERE id = ?",
-                (outcome, caught, json.dumps(marks), json.dumps(answers), call.id))
+            run("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ?, words = ? WHERE id = ?",
+                (outcome, caught, json.dumps(marks), json.dumps(answers), json.dumps(words), call.id))
+
+    def words(self, call_id):
+        """What was said on one call, for reading back what went wrong."""
+        with self._alone() as run:
+            row = run("SELECT words FROM calls WHERE id = ?", (call_id,)).fetchone()
+        return json.loads(row[0]) if row and row[0] else []
 
     def save_spent(self, usd):
         """The meter's total, kept where a restart can't wipe it."""

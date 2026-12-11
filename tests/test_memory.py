@@ -166,3 +166,23 @@ def test_can_begin_says_what_begin_would_without_counting_a_call(memory):
         memory.begin(BROWSER)
     assert not memory.can_begin(BROWSER)
     assert memory.can_begin(NUMBER)
+
+
+def test_the_words_of_a_call_are_kept_without_phone_numbers_or_sound(database):
+    """So a tester can say what went wrong out loud during the call, and we can read it afterwards (11 Dec)."""
+    memory = Memory(database, "a-secret")
+    words = [(3.2, "said", "Dave here!"), (5.0, "caller", "Ring me back on 0400 000 001, the tap is leaking"), (7.1, "cut off after", "Yeah no")]
+    memory.finish(memory.begin(NUMBER), "done", RIGHT, {}, words)
+    kept = memory.words(1)
+    assert kept[0] == [3.2, "said", "Dave here!"] and "the tap is leaking" in kept[1][2]
+    assert "0400" not in repr(kept) and "000 001" not in repr(kept)
+
+
+def test_an_older_database_gets_the_words_column(tmp_path):
+    import sqlite3
+    db = sqlite3.connect(tmp_path / "old.db")
+    db.execute("CREATE TABLE calls (id INTEGER PRIMARY KEY, who TEXT, day INTEGER, level INTEGER, seed BIGINT, outcome TEXT, caught INTEGER, marks TEXT, answers TEXT)")
+    db.commit(); db.close()
+    memory = Memory(tmp_path / "old.db", "a-secret")
+    memory.finish(memory.begin(NUMBER), "done", RIGHT, {}, [(1.0, "caller", "hello")])
+    assert memory.words(1) == [[1.0, "caller", "hello"]]

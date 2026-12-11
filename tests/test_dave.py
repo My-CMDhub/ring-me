@@ -396,3 +396,13 @@ def test_the_noise_is_never_what_makes_him_hard_to_hear():
     usual = sorted(sum(abs(v) for v in noise[i:i + 160]) / 160 for i in range(0, 320000, 160))[1000]
     for level in LEVELS.values():
         assert usual * level.noise < Leveller.TARGET / 5        # at least 14 dB under him
+
+
+def test_when_the_model_is_down_he_does_not_sound_like_a_recording():
+    """First real call, 11 Dec: OpenAI's credit ran out and every turn got "Yeah, no worries, mate." """
+    from line.job import not_small_talk
+    d = Dave(JOB, Script(*[RuntimeError("no credit")] * 8), 2)
+    d.heard(d.opening()[0].text, False)
+    said = [talk(d, text)[0].text for text in ("My tap is leaking.", "It's been bad all week.", "Do you like your job?", "Is it noisy there?")]
+    assert len(set(said)) == 4
+    assert not any(not_small_talk(s, JOB) for s in said)
