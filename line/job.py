@@ -14,7 +14,7 @@ FACTS = ("day", "time", "price", "address", "task")     # "address" is his mobil
 # For marking the caller: the task is right when every group has a hit. The first group alone is half.
 TASK_WORDS = {
     TASKS[0]: [r"sink", r"clear|empty|clean|remove|take|move|shift|put|out|away|everything (?:from|under)"],
-    TASKS[1]: [r"water|mains?", r"off|shut|closed?"],
+    TASKS[1]: [r"water|mains?", r"off|shut|closed?", r"mains?|meter"],      # "the tap under the sink" isn't the mains (free call 36)
     TASKS[2]: [r"dogs?|puppy", r"out|outside|back|backyard|yard|garden|away|behind|lock|tie"],
     TASKS[3]: [r"gate", r"unlock|unlocked|open"],
     TASKS[4]: [r"cars?|vehicle|driveway", r"move|off|out|away|free|clear|empty|(?:don't|not|no) park(?:ing)?"],
@@ -81,7 +81,7 @@ def _numbers_as_digits(text):
     """'one eighty' and 'a hundred and eighty' -> 180, 'quarter to four' and '3:45' -> 345. A lone 'one' stays a word."""
     text = re.sub(r"(?<!a )(?<!and )\bhundred (?=and|[a-z]+(?:ty|teen)\b)", "a hundred ", re.sub(        # "hundred and eighty"
         rf"\b({'|'.join(SMALL)}) hundred\b", r"\1_hundred", _phones_as_digits(text.lower()))).replace("_", " ")
-    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?]", text.replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
+    words = re.findall(r"\$?\d+(?::\d\d)?|[a-z']+|[.,!?;]", text.replace("’", "'").replace("—", ",").replace("–", ",").replace("-", " "))
     out, i = [], 0
     while i < len(words):
         start, total, parts = i, 0, 0
@@ -127,7 +127,8 @@ def says_task(text, task):
 def facts_in(text, job):
     """Which of the five facts this line gives away, correctly and in full.
 
-    The task only counts in its exact words, which code always says itself. "Shane, open the gate!" tells the caller nothing.
+    The task only counts in its exact words, in any case: "Leave the side gate unlocked." starts a sentence (free run, calls 11 and 42).
+    "Shane, open the gate!" tells the caller nothing.
     """
     s, found = _numbers_as_digits(text), set()
     numbers = {int(n) for n in re.findall(r"\b\d+\b", s)}
@@ -139,7 +140,7 @@ def facts_in(text, job):
         found.add("price")
     if int(job.mobile) in numbers:
         found.add("address")
-    if job.task.replace("he gets", "I get") in text:
+    if job.task.replace("he gets", "I get").lower() in text.lower():
         found.add("task")
     return found
 
@@ -165,6 +166,12 @@ def plain(job, fact, n=0):
         "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}you'll need to {task}."],
     }[fact]
     return re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
+
+
+def short(job, fact):
+    """The fact on its own, as it's read off the sheet."""
+    return {"day": job.day, "time": plain(job, "time").split(", ")[1].rstrip("."), "price": plain(job, "price").split(" dollars")[0].lower(),
+            "address": spoken(job.mobile), "task": job.task}[fact]
 
 
 GROUPS = (("day", "time"), ("price",), ("address",))            # the order he gives them in; the task comes last, in `plain` words
@@ -196,13 +203,18 @@ AGREEING = re.compile(r"\bleave\b|\bas is\b|\bthat's (?:right|it|correct|the go)
                       r"\bi can do (?:that|it)\b|\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b|\ball up\b|\bdollars\b|\bbucks\b")
 
 
+# Promises nothing on the job makes: what the price covers, other work, bringing things (free call 16, 35; run 12 calls 12, 31, 42).
+PROMISES = re.compile(r"\binclud\w*|\bparts and labou?r\b|\b(?:covers?|covered)\b|\b(?:we|i) (?:also )?(?:do|can do|handle|fix) (?:\w+ )?"
+                      r"(?:renovations?|renos?|bathrooms?|kitchens?|roofs?|gas|electrical|tiling)\b|\b(?:i'll|i will|i can|i'd) (?:bring|grab|pick up)\b")
+
+
 def not_small_talk(text, job):
     """Why this can't be small talk: any fact at all, even a true one, or agreeing to something the model can't know is true.
 
     Four 50-call runs showed why true facts are out too. The model put the right price on another job, and the visit's day on his career.
     """
     s = _numbers_as_digits(text)
-    bad = wrong_claims(text, job) + re.findall(r"\d+", s) + AGREEING.findall(s)
+    bad = wrong_claims(text, job) + re.findall(r"\d+", s) + AGREEING.findall(s) + PROMISES.findall(s)
     bad += re.findall(rf"\b(?:{'|'.join([d.lower() for d in DAYS] + list(PART))}|{ROAD})\b", s)
     bad += [t for t, words in TASK_WORDS.items() if t == job.task and all(re.search(rf"\b(?:{w})\b", s) for w in words)]
     return list(dict.fromkeys(bad))

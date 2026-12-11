@@ -189,11 +189,13 @@ def test_he_waits_if_his_goodbye_is_cut_off_with_a_question():
     assert "Thursday" in talk(d, "Wait, what day?")[0].text and not d.over
 
 
-def test_a_caller_who_says_goodbye_early_still_gets_the_rest_before_he_goes():
+def test_a_caller_who_says_goodbye_early_gets_the_next_fact_and_maya_has_the_rest():      # run 12: every fact left, in one breath
     d = dave(FIRST)
     talk(d, "My tap is leaking.")
     text = " ".join(l.text for l in talk(d, "Okay, bye!"))
-    assert {"price", "address", "task"} <= facts_in(text, JOB) and d.over
+    assert facts_in(text, JOB) == {"price"} and "Maya will give you the rest" in text and not d.over
+    text = " ".join(l.text for l in talk(d, "Okay, bye!"))
+    assert not facts_in(text, JOB) and d.over
 
 
 def test_when_his_time_is_up_he_says_the_rest_and_goes():
@@ -237,7 +239,7 @@ def test_small_talk_may_not_hold_anything_like_a_fact_or_an_agreement_even_a_tru
 
 
 @pytest.mark.parametrize("line", ["Yeah, no worries, mate.", "Been plumbing donkey's years, mate.",
-                                  "Oh, leaky taps are a pain.", "Weather's shocking here.", "Yeah, I'll bring a washer.", "Yeah nah, flat out, mate."])
+                                  "Oh, leaky taps are a pain.", "Weather's shocking here.", "Yeah, them washers go, mate.", "Yeah nah, flat out, mate."])
 def test_ordinary_small_talk_gets_through(line):
     assert line in [l.text for l in talk(dave(line), "My tap is leaking.")]
 

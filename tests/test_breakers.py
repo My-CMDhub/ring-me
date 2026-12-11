@@ -130,7 +130,7 @@ def test_the_opposite_of_the_task_is_not_right(task, text):
 
 # Was: the key words miss these
 @pytest.mark.parametrize("task, text", [
-    (1, "Water should be closed before he comes."), (4, "Keep the driveway free."), (4, "Don't park on the driveway."),
+    (1, "Water should be closed at the main before he comes."), (4, "Keep the driveway free."), (4, "Don't park on the driveway."),
     (4, "Take the car away."), (2, "Lock the dog behind the house.")])
 def test_other_ways_to_say_the_right_task(task, text):
     assert mark("task", text, replace(JOB, task=TASKS[task])) == "right"

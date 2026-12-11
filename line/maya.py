@@ -8,7 +8,7 @@ import re
 from line.call import Line
 from line.dave import asked_for
 from line.help import help_for
-from line.job import DAYS, FACTS, PART, PHONE, SMALL, TASK_WORDS, _numbers_as_digits, digits, plain, says_task, spoken
+from line.job import DAYS, FACTS, PART, PHONE, SMALL, TASK_WORDS, _numbers_as_digits, digits, plain, says_task, short as _short, spoken
 
 DONT_KNOW = re.compile(r"\b((don't|do not) (know|remember)|dunno|not sure|no (idea|clue)|(didn't|did not) (catch|hear|get|understand|say)|"
                        r"missed|forgot|forget|(can't|cannot) remember|(couldn't|could not) (hear|catch|understand))\b")
@@ -35,7 +35,7 @@ def _mark_task(s, job):
     subject = re.search(rf"\b(?:{TASK_WORDS[job.task][0]})\b", s)
     clauses = re.split(r"[,.;!?]|\band i\b|\bbut\b", s)
     nots = [c for c in clauses if re.search(r"\b(don't|do not|not|never)\b(?! forget| park| sure| know| remember)", c)]
-    if any(says_task(c, job.task) for c in nots):
+    if any(all(re.search(rf"\b(?:{w})\b", c) for w in TASK_WORDS[job.task][:2]) for c in nots):     # "don't turn the water off"
         return "wrong"
     if says_task(" ".join(c for c in clauses if c not in nots), job.task):
         return "right"
@@ -57,6 +57,8 @@ def _mark(fact, s, job):
     said = [d for d in map(digits, PHONE.findall(s)) if len(d) >= 3]        # his mobile: every digit counts, one off is nearly
     if not said:
         return None
+    full = [d for d in said if len(d) >= 8]
+    said = full[-1:] or said                                    # "Dave first said 0491..., but the right one is 0412...": the last counts
     if job.mobile in said:
         return "right"
     return "half" if any(_one_off(d, job.mobile) or len(d) < 8 and d in job.mobile for d in said) else "wrong"
@@ -99,12 +101,6 @@ EVERYTHING = re.compile(r"\b(?:repeat|again|say|tell|read|go over)\b.*\b(?:all|e
 MEANS = re.compile(r"\bmeans\W*$|\bmeans what\b|\bmeaning\b|\bwhat (?:do|does|did) (?:you|that|it|this|he) mean\b|\b(?:don't|do not) understand\b(?! (?:him|dave|what he))"
                    r"|\bwrong answer\b|\byou(?:'re| are) (?:wrong|not answering)\b|\bnot what i (?:asked|said|meant)\b|\bconfus")
 WHAT_WAS_IT = re.compile(r"\bwhat (?:was|is) (?:it|that)\b")
-
-
-def _short(job, fact):
-    """The fact on its own, as she'd read it off the sheet."""
-    return {"day": job.day, "time": plain(job, "time").split(", ")[1].rstrip("."), "price": plain(job, "price").split(" dollars")[0].lower(),
-            "address": spoken(job.mobile), "task": job.task}[fact]
 
 
 class Maya:
