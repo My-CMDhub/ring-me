@@ -16,7 +16,7 @@ from contextlib import aclosing
 
 from openai import AsyncOpenAI
 
-from line.call import Line
+from line.call import CHECK_IN, HOLD_ON, Line
 from line.help import help_for
 from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, wrong_claims
 from line.spend import model_cost
@@ -56,6 +56,8 @@ STORIES = (
      ("Mick! What do you mean, it went through?", "I don't wanna know. Anyway.")),
 )
 # He gets fed up with the line and the noise, never with how they talk: the people ringing are practising in a second language.
+SOFT = ("Hello?", "You still there, mate?", "Hello? Mate?")
+AFTER_A_QUESTION = 5                                            # seconds more quiet before "Hello?" when he's just asked them something
 FED_UP = ("Mate, I'm yelling here!", "Strewth, this line!", "Righto, once more, mate!")
 FRUSTRATED = "frustrated"
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
@@ -225,7 +227,8 @@ class Dave:
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
         self._louder = self._plain = self._cut_ins = self._beat = self._quiet = 0     # _quiet: his replies in a row with no fact
-        self._help, self._fallbacks = None, 0
+        self._help, self._fallbacks, self._soft = None, 0, 0
+        self.wait_longer = 0                                    # seconds more before line/call.py checks he's still there
         self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
         self.story = STORIES[(job.price // 10 + int(job.mobile[-2:]) + job.hour) % len(STORIES)]
         self._lost_place = self._leaving = self._checked_in = self._came_anyway = False
@@ -253,7 +256,8 @@ class Dave:
 
     def silence(self, times):
         self._leaving = times >= 3
-        return [Line(("Hello? You there, mate?", "Can't hear ya! Say something!", "Nah, I've lost ya. I'm hanging up, ring us back!")
+        self._soft += times == 1
+        return [Line((SOFT[self._soft % len(SOFT)], "Mate, you still on the line?", "Nah, I've lost ya. Ring us back, yeah? See ya!")
                      [min(times, 3) - 1])]
 
     def trouble(self):
@@ -474,6 +478,8 @@ class Dave:
 
     def heard(self, text, cut):
         """What had gone out of the last thing he said. The rest never happened."""
+        self.wait_longer = HOLD_ON - CHECK_IN if self._asked and WAIT.search(self._asked.lower()) \
+            else AFTER_A_QUESTION if text.rstrip().endswith("?") else 0
         if text:
             if self._asked:
                 self.history.append({"role": "user", "content": self._asked})

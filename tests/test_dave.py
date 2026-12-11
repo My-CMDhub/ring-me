@@ -310,6 +310,24 @@ def test_he_does_not_talk_over_you_all_call():
     assert sum(d.cut_in(30) is not None for _ in range(20)) == 2
 
 
+def test_silence_gets_a_soft_check_in_that_varies_then_a_harder_one():
+    d = dave()
+    soft = {d.silence(1)[0].text for _ in range(3)}
+    assert len(soft) > 1 and all("still on the line" not in t for t in soft)
+    assert d.silence(2)[0].text == "Mate, you still on the line?"
+
+
+def test_he_waits_longer_after_his_own_question_and_much_longer_for_someone_writing_it_down():
+    from line.call import CHECK_IN, HOLD_ON
+    d = dave("What's busted, mate?", "Yeah, good, mate.")
+    talk(d, "Hi Dave.")
+    assert d.wait_longer == 5
+    talk(d, "Hang on, let me write it down.")
+    assert d.wait_longer == HOLD_ON - CHECK_IN == 70
+    talk(d, "Thursday afternoon, okay.")
+    assert d.wait_longer == 0
+
+
 def test_after_three_silences_he_goes():
     d = dave()
     for n in (1, 2):

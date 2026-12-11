@@ -7,7 +7,8 @@ Four tasks run at once, each the only owner of its job:
   _play           the characters, one reply at a time
 
 A character is any object with: voice, speed, noise, over, opening(), answer(text), heard(text, cut), silence(times),
-cut_in(seconds), trouble(), deaf(). The words are theirs; this file never writes one.
+cut_in(seconds), trouble(), deaf(), and may have wait_longer: seconds more before the first check-in.
+The words are theirs; this file never writes one.
 """
 import asyncio
 import base64
@@ -29,6 +30,9 @@ LET_GO_AFTER = 20           # slices of quiet, 400 ms, with no real words: it wa
 LONGEST_HOLD = 1.5          # seconds: real words arrive sooner than this, so a hum, a telly or a lost line can't keep him silent
 NO_HOLD_FOR = 3             # seconds after a hold that had no words in it: a telly with gaps can't stop him over and over
 LONGEST_TURN = 20           # seconds of "still talking" before we stop believing it
+# Seconds of nobody talking, counted from the end of his last word: a soft check-in, a harder one, then goodbye (as Ovela does).
+CHECK_IN, LAST_CHECK, HANG_UP = 20, 25, 40
+HOLD_ON = 90                # before the first check-in, for someone who said "hang on" or "let me write it down"
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
                        "good great cool nice fine thanks gotcha".split())
@@ -51,10 +55,10 @@ def wants_the_floor(words):
 
 
 class Call:
-    def __init__(self, stream, messages, send, ears, voice, cast, noise, limit=240, patience=7, think=6):
+    def __init__(self, stream, messages, send, ears, voice, cast, noise, limit=240, silence=(CHECK_IN, LAST_CHECK, HANG_UP), think=6):
         self._stream, self._messages, self._send = stream, messages, send
         self._ears, self._voice, self._cast, self._mixer = ears, voice, cast, Mixer(noise, cast[0].noise)
-        self._limit, self._patience, self._think = limit, patience, think
+        self._limit, self._silence, self._think = limit, silence, think
         self._turns = asyncio.Queue()
         self._reply, self._who, self._cut, self._cut_next = None, cast[0], False, False
         self._words, self._queued_ms, self._starts = [], 0, []  # _starts: where each line begins, and whether it can be stopped
@@ -208,7 +212,7 @@ class Call:
                 await self._say(self._who.opening())
                 silences, unanswered = 0, ""
                 while not self._who.over:
-                    turn = await self._next_turn()
+                    turn = await self._next_turn(self._quiet_for(silences))
                     if isinstance(turn, Exception):
                         await self._say([self._who.deaf()])
                         raise turn
@@ -244,11 +248,17 @@ class Call:
             return
         await self._take_words()
 
-    async def _next_turn(self):
+    def _quiet_for(self, silences):
+        """How long to wait for them now: each check-in comes at its own second, counted from his last real line."""
+        if silences == 0:
+            return self._silence[0] + getattr(self._who, "wait_longer", 0)
+        return self._silence[min(silences, 2)] - self._silence[min(silences, 2) - 1]
+
+    async def _next_turn(self, patience):
         """What the caller said, a Line to talk over them with, an error, or None if nobody spoke."""
         while True:
             try:
-                turn = await asyncio.wait_for(self._turns.get(), self._patience)
+                turn = await asyncio.wait_for(self._turns.get(), patience)
             except TimeoutError:
                 if self._caller_since and time.monotonic() - self._caller_since < LONGEST_TURN:
                     continue

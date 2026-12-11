@@ -2,6 +2,7 @@
 import asyncio
 import json
 import math
+import time
 
 import pytest
 from websockets.asyncio.server import serve
@@ -59,6 +60,7 @@ class Actor:
 
     def silence(self, times):
         self.silences, self.over = times, times == 3
+        self.checked_at = getattr(self, "checked_at", []) + [time.monotonic()]
         return [Line("anyone there")]
 
     def cut_in(self, seconds):
@@ -73,7 +75,7 @@ class Actor:
 
 class Scene:
     def __init__(self, tmp_path, cast, **options):
-        self.tmp, self.cast, self.options = tmp_path, cast, {"patience": 5} | options
+        self.tmp, self.cast, self.options = tmp_path, cast, {"silence": (5, 10, 15)} | options
         self.outcome = None
 
     async def _serve(self, ws):
@@ -237,9 +239,28 @@ def test_a_silent_caller_is_asked_then_let_go(tmp_path):
 
     async def scene(s):
         await s.phone.ended.wait()
-    s = Scene(tmp_path, [actor], patience=0.3).play(scene)
+    s = Scene(tmp_path, [actor], silence=(0.3, 0.6, 0.9)).play(scene)
     assert s.outcome == "done" and actor.silences == 3
     assert s.tts.texts == ["hello there"] + ["anyone there"] * 3
+
+
+def test_the_check_ins_come_at_the_named_seconds_counted_from_his_last_word(tmp_path):
+    actor = Actor("unused")
+    s = Scene(tmp_path, [actor], silence=(0.4, 0.8, 1.6)).play(lambda s: s.phone.ended.wait())
+    finished = [s.call._began + t for t, kind, _ in s.call.events if kind == "said"]
+    gaps = [b - a for a, b in zip(finished, actor.checked_at)]
+    assert 0.4 <= gaps[0] < 0.6 and 0.4 <= gaps[1] < 0.6 and 0.8 <= gaps[2] < 1.0, gaps
+
+
+def test_a_character_can_ask_for_longer_before_the_first_check_in(tmp_path):
+    actor = Actor("unused")
+    actor.wait_longer = 0.6
+
+    async def scene(s):
+        await s.until(lambda: actor.silences == 1, 5)
+    s = Scene(tmp_path, [actor], silence=(0.3, 0.6, 0.9)).play(scene)
+    done = next(t for t, kind, words in s.call.events if kind == "said" and words == "hello there")
+    assert 0.9 <= actor.checked_at[0] - (s.call._began + done) < 1.1
 
 
 def test_a_caller_in_the_middle_of_a_long_sentence_is_not_called_silent(tmp_path):
@@ -253,7 +274,7 @@ def test_a_caller_in_the_middle_of_a_long_sentence_is_not_called_silent(tmp_path
             await s.dg.tell("Update", "so um")
         await s.dg.tell("EndOfTurn", "so um my tap")
         await s.phone.ended.wait()
-    Scene(tmp_path, [actor], patience=0.3).play(scene)
+    Scene(tmp_path, [actor], silence=(0.3, 0.6, 0.9)).play(scene)
     assert actor.silences == 0 and actor.asked == ["so um my tap"]
 
 
@@ -399,7 +420,7 @@ def test_a_caller_who_never_speaks_to_dave_is_not_handed_to_maya(tmp_path):
 
     async def scene(s):
         await s.phone.ended.wait()
-    s = Scene(tmp_path, [dave, maya], patience=0.2).play(scene)
+    s = Scene(tmp_path, [dave, maya], silence=(0.2, 0.4, 0.6)).play(scene)
     assert s.outcome == "done" and "maya here" not in s.tts.texts
 
 
