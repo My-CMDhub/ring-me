@@ -16,6 +16,8 @@ LONGEST = 300           # seconds: Twilio hangs up by itself after this, even if
 def ring(number, calls, env, sure):
     if not re.fullmatch(r"\+\d{8,15}", number):
         sys.exit("Give the full number with its country code, like +614XXXXXXXX.")
+    if not (env.get("PUBLIC_URL") or "").startswith("https://") or not env.get("RING_FROM"):
+        sys.exit("Set PUBLIC_URL (the server's https address) and RING_FROM (our Twilio number) in .env first.")
     if not sure():
         print("Not rung.")
         return

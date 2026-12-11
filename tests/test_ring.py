@@ -33,3 +33,13 @@ def test_nothing_happens_without_a_yes():
 def test_only_a_full_international_number_is_rung(number):
     with pytest.raises(SystemExit):
         ring.ring(number, FakeCalls(), {"PUBLIC_URL": "https://ring.example", "RING_FROM": "+61300000000"}, sure=lambda: True)
+
+
+@pytest.mark.parametrize("missing", [{"PUBLIC_URL": ""}, {"PUBLIC_URL": None}, {"RING_FROM": ""}])
+def test_it_refuses_before_ringing_when_our_address_or_number_is_missing(missing):
+    """First real try, 11 Dec: PUBLIC_URL was set on Heroku only, so Twilio was sent "/voice" and refused."""
+    calls = FakeCalls()
+    env = {"PUBLIC_URL": "https://ring.example", "RING_FROM": "+14422553283"} | missing
+    with pytest.raises(SystemExit):
+        ring.ring("+61400000001", calls, env, sure=lambda: True)
+    assert calls.made == []
