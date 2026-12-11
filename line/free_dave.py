@@ -1,4 +1,4 @@
-"""Free Dave (DAVE_MODE=free): the model runs the conversation. Code keeps the card, and the last word on every sentence.
+"""Free Dave, the default (DAVE_MODE=scripted is the old one): the model runs the conversation. Code keeps the card, and the last word on every sentence.
 
 Each turn the model gets a call card: the job in the caller's words, the facts already said, and the next fact due. Never a fact
 that isn't due yet: a secret put in front of a model gets out about four times in five (Ovela, prompts_coalcreek.py).

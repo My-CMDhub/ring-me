@@ -239,6 +239,7 @@ def test_he_still_checks_before_he_goes():
 
 # The switch
 
-def test_dave_mode_free_picks_free_dave_and_scripted_is_the_default():
-    assert type(make_cast(JOB, Script(), 2, None)[1]) is Dave
+def test_free_dave_is_the_default_and_dave_mode_scripted_picks_the_old_one():                    # decided 11 Dec
+    assert type(make_cast(JOB, Script(), 2, None)[1]) is FreeDave
     assert type(make_cast(JOB, Script(), 2, None, mode="free")[1]) is FreeDave
+    assert type(make_cast(JOB, Script(), 2, None, mode="scripted")[1]) is Dave

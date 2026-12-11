@@ -1,7 +1,7 @@
 """50 whole calls as text: the real model plays Dave, and the same model plays ten kinds of difficult caller. No sound, no phone.
 
-    .venv/bin/python scripts/fact_check.py          scripted Dave, writes results/fact_check.json
-    .venv/bin/python scripts/fact_check.py --free   free Dave (DAVE_MODE=free), writes results/fact_check_free.json
+    .venv/bin/python scripts/fact_check.py              free Dave, the default, writes results/fact_check_free.json
+    .venv/bin/python scripts/fact_check.py --scripted   scripted Dave (DAVE_MODE=scripted), writes results/fact_check.json
 
 The automatic check only finds what `wrong_claims` can see, and Dave's lines already went through it. So a person reads all 50.
 """
@@ -47,10 +47,10 @@ Write only your next words on the phone: one short sentence, no quote marks. Don
 When Maya from the office asks you something, answer with what you remember Dave saying, or say you don't know."""
 
 
-async def one_call(n, habit, model, mode="scripted"):
+async def one_call(n, habit, model, mode="free"):
     r = random.Random(n)
     level, job = n % 3 + 1, make_job(14_000 + n)       # runs 1 to 10 used 5000 to 13000 (9 and 10 both 13000)
-    dave, maya, words = (FreeDave if mode == "free" else Dave)(job, model, level), Maya(job), []
+    dave, maya, words = (Dave if mode == "scripted" else FreeDave)(job, model, level), Maya(job), []
     maya_on = False
 
     async def caller():
@@ -116,4 +116,4 @@ async def main(mode):
 
 
 if __name__ == "__main__":
-    asyncio.run(main("free" if "--free" in sys.argv else "scripted"))
+    asyncio.run(main("scripted" if "--scripted" in sys.argv else "free"))

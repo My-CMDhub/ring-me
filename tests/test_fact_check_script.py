@@ -12,7 +12,7 @@ class Echo:
 
 def test_the_vague_three_times_caller_gets_which_bit_then_the_fact():
     n = list(CALLERS).index("lost three times")
-    call = asyncio.run(one_call(n, "lost three times", Echo()))
+    call = asyncio.run(one_call(n, "lost three times", Echo(), mode="scripted"))     # the echo gives free Dave no facts to repeat
     said = [w["said"] for w in call["words"]]
     i = next(i for i, s in enumerate(said) if s.startswith("Which bit"))
     assert said[i - 1] in ("What?", "Pardon?") and said[i + 1] in NAMES_IT
@@ -23,4 +23,5 @@ def test_the_script_can_run_free_dave_and_says_which_mode_it_ran():
     from line.job import FACTS
     call = asyncio.run(one_call(0, "lost at first", Echo(), mode="free"))
     assert call["mode"] == "free" and call["facts_dave_said"] == sorted(FACTS)
-    assert asyncio.run(one_call(0, "lost at first", Echo()))["mode"] == "scripted"
+    assert asyncio.run(one_call(0, "lost at first", Echo()))["mode"] == "free"                    # the default since 11 Dec
+    assert asyncio.run(one_call(0, "lost at first", Echo(), mode="scripted"))["mode"] == "scripted"

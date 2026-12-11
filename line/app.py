@@ -77,8 +77,8 @@ class Notice(Maya):
 
 
 def make_cast(job, model, level, before, rang_them=False, mode=None):
-    """`mode` "free" lets the model run Dave's side of the call from code's card (line/free_dave.py); anything else is scripted."""
-    dave = (FreeDave if mode == "free" else Dave)(job, model, level, before, rang_them=rang_them)
+    """By default the model runs Dave's side of the call from code's card (line/free_dave.py). `mode` "scripted" is the old Dave."""
+    dave = (Dave if mode == "scripted" else FreeDave)(job, model, level, before, rang_them=rang_them)
     return [Notice(job, rang_them), dave, Maya(job)]
 
 
