@@ -285,6 +285,7 @@ class Dave:
             yield line
 
     async def _decide(self, text):
+        asked_back = False
         self._help = help_for(text, self._help)
         if self._help:
             self._repeating = True                              # "what?" afterwards is about the job again
@@ -359,6 +360,7 @@ class Dave:
             if other:                                           # code's yes comes first, so the model's "yeah nah" can't sound like a no to the fact
                 yield Line(self._yes_to(text) if YES_NO.search(other.lower()) else "Yeah, that's it.")
             async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
+                asked_back = line.text.rstrip().endswith("?")
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
@@ -367,6 +369,9 @@ class Dave:
             self._checked_in = True
             return
         if (holds or not self.problem) and self._quiet < 2:
+            return
+        # He's just asked them something, or they said no before he even knows the job: a person waits for the answer. Not for ever.
+        if (asked_back or holds and not self.problem) and self._quiet < 4:
             return
         if self._quiet >= 2:                                    # two replies with no fact: back to the booking, as a busy tradie would
             first = not self.problem and not self._came_anyway

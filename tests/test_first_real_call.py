@@ -157,3 +157,24 @@ def test_what_she_explains_is_true_in_every_job():
                                       "No idea.", "What was it?", "You're wrong.")]
         for line in lines:
             assert wrong_claims(line, j) == [], line
+
+
+# Reviewing the replay (11 Dec): he asked "what sort of job?" and in the same breath said he'd come anyway; and "No. No. No." before
+# he knew the job got the price.
+
+def test_when_he_has_just_asked_a_question_he_waits_for_the_answer():
+    d = dave("Yeah good, mate.", "Noisy site, mate.", "Yeah nah, mate, what sort of job?")
+    said(d, HELLO), said(d, WHAT)
+    assert said(d, "A forward job.") == ("Yeah nah, mate, what sort of job?", set())
+
+
+def test_no_before_he_knows_the_job_gets_a_question_not_a_price():
+    d = dave("Yeah good, mate.", "Noisy site, mate.", "Fair enough, mate.", "Righto, fair enough, mate.")
+    said(d, HELLO), said(d, WHAT)
+    assert said(d, "No. No. No. No.")[1] == set()
+
+
+def test_but_he_never_waits_for_ever():
+    d = dave(*["What's the job, mate?"] * 6)
+    facts = [said(d, text)[1] for text in (HELLO, WHAT, "A forward job.", "No. No.", "Hmm.")]
+    assert {"day", "time"} in facts
