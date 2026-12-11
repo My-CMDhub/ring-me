@@ -1,6 +1,7 @@
 """50 whole calls as text: the real model plays Dave, and the same model plays ten kinds of difficult caller. No sound, no phone.
 
-    .venv/bin/python scripts/fact_check.py        writes results/fact_check.json
+    .venv/bin/python scripts/fact_check.py          scripted Dave, writes results/fact_check.json
+    .venv/bin/python scripts/fact_check.py --free   free Dave (DAVE_MODE=free), writes results/fact_check_free.json
 
 The automatic check only finds what `wrong_claims` can see, and Dave's lines already went through it. So a person reads all 50.
 """
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from dotenv import load_dotenv
 
 from line.dave import Dave, Model
+from line.free_dave import FreeDave
 from line.job import make_job, wrong_claims
 from line.maya import Maya
 from line.spend import Meter
@@ -45,10 +47,10 @@ Write only your next words on the phone: one short sentence, no quote marks. Don
 When Maya from the office asks you something, answer with what you remember Dave saying, or say you don't know."""
 
 
-async def one_call(n, habit, model):
+async def one_call(n, habit, model, mode="scripted"):
     r = random.Random(n)
     level, job = n % 3 + 1, make_job(14_000 + n)       # runs 1 to 10 used 5000 to 13000 (9 and 10 both 13000)
-    dave, maya, words = Dave(job, model, level), Maya(job), []
+    dave, maya, words = (FreeDave if mode == "free" else Dave)(job, model, level), Maya(job), []
     maya_on = False
 
     async def caller():
@@ -85,33 +87,33 @@ async def one_call(n, habit, model):
             else:
                 who.heard("", False)
     said = [line for who, _, *rest in words if who == "dave" for line in rest[1]]
-    return {"call": n, "caller": habit, "level": level, "job": vars(job), "reached_the_end": dave.over and maya.over,
+    return {"call": n, "mode": mode, "caller": habit, "level": level, "job": vars(job), "reached_the_end": dave.over and maya.over,
             "facts_dave_said": sorted(dave.said), "marks": maya.marks, "answers": maya.answers,
             "stopped_before_being_spoken": [{"line": a, "why": b, "then": c} for a, b, c in dave.caught],
             "flagged_after": [{"line": t, "why": wrong_claims(t, job)} for t in said if wrong_claims(t, job)],
             "words": [{"who": w[0], "said": w[1], **({"cut off": True} if len(w) > 2 and w[2] else {})} for w in words]}
 
 
-async def main():
+async def main(mode):
     load_dotenv(ROOT / ".env")
     meter = Meter(ROOT / "data/spend.json")
     model, before, gate = Model(os.environ["OPENAI_API_KEY"], meter), meter.total, asyncio.Semaphore(6)
 
     async def turn(n):
         async with gate:
-            return await one_call(n, list(CALLERS)[n % len(CALLERS)], model)
+            return await one_call(n, list(CALLERS)[n % len(CALLERS)], model, mode)
     calls = await asyncio.gather(*(turn(n) for n in range(50)))
     spoken = sum(w["who"] == "dave" for c in calls for w in c["words"])
     out = {"what": "50 whole calls as text. The real model plays Dave and the caller; Maya is code. No sound, no phone, no timing.",
-           "when": datetime.now().astimezone().isoformat(timespec="minutes"), "model": f"{Model.NAME}, reasoning off",
+           "when": datetime.now().astimezone().isoformat(timespec="minutes"), "model": f"{Model.NAME}, reasoning off", "dave": mode,
            "counts_as_a_failure": "Dave says, or is stopped while saying, a day, time, price, mobile number or task that isn't this job's",
            "calls": len(calls), "dave_replies": spoken, "reached_the_end": sum(c["reached_the_end"] for c in calls),
            "lines_stopped_by_the_check_before_being_spoken": sum(len(c["stopped_before_being_spoken"]) for c in calls),
            "spoken_lines_flagged_by_the_same_check": sum(len(c["flagged_after"]) for c in calls),
            "cost_usd": round(meter.total - before, 4), "transcripts": calls}
-    (ROOT / "results/fact_check.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    (ROOT / ("results/fact_check_free.json" if mode == "free" else "results/fact_check.json")).write_text(json.dumps(out, indent=1, ensure_ascii=False))
     print(json.dumps({k: v for k, v in out.items() if k != "transcripts"}, indent=1))
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main("free" if "--free" in sys.argv else "scripted"))
