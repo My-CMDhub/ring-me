@@ -22,7 +22,7 @@ from line.dave import Dave, Model
 from line.free_dave import FreeDave
 from line.job import make_job, wrong_claims
 from line.maya import Maya
-from line.spend import Meter
+from line.spend import LIMIT, Meter
 
 CALLERS = {
     "lost at first": "You often miss things. Say things like 'What?' and 'Sorry?' first, and later ask for the exact thing you missed.",
@@ -96,7 +96,7 @@ async def one_call(n, habit, model, mode="scripted"):
 
 async def main(mode):
     load_dotenv(ROOT / ".env")
-    meter = Meter(ROOT / "data/spend.json")
+    meter = Meter(ROOT / "data/spend.json", float(os.environ.get("SPEND_LIMIT_USD") or LIMIT))
     model, before, gate = Model(os.environ["OPENAI_API_KEY"], meter), meter.total, asyncio.Semaphore(6)
 
     async def turn(n):
