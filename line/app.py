@@ -52,11 +52,21 @@ PASS_LASTS = 600            # seconds a browser's token is good for: long enough
 
 
 class Notice(Maya):
-    """The first words of every call, in Maya's voice. Nobody can talk over them."""
-    WORDS = "This is a practice call. Dave and Maya are AI characters. We keep some of your words, but never the sound. Putting you through."
+    """The first words of every call, in Maya's voice. Nobody can talk over them.
+
+    An iPhone screening an unknown caller shows the first sentence, so a call we make says who it is first (Dhruv, 11 Dec).
+    """
+    PREMISE = "Your tap's leaking: catch the day, time, price, his mobile number and what he needs you to do."
+    PROMISES = "Dave and Maya are AI characters; we keep some of your words, never the sound."
+    WORDS = f"This is a practice call. {PREMISE} {PROMISES} Putting you through."
+    RINGING = f"Hi, it's Ring Me, the phone-call practice line, ringing for your practice call with Dave the plumber. {PREMISE} {PROMISES}"
+
+    def __init__(self, job, rang_them=False):
+        super().__init__(job)
+        self.words = self.RINGING if rang_them else self.WORDS
 
     def opening(self):
-        return [Line(self.WORDS, keep_going=True)]
+        return [Line(self.words, keep_going=True)]
 
     def trouble(self):
         return self.opening()[0]                # a broken voice doesn't get them past it: they hear it all, or the call ends
@@ -65,8 +75,8 @@ class Notice(Maya):
         self.over = not cut
 
 
-def make_cast(job, model, level, before):
-    return [Notice(job), Dave(job, model, level, before), Maya(job)]
+def make_cast(job, model, level, before, rang_them=False):
+    return [Notice(job, rang_them), Dave(job, model, level, before, rang_them=rang_them), Maya(job)]
 
 
 def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=VOICE_URL):
@@ -83,7 +93,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         log.error("the spend count is damaged: calls will be turned away")
     model = model or Model(env["OPENAI_API_KEY"], meter)
     public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), site_noise()
-    waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang); call id -> how it ended; call ids
+    waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang, did we ring them); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
     ours = {n for n in (env.get("RING_FROM"), env.get("TWILIO_PHONE_NUMBER")) if n}     # numbers we ring testers from
@@ -129,7 +139,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         # When we ring a tester, the tester is the one being called. Only a call from our own number is ours: a browser's
         # device.connect() params arrive as form fields, so its To and Direction can say anything.
         caller = form.get("From", "")
-        if caller in ours and not caller.startswith("client:") and form.get("Direction", "").startswith("outbound"):
+        rang_them = caller in ours and not caller.startswith("client:") and form.get("Direction", "").startswith("outbound")
+        if rang_them:
             caller = form.get("To", "")
         try:
             begun = await asyncio.to_thread(memory.begin, caller)
@@ -139,9 +150,9 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         if not begun:
             return say(TOO_MANY)
         now, token = app.state.clock(), secrets.token_urlsafe(24)
-        for old in [t for t, (_, when, _) in waiting.items() if now - when > TOKEN_LASTS]:
+        for old in [t for t, (_, when, *_) in waiting.items() if now - when > TOKEN_LASTS]:
             del waiting[old]
-        waiting[token] = form.get("CallSid"), now, begun
+        waiting[token] = form.get("CallSid"), now, begun, rang_them
         answer, connect = VoiceResponse(), Connect(action="/after")
         connect.stream(url=public.replace("https://", "wss://", 1) + "/media").parameter(name="token", value=token)
         answer.append(connect)
@@ -190,19 +201,19 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         return say({"failed": SORRY, "time up": TIME_UP}.get(outcome))
 
     async def who_is_this(socket):
-        """(stream id, call id, who rang) if Twilio's hello carries a fresh token for this very call, else None."""
+        """(stream id, call id, who rang, did we ring them) if Twilio's hello carries a fresh token for this very call, else None."""
         try:
             async with asyncio.timeout(app.state.hello_within):
                 m = {}
                 while m.get("event") != "start":
                     m = json.loads(await socket.receive_text())
             start = m["start"]
-            sid, when, begun = waiting.pop(start["customParameters"]["token"])
+            sid, when, begun, rang_them = waiting.pop(start["customParameters"]["token"])
         except (TimeoutError, WebSocketDisconnect, ValueError, KeyError, TypeError, AttributeError):
             return None
         if sid != start.get("callSid") or app.state.clock() - when > TOKEN_LASTS:
             return None
-        return m["streamSid"], sid, begun
+        return m["streamSid"], sid, begun, rang_them
 
     @app.websocket("/media")
     async def media(socket: WebSocket):
@@ -211,7 +222,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         if not caller:
             await socket.close(1008)
             return
-        stream, sid, begun = caller
+        stream, sid, begun, rang_them = caller
         live.add(sid)
         try:
             await asyncio.to_thread(save_spent)
@@ -220,7 +231,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             live.discard(sid)
             await socket.close(1011)
             return
-        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before)
+        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them)
         call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
                     Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise)
         warming = asyncio.create_task(model.warm()) if isinstance(model, Model) else None

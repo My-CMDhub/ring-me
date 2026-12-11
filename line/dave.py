@@ -224,9 +224,9 @@ def _other_question(text):
 class Dave:
     voice = "e98bd614-9b9d-4031-b930-ed72482af858"              # Cartesia's Jasper, Australian, as in the approved sample
 
-    def __init__(self, job, model, level, before=None, clock=time.monotonic):
+    def __init__(self, job, model, level, before=None, clock=time.monotonic, rang_them=False):
         """`before` is Maya's marks from this caller's last call, or None if they're new."""
-        self.job, self.model, self.level, self.before, self._clock = job, model, LEVELS[level], before, clock
+        self.job, self.model, self.level, self.before, self._clock, self.rang_them = job, model, LEVELS[level], before, clock, rang_them
         self.speed, self.noise = self.level.speed, self.level.noise
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
@@ -245,10 +245,13 @@ class Dave:
     def opening(self):
         self._started = self._clock()
         if self.before is None:
+            if self.rang_them:                                  # he's ringing them back
+                return self._say("Yeah g'day, Dave here, the plumber. You rang about a leak? Sorry, bit loud here. What's going on?")
             return self._say("Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?")
         missed = [KINDS[f] for f in FACTS if self.before.get(f) != "right"][:2]      # by kind, never by value: no old number in this call
         last = f"You had {' and '.join(missed)} wrong last time, mate. Listen up, yeah?" if missed else "Maya reckons you got the lot last time."
-        return self._say(f"Dave here! Oh, it's you again! {last} What's busted now?")
+        hello = "Dave here, the plumber, ringing you back!" if self.rang_them else "Dave here!"
+        return self._say(f"{hello} Oh, it's you again! {last} What's busted now?")
 
     def _say(self, text):
         self._lines = [Line(text)]
