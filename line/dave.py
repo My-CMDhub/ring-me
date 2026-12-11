@@ -289,7 +289,6 @@ class Dave:
             yield line
 
     async def _decide(self, text):
-        asked_back = False
         self._help = help_for(text, self._help)
         if self._help:
             self._repeating = True                              # "what?" afterwards is about the job again
@@ -338,6 +337,12 @@ class Dave:
         if not asked and WAIT.search(text.lower()):
             yield Line("Righto, quick as ya can, mate.")
             return
+        async for line in self._reply(text, asked, unsaid, told, settled):
+            yield line
+
+    async def _reply(self, text, asked, unsaid, told, settled):
+        """Everything code didn't answer on its own: here, the model's small talk and then the next fact from code."""
+        asked_back = False
         if asked == "right":
             yield Line("Yeah, that's it.")
             if not unsaid:
@@ -456,7 +461,7 @@ class Dave:
         bad = self._wrong_for_small_talk(sentence)
         if not bad:
             return sentence
-        again = [{"role": "system", "content": PERSONA}, {"role": "user", "content":
+        again = [{"role": "system", "content": self._rewrite_system()}, {"role": "user", "content":
                  f"This line of Dave's says something he mustn't: {', '.join(bad)}. Write it again without that, in one short sentence.\n{sentence}"}]
         try:
             fixed = clean("".join([piece async for piece in self.model.write(again)]))
@@ -467,9 +472,15 @@ class Dave:
         self.caught.append((sentence, bad, "rewritten" if good else "replaced"))
         return fixed if good else ""
 
+    def _rewrite_system(self):
+        return PERSONA
+
     def _wrong_for_small_talk(self, sentence):
         # He's the plumber. Maya is only for a question he can't answer, or callers think she'll do what they should.
-        return not_small_talk(sentence, self.job) + (["Maya"] if re.search(r"\b(maya|office|someone else|not sure|dunno|don't know)\b", sentence.lower()) and not self._may_pass_to_maya else [])
+        return not_small_talk(sentence, self.job) + self._maya_too_soon(sentence)
+
+    def _maya_too_soon(self, sentence):
+        return ["Maya"] if re.search(r"\b(maya|office|someone else|not sure|dunno|don't know)\b", sentence.lower()) and not self._may_pass_to_maya else []
 
     def _prompt(self, text):
         job = f"The job, in their words: {self.problem}\nReact to that job." if self.problem else \
