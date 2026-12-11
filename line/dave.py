@@ -31,7 +31,7 @@ SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; aft
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
-distracted. The caller has a job for you, usually a leaking tap.
+distracted. The caller rings about a plumbing job.
 Write only Dave's small talk in reply to what they just said: one short spoken sentence, 3 to 10 words. No stage directions.
 Talk like a tradie: mate, yeah nah, no worries, reckon. You never slow down, teach or help with English.
 Somebody else tells them the booking. So you never mention or agree to a day, time, price, number, address, booking or anything they \
@@ -100,6 +100,16 @@ REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
 GOODBYE = re.compile(r"\b(bye|goodbye|see you|see ya|talk later)\b")
 AGREES = re.compile(r"\b(ok|okay|thanks?|great|good|perfect|fine|yes|yeah|yep|sure|alright|right|no worr?(?:y|ies)|no wories|no problems?|cheers|got it|cool)\b")
+# What's wrong at their place. Until he knows, he gives no booking: a person asks about the job first (first real call, 11 Dec).
+PROBLEM = re.compile(r"\b(leak\w*|drip\w*|block\w*|clog\w*|burst|broke\w*|bust\w*|crack\w*|taps?|faucets?|sinks?|toilets?|loo|dunny|cistern|"
+                     r"pipes?|pipework|shower|bath\w*|basin|drains?|hot water|water heater|flood\w*|overflow\w*|gutters?|sewer\w*|valve|washer|"
+                     r"kitchen|laundry|plumbing|gurgl\w*|smell\w*|pressure)\b")
+# "No", "I haven't said...", "what are you talking about": answered on its own, with no new fact on top.
+OBJECTION = re.compile(r"^\W*(?:no|nope|nah)\b(?!\W*(?:problems?|worr?(?:y|ies)|wories|dramas?)\b)|\bi (?:haven't|have not|didn't|did not)\b(?! (?:catch|hear|get))"
+                       r"|\bwhat (?:are )?you (?:are )?(?:talking|saying|on) about\b|\bnot what i\b|\blisten\b|\bthat's not\b")
+NOT_TOLD = re.compile(r"\bi (?:haven't|have not|didn't|did not) (?:said|say|seen|told|tell|explained?)\b")
+VISIT = re.compile(r"\b(come|coming|fix|sort|look at|have a look|help|book|visit|available|free)\b")     # "can you come?" wants the booking
+BRIDGES = ("Anyway, mate.", "Right, so.")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
@@ -220,11 +230,12 @@ class Dave:
         self.speed, self.noise = self.level.speed, self.level.noise
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
-        self._louder = self._plain = self._cut_ins = self._remarks = self._beat = 0
+        self._louder = self._plain = self._cut_ins = self._beat = self._quiet = 0     # _quiet: his replies in a row with no fact
         self._help, self._fallbacks = None, 0
         self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
         self.story = STORIES[(job.price // 10 + job.number + job.hour) % len(STORIES)]
-        self._lost_place = self._leaving = self._tried_to_leave = False
+        self._lost_place = self._leaving = self._checked_in = self._came_anyway = False
+        self.problem = None                                     # the caller's words for what's wrong, once they've said
         self._asked, self._started, self._told_them = None, clock(), False
         self._may_pass_to_maya = False
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
@@ -261,7 +272,7 @@ class Dave:
         return Line(("Yep, yep, righto, hang on.", "Yeah yeah, I'm with ya, go on.")[self._cut_ins - 1], keep_going=True)
 
     def _goodbye(self, for_good=False):
-        self._leaving = self._tried_to_leave = True
+        self._leaving = self._checked_in = True                # cut off, he goes after the next remark
         return Line("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!", keep_going=for_good)
 
     def _plainly(self, fact, speed):
@@ -283,6 +294,8 @@ class Dave:
             yield self._help
             return
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
+        if asked == ["task"] and NOT_TOLD.search(text.lower()):   # "...before I tell you what you need to do": his job, not their task
+            asked = None
         which, self._which = self._which, None
         if which and not asked:                                 # he asked which bit, so "the time" is an answer
             asked = [f for f in which if re.search(NAMES[f], text.lower())] \
@@ -330,17 +343,22 @@ class Dave:
             yield Line("Yeah, that's it.")
             if not unsaid:
                 return
-        question = asked != "right" and QUESTION.search(text.lower())
+        low = text.lower()
+        question = asked != "right" and QUESTION.search(low)
+        new_job = not self.problem and PROBLEM.search(low)
+        # Answer this turn, with no new fact on top. Telling him the job, or asking him to come, wants the booking.
+        holds = question and not VISIT.search(low) and not new_job or OBJECTION.search(low)
         repeats = facts_in(text, self.job) & self.said or says_task(text, self.job.task)
-        agrees = asked == "right" or not question and (settled or AGREES.search(text.lower()) or repeats and _all_right(text.lower(), self.job))
+        agrees = asked == "right" or not question and (settled or AGREES.search(low) or repeats and _all_right(low, self.job))
+        self.problem = self.problem or (text if new_job else None)
         self._may_pass_to_maya = bool(question)
-        if not unsaid and not question and (self._tried_to_leave or self._remarks or agrees):
+        if not unsaid and agrees and not holds:
             yield self._goodbye()
             return
         if self._lost_place:
             yield Line("Where was I? Yeah.")
         other = settled and question and _other_question(text)
-        if (agrees or settled) and not other and not told:
+        if (settled or agrees and self.problem and not new_job and not holds) and not other and not told:
             if asked != "right":
                 yield Line("Yeah, that's it." if settled and question else OKAYS[self._plain % len(OKAYS)])
         elif not told:
@@ -350,7 +368,16 @@ class Dave:
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
-        self._remarks += not unsaid and not question            # one remark is company, two is a loop
+        if not unsaid:                                          # they're still talking: check before going, go after the next turn
+            yield self._goodbye() if self._checked_in else Line("That it, mate? Anything else?")
+            self._checked_in = True
+            return
+        if (holds or not self.problem) and self._quiet < 2:
+            return
+        if self._quiet >= 2:                                    # two replies with no fact: back to the booking, as a busy tradie would
+            first = not self.problem and not self._came_anyway
+            self._came_anyway |= first
+            yield Line("Look, I'll come have a look anyway." if first else BRIDGES[self._plain % len(BRIDGES)])
         for line in self._next_facts(unsaid):
             yield line
 
@@ -420,7 +447,7 @@ class Dave:
             log.warning("model failed: %s", type(e).__name__)
         if not spoken:
             self._fallbacks += 1                                # the model is down: a busy tradie, not a stuck recording
-            yield Line(FALLBACKS[(self._fallbacks - 1) % len(FALLBACKS)])
+            yield Line(FALLBACKS[(self._fallbacks - 1) % len(FALLBACKS)] if self.problem else "What's the problem, mate?")
 
     async def _checked(self, sentence):
         bad = self._wrong_for_small_talk(sentence)
@@ -442,7 +469,9 @@ class Dave:
         return not_small_talk(sentence, self.job) + (["Maya"] if re.search(r"\b(maya|office|someone else|not sure|dunno|don't know)\b", sentence.lower()) and not self._may_pass_to_maya else [])
 
     def _prompt(self, text):
-        return [{"role": "system", "content": PERSONA}, *self.history[-6:], {"role": "user", "content": text}]
+        job = f"The job, in their words: {self.problem}\nReact to that job." if self.problem else \
+            "You don't know the job yet: react, then ask what's wrong."
+        return [{"role": "system", "content": f"{PERSONA}\n{job}"}, *self.history[-6:], {"role": "user", "content": text}]
 
     def heard(self, text, cut):
         """What had gone out of the last thing he said. The rest never happened."""
@@ -451,6 +480,7 @@ class Dave:
                 self.history.append({"role": "user", "content": self._asked})
             self.history.append({"role": "assistant", "content": text})
             self.said |= facts_in(text, self.job)
+            self._quiet = 0 if facts_in(text, self.job) else self._quiet + bool(self._asked)
             self._corrected |= self._correcting & facts_in(text, self.job)
             self._told_them = self._told_them or AI in text
             self._last = self._last if self._repeating else self._lines or self._last

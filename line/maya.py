@@ -86,6 +86,14 @@ def _mark_time(s, numbers, job):
 
 QUESTIONS = {"day": "What day did he tell you?", "time": "What time?", "price": "And the price?", "address": "What address?",
              "task": "And what does he need from you?"}
+AGAIN = {"day": "What day did Dave say he'd come?", "time": "And what time did he say?", "price": "What did he say it'd cost?",
+         "address": "And where's he coming to?", "task": "And what did he ask you to do?"}
+LEADS = ("Sorry, I'm just writing it up.", "No rush.", "Just for the sheet, then.")
+# Questions to her, never answers (first real call, 11 Dec: "Quarter past seven means?" was marked as a wrong price).
+EVERYTHING = re.compile(r"\b(?:repeat|again|say|tell|read|go over)\b.*\b(?:all|everything|whole|the lot)\b|\b(?:all|everything)\b.*\bagain\b")
+MEANS = re.compile(r"\bmeans\W*$|\bmeans what\b|\bmeaning\b|\bwhat (?:do|does|did) (?:you|that|it|this|he) mean\b|\b(?:don't|do not) understand\b(?! (?:him|dave|what he))"
+                   r"|\bwrong answer\b|\byou(?:'re| are) (?:wrong|not answering)\b|\bnot what i (?:asked|said|meant)\b|\bconfus")
+WHAT_WAS_IT = re.compile(r"\bwhat (?:was|is) (?:it|that)\b")
 
 
 def _short(job, fact):
@@ -101,7 +109,8 @@ class Maya:
         self.job, self.over = job, False
         self.marks, self.answers = {}, {}
         self._asked_twice = self._leaving = False
-        self._before = self._last = self._unfinished = self._help = None
+        self._before = self._last = self._unfinished = self._help = self._told = None
+        self._again = 0
 
     @property
     def caught(self):
@@ -147,20 +156,46 @@ class Maya:
                 yield Line(f"Got it. {QUESTIONS[fact]}")
                 return
             self._unfinished = None
-        result = mark(fact, text, self.job)
+        question = EVERYTHING.search(text.lower()) or MEANS.search(text.lower())
+        result = None if question else mark(fact, text, self.job)
+        if question or result is None and WHAT_WAS_IT.search(text.lower()) and self._told:
+            yield self._explain(text, fact)
+            return
         if result is None and not self.marks and re.search(r"\b(bye|thanks?|thank you|see you|see ya|cheers)\b", text.lower()):
             return                                              # that was for Dave
         if (result is None or asked_for(text, set()) == "vague" and result != "missed") and not self._asked_twice:
             self._asked_twice = True
-            yield Line(f"Sorry, I'm just writing it up. {QUESTIONS[fact]}")
+            yield self._ask_again(fact)
             return
         self.marks[fact], self.answers[fact], self._asked_twice, self._last = result or "missed", text, False, fact
+        self._told = fact
         for later in FACTS[FACTS.index(fact) + 1:]:
             if result == "right" and later not in self.marks and mark(later, text, self.job) == "right":
                 self.marks[later], self.answers[later] = "right", text
         yield Line(f"{self._react(fact)} {QUESTIONS[self._next()]}" if self._next() else self._react(fact))
         if not self._next():
             yield self._goodbye()
+
+    def _ask_again(self, fact, lead=None):
+        """Never the same words twice in a row, and "writing it up" once a call."""
+        n, self._again = self._again, self._again + 1
+        lead = lead or (LEADS[n] if n < len(LEADS) else "")
+        return Line(f"{lead} {(QUESTIONS, AGAIN)[n % 2][fact]}".strip())
+
+    def _explain(self, text, fact):
+        """What a fact she's already been through means, in other words, or all of them; then the question again."""
+        s, job = text.lower(), self.job
+        if EVERYTHING.search(s):
+            done = [_short(job, f) + (" dollars" if f == "price" else "") for f in FACTS if f in self.marks and f != "task"]
+            return self._ask_again(fact, f"Sure. {', '.join(done)}." if done else "Sure.")
+        about = next((f for f in self.marks if _short(job, f).lower() in s), self._told)
+        clock = plain(job, "time", 2)
+        meaning = {"day": f"He's coming on {job.day}, in the {job.part}.",
+                   "time": f"{_short(job, 'time').capitalize()} means {clock[0].lower()}{clock[1:]}",
+                   "price": f"It's {plain(job, 'price')[0].lower()}{plain(job, 'price')[1:]}",
+                   "address": f"House number {WORDS[job.number]}, on {job.street}.",
+                   "task": f"He needs you to {job.task}."}.get(about, "I just need what Dave told you, for the job sheet.")
+        return self._ask_again(fact, f"Sorry. {meaning}" if "wrong" in s or "not what" in s else meaning)
 
     def _react(self, fact):
         truth, result = _short(self.job, fact), self.marks[fact]

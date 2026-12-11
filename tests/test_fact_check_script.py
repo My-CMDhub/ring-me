@@ -7,7 +7,7 @@ from scripts.fact_check import CALLERS, NAMES_IT, one_call
 
 class Echo:
     async def write(self, messages):
-        yield "Okay mate." if messages[0]["content"].startswith("You are on the phone") else "Yeah, flat out here."
+        yield "Okay mate, my tap is leaking." if messages[0]["content"].startswith("You are on the phone") else "Yeah, flat out here."
 
 
 def test_the_vague_three_times_caller_gets_which_bit_then_the_fact():

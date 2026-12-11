@@ -36,7 +36,8 @@ def test_or_only_means_a_choice_between_two_facts():
 
 def test_repeating_that_he_is_an_ai_does_not_stop_the_call():
     d = dave(FIRST, "It'll be a hundred and eighty all up.")
+    talk(d, "My tap is leaking.")
     first = " ".join(line.text for line in talk(d, "Are you a real person or AI?"))
-    assert first.startswith("Yeah, I'm an AI character") and "Thursday" in first
+    assert first.startswith("Yeah, I'm an AI character") and "eighty" not in first        # a question gets its answer, no new fact on top
     again = " ".join(line.text for line in talk(d, "I remember you are an AI character."))
     assert "AI character" not in again and "eighty" in again

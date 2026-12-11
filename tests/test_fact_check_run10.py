@@ -80,7 +80,7 @@ def test_where_was_i_only_when_a_fact_was_cut_off():
     talk(d, "Thursday at quarter past four, is that right?", cut="Yeah, that")
     assert not talk(d, "How long have you been a plumber?")[0].text.startswith("Where was I")
     d = _dave(set())
-    talk(d, "Okay.", cut="I'll swing by")
+    talk(d, "My tap is leaking.", cut="Yeah, no worries, mate. I'll swing by")       # the job first, since the first real call
     assert talk(d, "Okay, cheers.")[0].text.startswith("Where was I")
 
 
