@@ -3,6 +3,7 @@
 !/README.md
 .claude/
 plan/
+.remember/
 
 # Secrets, environments, caches, call data
 .env
@@ -13,3 +14,6 @@ __pycache__/
 data/
 logs/
 *.wav
+CLAUDE.md
+.impeccable/
+.pytest_cache/
