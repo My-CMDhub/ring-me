@@ -20,14 +20,16 @@ from openai import AsyncOpenAI
 from line.call import CHECK_IN, HOLD_ON, Line
 from line.help import help_for
 from line.mixer import SITES
-from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, short, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, wrong_claims
 from line.spend import model_cost
+from line.world import made_up, true_to_world
 
 log = logging.getLogger(__name__)
 Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is seconds of the caller talking, or None for never
 # The noise sits well under him at every level: he is hard because he is fast, distracted and cuts in (results/balance.json).
 LEVELS = {1: Level(1.0, 0.25, None), 2: Level(1.15, 0.35, 8), 3: Level(1.3, 0.5, 5)}
 PLAIN_SPEED = 0.85
+DIGIT_SPEED = 0.75             # his mobile one digit at a time, for the third ask or "one by one"
 SPREAD = 0.05                   # a call can be this much faster or slower than its level; the hardest is never slower
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
@@ -68,6 +70,11 @@ GOODBYES = ("Righto, gotta run! Maya from the office is jumping on to write it u
             "Okay, I'm off, mate! Maya from the office will jump on and write it up. Cheers!",
             "Right, back to it! Maya from the office is coming on to write it up. See ya!",
             "Gotta go, mate! Maya from the office is jumping on for the write-up. Hooroo!")
+JOB_FIRST = ("First things first, mate, what's the problem this time?", "We'll get to that. What's wrong at your place this time, mate?",
+             "Righto, but what's the trouble this time, mate?")
+DONT_KNOW = ("Dunno, mate, Maya'd know.", "No idea, mate. Maya in the office would know.", "Couldn't tell ya, mate. Ask Maya.")
+# The third ask for his mobile, or any of these, gets it one digit at a time (call 35: "each digit one by one very slowly, please").
+ONE_BY_ONE = re.compile(r"\b(?:one by one|digit by digit|(?:each|every|one) digit|one (?:number )?at a time|number by number)\b")
 REST_TO_MAYA = ("And Maya will give you the rest.", "Maya will give you the rest, mate.", "Maya's got the rest for ya.")
 THATS_IT = ("Yeah, that's it.", "Yep, that's the one.", "Yeah, that's right.", "Yep, you got it.", "Yeah, spot on.")
 WRAP_UP = ("That it, mate? Anything else?", "Anything else, mate, or is that it?", "That all, mate?", "Got everything, mate? Anything else?")
@@ -151,9 +158,12 @@ NAMES = {
             r"(?:do|prepare|get ready|have ready|buy|get|turn|shut|clear|move|put|leave|unlock)\b",
 }
 JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*(?:the|your) (day|time|price|number|mobile)\W*(?:please|again|sorry|mate)?\W*")
-ASKING = re.compile(rf"\?|{WHEN}|\b(what|which|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed)\b")
+ASKING = re.compile(rf"\?|{WHEN}|\b(what|which|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed|slowly|slower)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
-ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b")
+# What the price covers is the world's (line/world.py), not the task: "hundred and fifty dollars all up for what?" (call 35).
+ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b"
+                                  r"|\bwhat(?:'s| is| does| do)? (?:that|it|this|the (?:price|cost|charge))\b[^.?!]{0,12}?\b(?:for|cover\w*|includ\w*)\b"
+                                  r"|\b(?:dollars|bucks|all up|price|cost)\b[^.?!]{0,12}?\bfor what\b|\bwhat(?:'s| is) (?:included|covered)\b")
 # Any of these and "yes" could be a yes to something wrong.
 TURNED_AROUND = re.compile(r"\bno\b(?! (?:problems?|worr?(?:y|ies)|wories|dramas?)\b)|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
 ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
@@ -325,6 +335,7 @@ class Dave:
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
         self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
+        self._number_asks, self._dont_knows = 0, 0
 
     def _pick_for_this_call(self, past, hardest):
         """What makes this call his day and not the last one: a story they haven't heard, a mood, a site, a speed, where Mick comes in.
@@ -437,6 +448,8 @@ class Dave:
         if isinstance(asked, list) and "task" in self.said & self._wrong_in(text):
             asked = [f for f in FACTS if f in asked or f == "task"]      # "I'll clear the cupboard" with wrong numbers (run 12 call 47)
         which, self._which = self._which, None
+        if ONE_BY_ONE.search(low) and "address" in self.said:
+            asked = ["address"]
         if which and not asked:                                 # he asked which bit, so "the time" is an answer
             asked = [f for f in which if re.search(NAMES[f], text.lower())] \
                 or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
@@ -467,6 +480,11 @@ class Dave:
                 yield line
             return
         self._louder = 0
+        # A caller back again who opens on last time ("the price and both things I got wrong?") is asked about this time first (call 35).
+        # A first call's exact question still gets its fact (test_first_real_call.py).
+        if self.before is not None and isinstance(asked, list) and not (self.problem or self._came_anyway or self.said) and self._quiet < 2:
+            yield Line(self._pick(JOB_FIRST, self._quiet))
+            return
         if asked and asked not in ("vague", "right"):
             wrong = set() if CHOICE.search(_numbers_as_digits(text)) else _kinds_of_wrong(text, self.job)
             stuck = [f for f in asked if f in wrong & self._corrected]     # a real tradie puts a wrong value right once
@@ -476,7 +494,7 @@ class Dave:
             for fact in asked:
                 if fact not in stuck:
                     self._correcting |= {fact} & wrong
-                    yield self._plainly(fact, PLAIN_SPEED)
+                    yield self._digits() if fact == "address" and self._one_digit_at_a_time(low) else self._plainly(fact, PLAIN_SPEED)
             if len(stuck) == len(asked):
                 for line in self._next_facts(unsaid) if unsaid else [self._goodbye()]:
                     yield line
@@ -561,6 +579,13 @@ class Dave:
             yield Line(self._pick(ONE_MORE))
             yield self._plainly("task", None)
 
+    def _one_digit_at_a_time(self, low):
+        self._number_asks += "address" in self.said
+        return bool(ONE_BY_ONE.search(low)) or self._number_asks >= 3
+
+    def _digits(self):
+        return Line(f"My mobile, one at a time. {one_by_one(self.job.mobile)}", DIGIT_SPEED)
+
     def _yes_to(self, text):
         """"Is that including parts?" after the facts: a bare "yeah, that's it" would sound like a yes to the parts."""
         right = facts_in(text, self.job) & self.said | ({"task"} if "task" in self.said and says_task(text, self.job.task) else set())
@@ -609,7 +634,7 @@ class Dave:
 
     async def _small_talk(self, text):
         """At most two sentences from the model, each checked before it's spoken. If none survives, code has one."""
-        spoken, give_up = 0, time.monotonic() + SMALL_TALK_WAIT
+        spoken, give_up, caught = 0, time.monotonic() + SMALL_TALK_WAIT, len(self.caught)
         try:
             async with aclosing(sentences(self.model.write(self._prompt(text)))) as written:
                 while spoken < 2:
@@ -622,7 +647,11 @@ class Dave:
                         spoken += 1
         except Exception as e:
             log.warning("model failed: %s", type(e).__name__)
-        if not spoken:
+        if not spoken and len(self.caught) > caught and QUESTION.search(text.lower()):
+            self._fallbacks += 1                                # it made something up: he doesn't know, so he says so
+            self._dont_knows += 1
+            yield Line(self._pick(DONT_KNOW, self._dont_knows - 1))
+        elif not spoken:
             self._fallbacks += 1                                # the model is down: a busy tradie, not a stuck recording
             yield Line(self._pick(FALLBACKS, self._fallbacks - 1, 2) if self.problem else self._pick(NO_JOB_YET, self._fallbacks - 1))
 
@@ -646,7 +675,11 @@ class Dave:
 
     def _wrong_for_small_talk(self, sentence):
         # He's the plumber. Maya is only for a question he can't answer, or callers think she'll do what they should.
-        return not_small_talk(sentence, self.job) + self._maya_too_soon(sentence)
+        return not_small_talk(sentence, self.job) + made_up(true_to_world(sentence), self._heard()) + self._maya_too_soon(sentence)
+
+    def _heard(self):
+        """Everything the caller has said, so a name they gave can be said back."""
+        return " ".join([m["content"] for m in self.history if m["role"] == "user"] + [self._asked or ""])
 
     def _maya_too_soon(self, sentence):
         return ["Maya"] if re.search(r"\b(maya|office|someone else|not sure|dunno|don't know)\b", sentence.lower()) and not self._may_pass_to_maya else []

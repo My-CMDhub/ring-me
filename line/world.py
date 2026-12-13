@@ -1,0 +1,59 @@
+"""Dave and Maya's world: the same for every call, so who they are and how the business works never changes from call to call.
+
+Made up, and kept clear of the five facts of a job (line/job.py): no day, clock time or price, nothing a caller could take for one.
+Both models get WORLD. Every sentence they write has what's TRUE here taken out before the checks read it, so "twenty years" or
+"about an hour" can be said, and anything else with a number, a name or a promise in it is still caught.
+"""
+import re
+
+WORLD = """THE WORLD (the same on every call; this and the call card are all you know):
+Dave: a plumber for twenty years. Runs a small business with two vans, with Mick, his apprentice, in his second year: keen, clumsy, \
+a good kid. Dave is friendly, flat out and straight with people. He does taps, toilets, leaks, blocked drains and burst pipes. He \
+doesn't do gas fitting (you'd want a gasfitter), electrical (a sparky) or renovations (a builder).
+Maya: runs the office part-time: bookings, invoices and the job sheets. She rings to confirm and can move a booking. She doesn't \
+know plumbing details ("I'd have to ask Dave").
+The business: works six days a week, never Sundays. The all-up price on a small job covers the call-out, labour and standard parts \
+like washers and cartridges; a whole new tap or anything bigger is quoted on the day, never a number on the phone. Pay by card or \
+bank transfer after the job; no deposit for small jobs. A small tap or toilet job usually takes about an hour, never a promise. \
+Workmanship is guaranteed for twelve months. To cancel or move a booking, ring the office by the day before. Not home? Text \
+Dave's mobile. Dave parks the van on the street. Pets just need to be out of his way while he works.
+If something isn't here or on the card, you don't know it: say so in character (Dave: "Dunno, mate, Maya'd know"; Maya: "I'd \
+have to check with Dave"). Never make up a number, a name, a brand, a service or a promise."""
+
+_SMALL_PARTS = r"(?:the |your |any |all |little bits like |things like |stuff like )*" \
+               r"(?:call[- ]?outs?|labou?r|(?:standard|small|basic|little) parts|washers?|cartridges?|seals?|o-rings?)"
+TRUE = re.compile("|".join([
+    r"\b(?:twenty|20) years\b", r"\b(?:two|2) (?:vans|utes)\b", r"\b(?:second|2nd)[- ]year\b", r"\b(?:twelve|12)[- ]months?\b",
+    r"\bsix days a week\b", r"\b(?:not|never|no|don't work|closed)(?: on)? sundays?\b",
+    # How long the job takes, never when he'll arrive ("there in about an hour") and never a rate ("an hour" alone stays caught)
+    r"(?<!\bin )(?<!\bthere )\b(?:about|around|roughly|usually|normally|under|less than|takes?|maybe) (?:about |around |under )?an hour\b"
+    r"(?! (?:rate|charge))(?:,? (?:love|mate))?(?:,? (?:but |though )?(?:no promises|(?:he |i |dave |we )?can't promise(?: (?:that|it))?|never a promise))?",
+    # What the price covers, as a list of only these. "covers the call-out and a new tap" isn't taken out, so "covers" is caught.
+    rf"\b(?:covers?|includes?|including|that's)\s+{_SMALL_PARTS}(?:(?:,\s*|\s+)(?:and |plus |like |or )?{_SMALL_PARTS})*(?=\s*(?:[.!?;]|,? but\b|,? mate\b|$))",
+    r"\b(?:no|without a|don't (?:need|take|ask for)(?: a)?|never (?:take|ask for) a|no need for a) deposit\b",
+    r"\bcard or (?:a |by )?bank transfer\b|\bbank transfer or card\b|\bby card\b|\b(?:take|takes|taking) card\b|\bcard(?:'s| is) (?:fine|good|ok|okay)\b",
+    r"\bquoted? (?:it )?on the day\b",
+    r"\b(?:don't|doesn't|do not|can't|won't|not|never) (?:do |touch |handle )?(?:any )?(?:gas(?: fitting)?|electrical|renos?|renovations?)\b",
+    r"\b(?:ring|call|give) (?:maya|the office|us)(?: a (?:ring|call|bell))?(?=[^.!?]{0,40}\b(?:move|cancel|change|reschedul\w*|day before)\b)",
+    r"\bif you(?:'re| are)? (?:not|won't be|can't be) (?:at )?home\b",
+    r"\bpark(?:s|ing)? (?:the van |the ute )?(?:out )?on the street\b",
+]), re.I)
+# What the world says isn't so, or a kind of claim nothing here backs. Numbers, days and prices are caught by the job's checks.
+NOT_SO = re.compile(r"\b(?:cash|hourly|by the hour|lifetime|after[- ]hours|weekend rates?)\b", re.I)
+KNOWN = {"i", "ai", "dave", "mick", "maya", "aussie", "australian", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+         "sunday", "sundays", "g'day", "mate",
+         # Ordinary words a model capitalises after a comma: "Anyway, Two hundred and sixty dollars."
+         *"""the a an it its it's that this he she we you they his her my your and but so yeah yep yes nah no oh ah hey anyway righto
+         look well okay ok right sorry thanks one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty
+         sixty seventy eighty ninety hundred quarter half""".split()}
+
+
+def true_to_world(text):
+    """The sentence with what the world says is true taken out, for the checks to read what's left."""
+    return TRUE.sub(" ", text.replace("’", "'"))
+
+
+def made_up(sentence, heard=""):
+    """Specifics nothing backs: a name or brand they didn't say first, or something the world says isn't so."""
+    names = re.findall(r"(?<=[a-z,;:'] )([A-Z][a-z]+)", sentence.replace("’", "'"))
+    return NOT_SO.findall(sentence) + [n for n in names if n.lower() not in KNOWN and n.lower() not in heard.lower()]

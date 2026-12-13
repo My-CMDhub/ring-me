@@ -4,6 +4,8 @@ import re
 from collections import Counter
 from dataclasses import dataclass, replace
 
+from line.world import true_to_world
+
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 PRICES = [130, 140, 150, 160, 170, 180, 190, 240,  # no 230: "two thirty" is also a time
           250, 260, 270, 280, 290]
@@ -198,6 +200,11 @@ def spoken(mobile):
     return ", ".join("-".join(word[d] for d in part) for part in (mobile[:4], mobile[4:7], mobile[7:]))
 
 
+def one_by_one(mobile):
+    """'Oh, four, nine, one, five, seven, oh, one, five, six.': for the third ask, or "one by one". Still read as the mobile by `facts_in`."""
+    return (", ".join("oh" if d == "0" else WORDS[int(d)] for d in mobile) + ".").capitalize()
+
+
 def rough(job, group, n=0):
     """The facts the way he says them the first time: quick, in passing, as a tradie would."""
     past = plain(job, "time").split(", ")[1].rstrip(".")
@@ -227,7 +234,9 @@ def not_small_talk(text, job):
     """Why this can't be small talk: any fact at all, even a true one, or agreeing to something the model can't know is true.
 
     Four 50-call runs showed why true facts are out too. The model put the right price on another job, and the visit's day on his career.
+    What the world (line/world.py) says is true can be said: "twenty years", "about an hour".
     """
+    text = true_to_world(text)
     s = _numbers_as_digits(text)
     bad = wrong_claims(text, job) + re.findall(r"\d+", s) + AGREEING.findall(s) + PROMISES.findall(s)
     bad += re.findall(rf"\b(?:{'|'.join([d.lower() for d in DAYS] + list(PART))}|{ROAD})\b", s)
