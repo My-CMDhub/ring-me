@@ -6,9 +6,9 @@ Four tasks run at once, each the only owner of its job:
   _take_words     turns from Deepgram
   _play           the characters, one reply at a time
 
-A character is any object with: voice, speed, noise, over, opening(), answer(text), heard(text, cut), silence(times),
+A character is any object with: voice, speed, noise, over, opening(), answer(text), heard(text, cut, played), silence(times),
 cut_in(seconds), trouble(), deaf(), and may have wait_longer: seconds more before the first check-in.
-The words are theirs; this file never writes one.
+The words are theirs; this file never writes one. `played` is what became of each line of the reply: a Played per line.
 """
 import asyncio
 import base64
@@ -19,8 +19,9 @@ import re
 import time
 from contextlib import aclosing
 from dataclasses import dataclass
+from typing import NamedTuple
 
-from line.mixer import Leveller, Mixer
+from line.mixer import RATE, Leveller, Mixer
 from line.spend import OverBudget
 from line.vad import VoiceDetector
 
@@ -35,7 +36,7 @@ CHECK_IN, LAST_CHECK, HANG_UP = 20, 25, 40
 HOLD_ON = 90                # before the first check-in, for someone who said "hang on" or "let me write it down"
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
-                       "good great cool nice fine thanks gotcha".split())
+                       "good great cool nice fine thanks gotcha ahh ohh aha cheers sweet lovely perfect awesome ta".split())
 
 
 @dataclass(frozen=True)
@@ -46,11 +47,19 @@ class Line:
     keep_going: bool = False        # the caller can't stop this one
     emotion: str | None = None      # one of Cartesia's, or None for the voice as it is
     away: bool = False              # said to somebody else, with his mouth turned from the phone
+    pieces: tuple = ()              # said a piece at a time, `gap` seconds of quiet between, for a "yep"; their words make `text`
+    gap: float = 0.0
+
+
+class Played(NamedTuple):
+    line: Line
+    heard: str                      # its words that reached the phone
+    unheard: str                    # the rest of it, which never did
 
 
 def wants_the_floor(words):
     """Real words, not "mm-hm". A first guess of one or two letters isn't trusted: Deepgram often corrects it."""
-    words = re.sub(r"\b(i see|got it|of course|thank you)\b", "", words.lower().replace("-", ""))
+    words = re.sub(r"\b(i see|got it|of course|thank you|uh huh|mm hmm)\b", "", words.lower().replace("-", ""))
     return any(w not in LISTENING_NOISES and (len(w) > 2 or w in ("no", "eh")) for w in re.findall(r"[a-z0-9']+", words))
 
 
@@ -62,6 +71,7 @@ class Call:
         self._turns = asyncio.Queue()
         self._reply, self._who, self._cut, self._cut_next = None, cast[0], False, False
         self._words, self._queued_ms, self._starts = [], 0, []  # _starts: where each line begins, and whether it can be stopped
+        self._out = []                                          # the lines of this reply that have begun going out
         self._caller_since = None                               # when they started talking, if they still are
         self._came_on = 0                                       # when the character they're talking to came on
         self._detector = VoiceDetector()
@@ -279,6 +289,7 @@ class Call:
         """Says the lines, tells the character what had gone out, and returns that. One failure is covered, two end the call."""
         self._mixer.stop_talking()
         self._words, self._queued_ms, self._starts, self._cut, self._cut_next, self._held = [], 0, [], False, False, None
+        self._out = []
         if isinstance(lines, list) and lines:                  # known now, so a line nobody can stop can't be stopped before it begins
             self._starts.append((0, not lines[0].keep_going))
         self._reply = asyncio.create_task(self._say_lines(lines))
@@ -289,16 +300,24 @@ class Call:
         sent = self._mixer.stop_talking()
         cut = self._reply.cancelled()
         failure = None if cut else self._reply.exception()
-        text = " ".join(w for w, end in self._words if end <= sent) if cut or failure else self._reply.result()
+        text = " ".join(w for w, end, _ in self._words if end <= sent) if cut or failure else self._reply.result()
         if cut or text:
             self._note("cut off after" if cut else "said", text)
-        self._who.heard(text, bool(cut or failure))
+        self._who.heard(text, bool(cut or failure), self._played(sent if cut or failure else None))
         if failure:
             log.warning("reply failed: %s", type(failure).__name__)
             if covering:
                 raise failure
             return await self._say([self._who.trouble()], covering=True) or text
         return text
+
+    def _played(self, sent):
+        """Each line that began going out, with what of it reached the phone. `sent` None: all of it did."""
+        out = []
+        for i, line in enumerate(self._out):
+            heard = line.text if sent is None else " ".join(w for w, end, n in self._words if n == i and end <= sent)
+            out.append(Played(line, heard, " ".join(line.text.split()[len(heard.split()):])))
+        return out
 
     async def _say_lines(self, lines):
         said = []
@@ -309,6 +328,7 @@ class Call:
                 except StopAsyncIteration:
                     break
                 self._starts.append((self._queued_ms, not line.keep_going))
+                self._out.append(line)
                 await self._say_line(line)
                 said.append(line.text)
         while self._mixer.talking:
@@ -316,15 +336,19 @@ class Call:
         return " ".join(said)
 
     async def _say_line(self, line):
-        starts = self._queued_ms
-        speed, level = line.speed or self._who.speed, Leveller(line.volume, line.away)
-        async with aclosing(self._voice.say(line.text, self._who.voice, speed, line.emotion)) as sound:
-            async for got in sound:
-                if isinstance(got, bytes):
-                    self._mixer.say(level(got))
-                    self._queued_ms += len(got) / 16
-                else:
-                    self._words += [(word, starts + end * 1000) for word, end in got]
+        speed, level, n = line.speed or self._who.speed, Leveller(line.volume, line.away), len(self._out) - 1
+        for i, piece in enumerate(line.pieces or (line.text,)):
+            if i:                                               # quiet under the noise: the call can still stop or hold him here
+                self._mixer.say(bytes(int(line.gap * RATE) * 2))
+                self._queued_ms += line.gap * 1000
+            starts = self._queued_ms
+            async with aclosing(self._voice.say(piece, self._who.voice, speed, line.emotion)) as sound:
+                async for got in sound:
+                    if isinstance(got, bytes):
+                        self._mixer.say(level(got))
+                        self._queued_ms += len(got) / 16
+                    else:
+                        self._words += [(word, starts + end * 1000, n) for word, end in got]
 
 
 async def _one_by_one(lines):

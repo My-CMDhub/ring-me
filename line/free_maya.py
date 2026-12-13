@@ -15,7 +15,7 @@ import time
 from contextlib import aclosing
 
 from line.call import CHECK_IN, HOLD_ON, Line
-from line.dave import AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, sentences
+from line.dave import AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note, sentences
 from line.help import help_for
 from line.job import DAYS, FACTS, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, one_by_one, says_task, short, spoken, wrong_claims
 from line.maya import EVERYTHING, Maya, mark
@@ -164,6 +164,7 @@ class FreeMaya(Maya):
         self._since, self._asked, self._card_now, self._asking = clock(), None, "", None
         self._numbers = self._dont_knows = 0                    # asks for his mobile again; her "I'd have to check" lines
         self._ending_now = self._ended = False                  # her ending is in this reply; it's gone out
+        self._cut_note = ""                                     # where her last reply was cut, for the card
 
     def opening(self):
         self._since = self._clock()
@@ -177,7 +178,7 @@ class FreeMaya(Maya):
             return [Line("I think I've lost you. Ring us back any time. Bye!")]
         return [Line(SILENCE[times - 1])]
 
-    async def answer(self, text):
+    async def _answer(self, text):
         self._asked, self._before = text, (dict(self.marks), dict(self.answers), self._tries)
         self._help = help_for(text, self._help)
         if self._help:
@@ -413,7 +414,7 @@ class FreeMaya(Maya):
         job, nxt = self.job, self._next()
         done = [f"{NAMES[f]}: {self.marks[f]}" + (", and you've told them" if f in self._told and self.marks[f] != "right" else "") for f in FACTS if f in self.marks]
         card = ["JOB SHEET CARD, from code. Code has marked their answers; never say or hint at a different mark.",
-                "Marked so far: " + ("; ".join(done) if done else "nothing yet."), *notes]
+                "Marked so far: " + ("; ".join(done) if done else "nothing yet."), *([self._cut_note] if self._cut_note else []), *notes]
         card += [f"Their answer for {NAMES[f]} wasn't right. Put it right kindly, in your own sentence, with exactly these words: {he_said(job, f)}"
                  + (". Start like a correction (\"Ah, not quite\", \"Close, but\"), never \"No worries\"." if self.marks[f] in ("wrong", "half") else "")
                  for f in must]
@@ -479,11 +480,12 @@ class FreeMaya(Maya):
         n = self._n % len(DONE)
         return Line(f"{DONE[n]} {caught} {tip} {INVITE[n]} " + (ANYTHING_ELSE[n % len(ANYTHING_ELSE)] if stay else "Bye!"))
 
-    def heard(self, text, cut):
+    def heard(self, text, cut, played=None):
         """What had gone out of her last reply. The rest never happened."""
         if cut and not text and self._before:                   # they were still answering: mark the whole answer, once
             self.marks, self.answers, self._tries = self._before
         self._ended |= self._ending_now and bool(text)
+        self._cut_note = cut_note(played) if cut and text and played else ""
         self.wait_longer = HOLD_ON - CHECK_IN if self._asked and WAIT.search(self._asked.lower()) \
             else AFTER_THE_END - CHECK_IN if self._ended else AFTER_A_QUESTION if text.rstrip().endswith("?") else 0
         if text:

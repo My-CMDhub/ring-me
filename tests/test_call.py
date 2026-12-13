@@ -55,7 +55,7 @@ class Actor:
             yield line if isinstance(line, Line) else Line(line)
         self.over = not self.replies
 
-    def heard(self, text, cut):
+    def heard(self, text, cut, played=None):
         self.history.append((text, cut))
 
     def silence(self, times):

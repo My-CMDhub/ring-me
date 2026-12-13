@@ -82,6 +82,10 @@ class FreeDave(Dave):
         card.append("No other booking exists. Don't make up, change or agree to any other day, time, price, number or thing for the caller to do.")
         if self._mood_now():
             card.append(f"How your day's going, for a touch of small talk if it fits: {self._mood_now()}")
+        if self.cut_note:
+            card.append(self.cut_note)
+        if self._ack:
+            card.append(f"They only said '{self._asked}': they're listening. A word or two back at most, then the next thing on the card.")
         if self._covers:
             card.append("They asked what the price covers: say it from the world in one sentence. Don't say the price again.")
         if self._off >= OFF_TOPIC_AFTER:
@@ -128,7 +132,7 @@ class FreeDave(Dave):
         question, holds = QUESTION.search(low), OBJECTION.search(low)
         if self._new_job:
             self._quiet = 0                                     # the job at last: the model answers it and gives the day itself
-        if not unsaid and not holds and (asked == "right" or not question and (settled or AGREES.search(low))):
+        if not unsaid and not holds and (asked == "right" or not question and (settled or self._ack or AGREES.search(low))):
             yield self._goodbye()
             return
         self._may_pass_to_maya = bool(question)
@@ -159,7 +163,7 @@ class FreeDave(Dave):
             yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
             return
-        stalled = self._quiet >= 2 and not (asked_back or holds) or self._quiet >= 4
+        stalled = self._ack and bool(self.problem or self._came_anyway) or self._quiet >= 2 and not (asked_back or holds) or self._quiet >= 4     # "mm-hm": on to what's next
         if gave or not (stalled or self._fallbacks > down and self._due()):
             return
         first = not self.problem and not self._came_anyway

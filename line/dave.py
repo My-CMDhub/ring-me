@@ -14,13 +14,14 @@ import re
 import time
 from collections import Counter, namedtuple
 from contextlib import aclosing
+from dataclasses import replace
 
 from openai import AsyncOpenAI
 
-from line.call import CHECK_IN, HOLD_ON, Line
+from line.call import CHECK_IN, HOLD_ON, Line, Played, wants_the_floor
 from line.help import help_for
 from line.mixer import SITES
-from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
 from line.spend import model_cost
 from line.world import made_up, true_to_world
 
@@ -30,6 +31,8 @@ Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is se
 LEVELS = {1: Level(1.0, 0.25, None), 2: Level(1.15, 0.35, 8), 3: Level(1.3, 0.5, 5)}
 PLAIN_SPEED = 0.85
 DIGIT_SPEED = 0.75             # his mobile one digit at a time, for the third ask or "one by one"
+# Seconds of quiet between the groups of a mobile said again, and between its digits one at a time: room for "yep" (Dhruv, 13 Dec).
+GROUP_GAP, DIGIT_GAP = 0.5, 0.3
 SPREAD = 0.05                   # a call can be this much faster or slower than its level; the hardest is never slower
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
@@ -201,7 +204,55 @@ BRIDGES = ("Anyway, mate.", "Right, so.", "Anyhow.", "Okay, so.", "Right, where 
 OTHER_WORK = re.compile(r"\b(?:renovat\w*|renos?|install\w*|(?:another|other|different) job|while you're (?:here|there|at it))\b")
 COMMON = re.compile(r"plumbing|sinks?|taps?|faucets?|pipes?|pipework|washer|valve|leak\w*|drip\w*|block\w*|clog\w*|burst|broke\w*|bust\w*|"
                     r"crack\w*|flood\w*|overflow\w*|gurgl\w*|smell\w*|pressure|kitchen|laundry|bath\w*|basin")
+# After a cut, or a fast line: only the piece they want, never the lot again (Dhruv, 13 Dec).
+LAST_PART = re.compile(r"^(?=.*\b(?:what|say|repeat|again|sorry|pardon|missed)\b).*?"         # asked for, not "is that the last one?"
+                       r"(?:\b(?:last|final) (?:part|bit|bits|one|few|numbers?|digits?|words?)\b|\bthe end of (?:it|that)\b)")
+AND_THEN = re.compile(r"^\W*(?:and then|then what|and after that|and the rest|what was the rest|the rest)\W*$")
+AFTER = re.compile(r"\bwhat (?:was|is|comes|came)(?: it)? after ([a-z0-9' -]+?)\W*$")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
+
+
+def paced(line, mobile):
+    """His mobile, said again, a group at a time (or a digit at a time) with quiet between, as a person reads a number out.
+    Any other line comes back as it is."""
+    text, gap = line.text, GROUP_GAP
+    digits_at = text.lower().find(one_by_one(mobile).rstrip(".").lower())
+    if digits_at >= 0:
+        end = digits_at + len(one_by_one(mobile)) - 1
+        text, gap = text[:digits_at] + text[digits_at:end].replace(", ", ",\0") + text[end:], DIGIT_GAP
+    else:
+        for group in spoken(mobile).split(", "):
+            text = re.sub(rf"(?i)(\b{re.escape(group)}[,.]?)\s+(?=\S)", "\\1\0", text)
+    pieces = tuple(text.split("\0"))
+    return replace(line, pieces=pieces, gap=gap, speed=line.speed or PLAIN_SPEED) if len(pieces) > 1 else line
+
+
+def cut_note(played):
+    """For a model's card: where the last reply was cut, and what the caller never heard. Nothing if it all went out."""
+    heard = " ".join(p.heard for p in played if p.heard).split()
+    unheard = " ".join(p.unheard for p in played if p.unheard)
+    if not (heard and unheard):
+        return ""
+    return f"You were cut off after: '{'…' if len(heard) > 12 else ''}{' '.join(heard[-12:])}'. They did not hear: '{unheard}'."
+
+
+def as_played(lines, text):
+    """What of each line went out, from the words of the whole: for a caller of heard() without the call's own record."""
+    words, out = text.split(), []
+    for line in lines:
+        n = len(line.text.split())
+        out.append(Played(line, " ".join(words[:n]), " ".join(line.text.split()[len(words[:n]):])))
+        words = words[n:]
+    return out
+
+
+def _units(line, mobile):
+    """A line in the pieces a person would say again on their own: its sentences, and a mobile's groups."""
+    return [u.strip() for piece in paced(line, mobile).pieces or (line.text,) for u in re.findall(r"[^.!?]+[.!?]*", piece) if u.strip()]
+
+
+def _first_up(text):
+    return text[0].upper() + text[1:]
 
 
 def asked_for(text, said, job=None):
@@ -336,6 +387,7 @@ class Dave:
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
         self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
         self._number_asks, self._dont_knows, self._covers = 0, 0, False
+        self._played, self._was_cut, self.cut_note, self._ack, self._resuming = [], False, "", False, None   # what played of his last reply
 
     def _pick_for_this_call(self, past, hardest):
         """What makes this call his day and not the last one: a story they haven't heard, a mood, a site, a speed, where Mick comes in.
@@ -414,6 +466,8 @@ class Dave:
         return Line(self._pick(BRIDGES, self._bridges - 1, 3))
 
     def _plainly(self, fact, speed):
+        if fact == "address" and (rest := self._rest_of_mobile()):
+            return rest
         self._plain += 1
         return Line(plain(self.job, fact, self._plain - 1), speed)
 
@@ -422,7 +476,10 @@ class Dave:
     async def answer(self, text):
         self._asked, self._lines, self._leaving, self._repeating, self._correcting = text, [], False, False, set()
         self._sheet_before, self._sheet_now, self._told_story_now, given = self._sheet_now, False, False, set()
+        self._resuming = None
         async for line in self._decide(text):
+            if line.speed or "address" in self.said:          # his first mention stays quick, in passing: that's the practice
+                line = paced(line, self.job.mobile)
             facts = facts_in(line.text, self.job)
             if facts & given:                                   # one mention of a fact a reply (13 Dec real call: the day and time twice)
                 continue
@@ -447,6 +504,9 @@ class Dave:
             asked = [f for f in asked if f != "price"] or None
         if isinstance(asked, list) and "task" in self.said & self._wrong_in(text):
             asked = [f for f in FACTS if f in asked or f == "task"]      # "I'll clear the cupboard" with wrong numbers (run 12 call 47)
+        self._ack = not wants_the_floor(text)                  # "mm-hm", "uh huh", "cool": like "okay", never a "what?" or a check
+        if self._ack:
+            asked = None
         which, self._which = self._which, None
         if ONE_BY_ONE.search(low) and "address" in self.said:
             asked = ["address"]
@@ -477,6 +537,11 @@ class Dave:
                 yield Line(self._pick(REST_TO_MAYA))
                 return
             yield self._goodbye(for_good=out_of_time)
+            return
+        recap = self._recap(low)
+        if recap:
+            self._repeating = True
+            yield recap
             return
         if asked == "vague" and self._last:
             self._louder += 1
@@ -524,7 +589,7 @@ class Dave:
         # Answer this turn, with no new fact on top. Telling him the job, or asking him to come, wants the booking.
         holds = question and not VISIT.search(low) and not new_job or OBJECTION.search(low)
         repeats = facts_in(text, self.job) & self.said or says_task(text, self.job.task)
-        agrees = asked == "right" or not question and (settled or AGREES.search(low) or repeats and _all_right(low, self.job))
+        agrees = asked == "right" or not question and (settled or self._ack or AGREES.search(low) or repeats and _all_right(low, self.job))
         self._may_pass_to_maya = bool(question)
         if not unsaid and agrees and not holds:
             yield self._goodbye()
@@ -585,6 +650,43 @@ class Dave:
                 yield line
             yield Line(self._pick(ONE_MORE))
             yield self._plainly("task", None)
+
+    def _recap(self, low):
+        """"What was the last part?", "and then?", "what was after five-seven-oh?": only that piece of his last reply."""
+        played = [p for p in self._played if not p.line.away]
+        if AND_THEN.search(low) and self._was_cut:
+            rest = next((p.unheard for p in played if p.unheard), None)
+            return self._rest_of_mobile() or (Line(_first_up(rest), PLAIN_SPEED) if rest else None)
+        units = [u for p in played for u in _units(p.line, self.job.mobile)]
+        if after := AFTER.search(low):
+            at = next((i for i, u in enumerate(units) if after[1].strip() in u.lower()), len(units))
+            return Line(_first_up(units[at + 1]), PLAIN_SPEED) if at + 1 < len(units) else None
+        heard = [p for p in played if p.heard]
+        if not (LAST_PART.search(low) and heard):
+            return None
+        p = next((p for p in reversed(heard) if facts_in(p.line.text, self.job)), heard[-1])
+        n, total = len(p.heard.split()), 0
+        for unit in _units(p.line, self.job.mobile):
+            total += len(unit.split())
+            if total >= n:
+                break
+        return Line(_first_up(unit), PLAIN_SPEED)
+
+    def _rest_of_mobile(self):
+        """Cut in the middle of his mobile: the last group they heard, then the rest. None if they heard no group, or all of it."""
+        if not self._was_cut or "address" in self.said:
+            return None
+        groups = spoken(self.job.mobile).split(", ")
+        for p in self._played:
+            if p.unheard and ", ".join(groups) in p.line.text.lower():
+                heard = p.heard.lower()
+                heard, k = heard[heard.rfind(groups[0]):] if groups[0] in heard else "", 0
+                while k < len(groups) and groups[k] in heard:
+                    k += 1
+                if 0 < k < len(groups):
+                    self._resuming = f"{groups[k - 1].capitalize()}. Then {', '.join(groups[k:])}."
+                    return Line(self._resuming, PLAIN_SPEED)
+        return None
 
     def _one_digit_at_a_time(self, low):
         self._number_asks += "address" in self.said
@@ -697,15 +799,16 @@ class Dave:
         mood = f"\nHow your day's going, for a touch of small talk: {self._mood_now()}" if self._mood_now() else ""
         return [{"role": "system", "content": f"{PERSONA}\n{job}{mood}"}, *self.history[-6:], {"role": "user", "content": text}]
 
-    def heard(self, text, cut):
+    def heard(self, text, cut, played=None):
         """What had gone out of the last thing he said. The rest never happened."""
         self.wait_longer = HOLD_ON - CHECK_IN if self._asked and WAIT.search(self._asked.lower()) \
             else AFTER_A_QUESTION if text.rstrip().endswith("?") else 0
         if text:
+            self._played, self._was_cut = played or as_played(self._lines, text), cut
             if self._asked:
                 self.history.append({"role": "user", "content": self._asked})
             self.history.append({"role": "assistant", "content": text})
-            self.said |= facts_in(text, self.job)
+            self.said |= facts_in(text, self.job) | ({"address"} if self._resuming and self._resuming in text else set())
             self._quiet = 0 if facts_in(text, self.job) else self._quiet + bool(self._asked)
             self._corrected |= self._correcting & facts_in(text, self.job)
             self._told_them = self._told_them or AI in text
@@ -713,6 +816,7 @@ class Dave:
             self._beat += self._beat < len(self.story) and self.story[self._beat][0] in text
         elif cut and self._repeating:
             self._louder = max(0, self._louder - 1)            # they hadn't finished, so it was one question, not two
+        self.cut_note = cut_note(self._played) if text and cut else ""
         if text or not cut:     # he lost his place only if a fact of this reply never got out
             self._lost_place = cut and any(facts_in(l.text, self.job) - facts_in(text, self.job) for l in self._lines)
         self.over = self._leaving and not cut

@@ -336,9 +336,9 @@
  "after": {
   "free": {
    "calls": 7,
-   "code_made_lines": 112,
-   "distinct": 85,
-   "recur_across_calls": 24,
+   "code_made_lines": 105,
+   "distinct": 81,
+   "recur_across_calls": 21,
    "recur_in_calls_running": 0,
    "most_calls_one_line_is_in": 3,
    "lines": {
@@ -373,10 +373,6 @@
      3,
      6
     ],
-    "That it, mate? Anything else?": [
-     0,
-     4
-    ],
     "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!": [
      0,
      4
@@ -409,10 +405,6 @@
      1,
      4
     ],
-    "Anything else, mate, or is that it?": [
-     1,
-     5
-    ],
     "Okay, I'm off, mate! Maya from the office will jump on and write it up. Cheers!": [
      1,
      5
@@ -433,10 +425,6 @@
      2,
      5
     ],
-    "That all, mate?": [
-     2,
-     6
-    ],
     "Right, back to it! Maya from the office is coming on to write it up. See ya!": [
      2,
      6
@@ -445,9 +433,9 @@
   },
   "scripted": {
    "calls": 7,
-   "code_made_lines": 126,
-   "distinct": 95,
-   "recur_across_calls": 27,
+   "code_made_lines": 119,
+   "distinct": 87,
+   "recur_across_calls": 28,
    "recur_in_calls_running": 0,
    "most_calls_one_line_is_in": 3,
    "lines": {
@@ -473,9 +461,13 @@
      0,
      5
     ],
-    "Yeah, righto.": [
+    "No worries.": [
      0,
-     4
+     2
+    ],
+    "Beauty.": [
+     0,
+     5
     ],
     "Oh, and one more thing!": [
      0,
@@ -487,10 +479,6 @@
      3,
      6
     ],
-    "That it, mate? Anything else?": [
-     0,
-     4
-    ],
     "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!": [
      0,
      4
@@ -515,9 +503,13 @@
      1,
      6
     ],
-    "Yeah, I hear ya.": [
+    "Too easy, mate.": [
      1,
-     5
+     3
+    ],
+    "Good stuff.": [
+     1,
+     6
     ],
     "Oh, and another thing!": [
      1,
@@ -526,10 +518,6 @@
     "You cut out there, mate. Say again?": [
      1,
      4
-    ],
-    "Anything else, mate, or is that it?": [
-     1,
-     5
     ],
     "Okay, I'm off, mate! Maya from the office will jump on and write it up. Cheers!": [
      1,
@@ -543,9 +531,9 @@
      2,
      5
     ],
-    "Yeah, true.": [
+    "Lovely.": [
      2,
-     6
+     4
     ],
     "Oh yeah, and one last thing!": [
      2,
@@ -555,12 +543,16 @@
      2,
      5
     ],
-    "That all, mate?": [
+    "Right, back to it! Maya from the office is coming on to write it up. See ya!": [
      2,
      6
     ],
-    "Right, back to it! Maya from the office is coming on to write it up. See ya!": [
-     2,
+    "Righto.": [
+     3,
+     5
+    ],
+    "Sweet as.": [
+     4,
      6
     ]
    }

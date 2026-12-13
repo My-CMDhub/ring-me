@@ -6,7 +6,7 @@ free wording matched by key words, so an unusual way of saying it can count as h
 import re
 
 from line.call import Line
-from line.dave import asked_for
+from line.dave import asked_for, paced
 from line.help import help_for
 from line.job import DAYS, FACTS, PART, PHONE, SMALL, TASK_WORDS, _numbers_as_digits, digits, plain, says_task, short as _short, spoken
 
@@ -142,6 +142,10 @@ class Maya:
         return Line("Sorry, I can't hear you any more. Ring us back, won't you?")
 
     async def answer(self, text):
+        async for line in self._answer(text):
+            yield paced(line, self.job.mobile)                 # she reads his mobile out like a person, every time
+
+    async def _answer(self, text):
         self._before = dict(self.marks), dict(self.answers), self._asked_twice
         self._help = help_for(text, self._help)
         if self._help:
@@ -212,7 +216,7 @@ class Maya:
         hint = "" if self.caught == 5 else " If you can't hear Dave, ask him for the exact bit you missed."
         return Line(f"All booked in.{hint} Bye!")
 
-    def heard(self, text, cut):
+    def heard(self, text, cut, played=None):
         if cut and not text and self._before:                   # they were still answering: mark the whole answer, once
             self.marks, self.answers, self._asked_twice = self._before
         elif cut and self._last and self.marks[self._last] != "right" and _short(self.job, self._last) not in text:

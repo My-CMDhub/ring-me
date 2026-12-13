@@ -73,7 +73,7 @@ class Notice(Maya):
     def trouble(self):
         return self.opening()[0]                # a broken voice doesn't get them past it: they hear it all, or the call ends
 
-    def heard(self, text, cut):
+    def heard(self, text, cut, played=None):
         self.over = not cut
 
 
