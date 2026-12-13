@@ -139,10 +139,7 @@ def test_a_whole_call_through_the_door_says_it_is_ai_then_dave_answers_and_the_r
             await hears("What day did he")
             for _ in range(5):
                 await door.dg.turn("I don't know."); await asyncio.sleep(0.8)
-            while not any(t.endswith(("before I go?", "help with?")) for t in door.tts.texts):
-                await asyncio.sleep(0.02)
-            await door.dg.turn("No, that's all, thanks.")     # she stays for questions until they're done
-            await asyncio.wait_for(phone.ended.wait(), 5)
+            await asyncio.wait_for(phone.ended.wait(), 15)      # she stays for questions; 8 s of quiet and she says bye
         assert "AI" in door.tts.texts[0] and "Dave here" in door.tts.texts[1]
         after = (await door.post("/after")).text
         assert "<Hangup" in after and "<Say" not in after
