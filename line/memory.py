@@ -24,7 +24,9 @@ BROWSER = re.compile(r"client:[A-Za-z0-9]{24}")    # how Twilio names a caller o
 # Six digits or more in a row, written or spoken: somebody giving a phone number. A price or an address is shorter.
 PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,.-]*|\+?\d[\s,.()-]*){6,}", re.I)
 
-Begun = namedtuple("Begun", "id who level before seed")      # `before` is Maya's marks from their last call, or None
+# `before` is Maya's marks from their last call, or None. `past` is what Dave picked on each of their calls (story, mood, site), oldest first.
+Begun = namedtuple("Begun", "id who level before seed past")
+PAST = 50                   # calls back that Dave's picks are remembered: more than enough to have heard every story
 
 
 def next_level(level, caught):
@@ -44,10 +46,11 @@ class Memory:
         with self._alone() as run:
             run(f"CREATE TABLE IF NOT EXISTS calls (id {'SERIAL' if self._postgres else 'INTEGER'} PRIMARY KEY, who TEXT, day INTEGER, level INTEGER, "
                 "seed BIGINT, outcome TEXT, caught INTEGER, marks TEXT, answers TEXT)")
-            if self._postgres:                                  # added 11 Dec: older databases don't have it
-                run("ALTER TABLE calls ADD COLUMN IF NOT EXISTS words TEXT")
-            elif "words" not in {r[1] for r in run("PRAGMA table_info(calls)").fetchall()}:
-                run("ALTER TABLE calls ADD COLUMN words TEXT")
+            for column in ("words", "picks"):                   # added 11 and 13 Dec: older databases don't have them
+                if self._postgres:
+                    run(f"ALTER TABLE calls ADD COLUMN IF NOT EXISTS {column} TEXT")
+                elif column not in {r[1] for r in run("PRAGMA table_info(calls)").fetchall()}:
+                    run(f"ALTER TABLE calls ADD COLUMN {column} TEXT")
             run("CREATE TABLE IF NOT EXISTS spent (id INTEGER PRIMARY KEY, usd DOUBLE PRECISION)")
 
     @contextmanager
@@ -95,18 +98,21 @@ class Memory:
                 "SELECT level, caught, marks FROM calls WHERE who = ? AND caught IS NOT NULL ORDER BY id DESC LIMIT 1", (who,)).fetchone()
             level, before = (next_level(*last[:2]), json.loads(last[2])) if last else (2, None)
             level = self._level or level
+            past = [] if who == WITHHELD else [json.loads(p) for p, in reversed(run(
+                "SELECT picks FROM calls WHERE who = ? AND picks IS NOT NULL ORDER BY id DESC LIMIT ?", (who, PAST)).fetchall())]
             seed = secrets.randbits(32)
             new, = run("INSERT INTO calls (who, day, level, seed) VALUES (?, ?, ?, ?) RETURNING id", (who, day, level, seed)).fetchone()
-        return Begun(new, who, level, before, seed)
+        return Begun(new, who, level, before, seed, past)
 
-    def finish(self, call, outcome, marks, answers, words=()):
-        """`marks` is Maya's, and only a full set of five is a result. `words` is (seconds, who, what was said): text only, never sound."""
+    def finish(self, call, outcome, marks, answers, words=(), picks=None):
+        """`marks` is Maya's, and only a full set of five is a result. `words` is (seconds, who, what was said): text only, never sound.
+        `picks` is what Dave picked this call (line/dave.py), so their next call picks something else."""
         answers = {fact: PHONE_NUMBER.sub("[number] ", said) for fact, said in answers.items()}
         words = [[at, who, PHONE_NUMBER.sub("[number] ", said)] for at, who, said in words]
         caught = sum(m == "right" for m in marks.values()) if len(marks) == 5 else None
         with self._alone() as run:
-            run("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ?, words = ? WHERE id = ?",
-                (outcome, caught, json.dumps(marks), json.dumps(answers), json.dumps(words), call.id))
+            run("UPDATE calls SET outcome = ?, caught = ?, marks = ?, answers = ?, words = ?, picks = ? WHERE id = ?",
+                (outcome, caught, json.dumps(marks), json.dumps(answers), json.dumps(words), picks and json.dumps(picks), call.id))
 
     def words(self, call_id):
         """What was said on one call, for reading back what went wrong."""

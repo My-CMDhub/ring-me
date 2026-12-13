@@ -206,7 +206,7 @@ def summary(phone, call, turns, offset, after, level):
             stopped.append({"said": t["said"], "silent_after_s": round(stop["at"] - t["starts"], 2) if stop and stop["at"] < t["ends"] + 1 else None,
                             "then": on and on["what"]})
     dave_from = next(e["at"] for e in events if "Dave here" in e["words"])
-    dave_to = next((e["at"] for e in events if e["what"] == "said" and "gotta run" in e["words"]), events[-1]["at"])
+    dave_to = next((e["at"] for e in events if e["what"] == "said" and "Maya from the office" in e["words"]), events[-1]["at"])
     noise = heard[int(dave_from / TICK):int(dave_to / TICK)]
     return {"length_s": round(len(heard) * TICK, 1), "outcome_twiml": after,
             "job": vars(call._cast[1].job), "level": level, "marks": maya.marks, "answers_as_heard_by_deepgram": maya.answers,

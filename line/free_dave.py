@@ -12,7 +12,7 @@ fact, goodbye. The four 50-call runs where the model held the facts are why (res
 import re
 
 from line.call import Line
-from line.dave import AGREES, BRIDGES, NAMES, OBJECTION, PROBLEM, QUESTION, VISIT, Dave, _kinds_of_wrong, _mentioned_or_task, another_job
+from line.dave import AGREES, COME_ANYWAY, NAMES, OBJECTION, PROBLEM, QUESTION, VISIT, WRAP_UP, Dave, _kinds_of_wrong, _mentioned_or_task, another_job
 from line.job import FACTS, LOOSE, PROMISES, _numbers_as_digits, facts_in, plain, rough, short, wrong_claims
 
 PERSONA = """You are Dave, an Australian plumber on your mobile on a loud building site: friendly, flat out, a bit distracted. \
@@ -55,10 +55,11 @@ class FreeDave(Dave):
     def _say_it_like(self, due):
         """The due facts as Dave says them to the caller: the card's own words get spoken (19 replies in the free run)."""
         job = self.job
+        n = self._n                                             # the model often says it word for word, so it moves on a call too
         if due == ["day", "time"]:
-            return rough(job, due)
-        return " ".join({"day": plain(job, "day", 1), "time": plain(job, "time", 2), "price": rough(job, ["price"]),
-                         "address": rough(job, ["address"]), "task": plain(job, "task")}[f] for f in due)
+            return rough(job, due, n)
+        return " ".join({"day": plain(job, "day", 1), "time": plain(job, "time", 2), "price": rough(job, ["price"], n),
+                         "address": rough(job, ["address"], n), "task": plain(job, "task", n)}[f] for f in due)
 
     def _card_text(self):
         due, told = self._due(), [f for f in FACTS if f in self.said]
@@ -72,6 +73,8 @@ class FreeDave(Dave):
         elif len(told) == len(FACTS):
             card.append("You've told them everything. Just answer them.")
         card.append("Nothing else exists. Don't make up, change or agree to any other day, time, price, number or thing for the caller to do.")
+        if self._mood_now():
+            card.append(f"How your day's going, for a touch of small talk if it fits: {self._mood_now()}")
         if self._off >= OFF_TOPIC_AFTER:
             card.append(f"They've been off the job for {self._off} turns in a row. One short friendly line, then back to the job.")
         return "\n".join(card)
@@ -110,25 +113,23 @@ class FreeDave(Dave):
         self._may_pass_to_maya = bool(question)
         self._off = 0 if self._on_topic(low) else self._off + 1
         self._wrong_from_them = bool(_kinds_of_wrong(text, self.job) or LOOSE.search(_numbers_as_digits(text)))
-        if self._beat == 1 and self._due() == ["address"]:
-            for line in self._side_talk():                      # the second half of the Mick story, before his mobile
-                yield line
-        gave, asked_back, down = False, False, self._fallbacks
+        for line in self._story_before(self._due()):           # the second half of the Mick story, before the fact it comes in front of
+            yield line
+        gave, asked_back, down = set(), False, self._fallbacks
         self._right_from_them = settled and not holds
         if self._right_from_them:                               # code's yes, naming them, so a "yeah nah" can't sound like a no (call 37)
             yield Line(self._yes_to(text))
         if not told:
             async for line in self._small_talk(text):
-                gave |= bool(facts_in(line.text, self.job))
+                gave |= facts_in(line.text, self.job)
                 asked_back = line.text.rstrip().endswith("?")
                 yield line
                 if "emergency" in line.text.lower():
                     return
-        if gave and self._beat == 0:
-            for line in self._side_talk():
-                yield line
+        for line in self._story_after(gave):
+            yield line
         if not unsaid:                                          # they're still talking: check before going, go after the next turn
-            yield self._goodbye() if self._checked_in else Line("That it, mate? Anything else?")
+            yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
             return
         stalled = self._quiet >= 2 and not (asked_back or holds) or self._quiet >= 4
@@ -136,6 +137,6 @@ class FreeDave(Dave):
             return
         first = not self.problem and not self._came_anyway
         self._came_anyway |= first
-        yield Line("Look, I'll come have a look anyway." if first else BRIDGES[self._plain % len(BRIDGES)])
+        yield Line(self._pick(COME_ANYWAY)) if first else self._bridge()
         for line in self._next_facts(unsaid):
             yield line

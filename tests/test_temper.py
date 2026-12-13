@@ -98,7 +98,7 @@ def test_he_never_runs_out_and_never_stops_giving_it():
     d = dave(FIRST)
     talk(d, "My tap is leaking.")
     later = lost(d, 8)[3:]
-    assert all(facts_in(words(l), JOB) == {"day", "time"} or "Which bit" in words(l) for l in later)
+    assert all(facts_in(words(l), JOB) == {"day", "time"} or words(l).endswith("The day or the time?") for l in later)
     assert all(words(a) != words(b) for a, b in zip(later, later[1:]))
 
 

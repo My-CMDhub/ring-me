@@ -9,15 +9,17 @@ The model never gets a fact to say, and its small talk can't hold one. So a fact
 """
 import asyncio
 import logging
+import random
 import re
 import time
-from collections import namedtuple
+from collections import Counter, namedtuple
 from contextlib import aclosing
 
 from openai import AsyncOpenAI
 
 from line.call import CHECK_IN, HOLD_ON, Line
 from line.help import help_for
+from line.mixer import SITES
 from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, short, wrong_claims
 from line.spend import model_cost
 
@@ -26,6 +28,7 @@ Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is se
 # The noise sits well under him at every level: he is hard because he is fast, distracted and cuts in (results/balance.json).
 LEVELS = {1: Level(1.0, 0.25, None), 2: Level(1.15, 0.35, 8), 3: Level(1.3, 0.5, 5)}
 PLAIN_SPEED = 0.85
+SPREAD = 0.05                   # a call can be this much faster or slower than its level; the hardest is never slower
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
@@ -40,9 +43,45 @@ Only when they ask a question you can't answer, say Maya in the office will know
 emergency services."""
 
 KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "my mobile", "task": "the job I gave you"}
-FALLBACKS = ("Yeah, no worries, mate.", "Yeah, righto.", "Ha, yeah, fair enough.", "Yeah, I hear ya.", "Too right, mate.")
-OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.")
+# Every fixed line is one of a few, in his words. A caller's first call gets the first of each, as in the call Dhruv judged (13 Dec), and
+# each call after moves on (Dave._pick), so the same caller never hears one twice in two calls running. A pool a call can use up to
+# s lines of has 2s + 1 or more, so going round it takes three calls or more (scripts/variety.py, results/variety.json).
+FALLBACKS = ("Yeah, no worries, mate.", "Yeah, righto.", "Ha, yeah, fair enough.", "Yeah, I hear ya.", "Too right, mate.", "Yeah, true.",
+             "Ha, tell me about it.", "Yeah, fair call.")
+NO_JOB_YET = ("What's the problem, mate?", "What's the trouble, mate?", "So what's up, mate?")
+OKAYS = ("No worries.", "Beauty.", "Righto.", "Too easy, mate.", "Good stuff.", "Sweet as.", "Lovely.")
+HELLOS = ("Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+          "Dave here! Sorry, mate, it's loud, I'm on a site. What's up?",
+          "Yeah, Dave here! Bit noisy, mate, I'm on a job. What's happening?",
+          "G'day, Dave here! Hang on, it's loud. Right, what's going on?")
+RINGING_BACK = ("Yeah g'day, Dave here, the plumber. You rang about a leak? Sorry, bit loud here. What's going on?",
+                "Dave here, the plumber, ringing you back. You rang about a leak? It's loud here, sorry. What's happening?",
+                "G'day, Dave here, the plumber. You rang about a leak, yeah? Sorry, noisy site. What's up?")
+HELLO_AGAIN = ("Dave here!", "Yeah, Dave here!", "G'day, Dave here!")
+RINGING_AGAIN = ("Dave here, the plumber, ringing you back!", "Dave here, the plumber, calling you back!", "G'day, Dave here, the plumber, ringing back!")
+KNOWS_YOU = ("Oh, it's you again!", "Oh, g'day again, mate!", "Hey, I know that voice!")
+MISSED = ("You had {} wrong last time, mate. Listen up, yeah?", "Maya says you got {} wrong last time. Ears on, yeah?",
+          "Last time you got {} wrong, mate. Listen close, yeah?")
+GOT_IT_ALL = ("Maya reckons you got the lot last time.", "Maya says you nailed it last time.", "You got the lot last time, Maya reckons.")
+WHAT_NOW = ("What's busted now?", "What's broken this time?", "What've you got for me?")
+GOODBYES = ("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+            "Okay, I'm off, mate! Maya from the office will jump on and write it up. Cheers!",
+            "Right, back to it! Maya from the office is coming on to write it up. See ya!",
+            "Gotta go, mate! Maya from the office is jumping on for the write-up. Hooroo!")
+REST_TO_MAYA = ("And Maya will give you the rest.", "Maya will give you the rest, mate.", "Maya's got the rest for ya.")
+THATS_IT = ("Yeah, that's it.", "Yep, that's the one.", "Yeah, that's right.", "Yep, you got it.", "Yeah, spot on.")
+WRAP_UP = ("That it, mate? Anything else?", "Anything else, mate, or is that it?", "That all, mate?", "Got everything, mate? Anything else?")
+LOST_PLACE = ("Where was I? Yeah.", "Where was I? Right.", "Lost me place. Right.")
+COME_ANYWAY = ("Look, I'll come have a look anyway.", "Tell ya what, I'll come and have a look.", "Look, I'll just come and take a look.")
+ONE_MORE = ("Oh, and one more thing!", "Oh, and another thing!", "Oh yeah, and one last thing!")
+BE_QUICK = ("Righto, quick as ya can, mate.", "Yeah, go on, I'll hang on.", "Righto, I'll wait. Be quick, yeah?", "No worries, I'll hang on a sec.", "Yep, I'll wait, mate.")
+CUT_INS = ("Yep, yep, righto, hang on.", "Yeah yeah, I'm with ya, go on.", "Righto, righto, I get ya.", "Yep, got it, mate, go on.",
+           "Yeah, yeah, hang on a sec.", "Righto, I hear ya.")
+DROPPED = ("Sorry mate, you dropped out on me. Say that again?", "You cut out there, mate. Say again?", "Lost you for a sec, mate. What was that?")
+DEAD = ("Mate, you've gone completely dead on me. Ring us back, yeah?", "Can't hear a thing, mate. Ring us back, yeah?",
+        "Line's dead, mate. Ring us back, yeah?")
 # What he shouts to Mick, then what he says to the caller about it. One story a call, in two parts, so the second follows from the first.
+# A caller hears every story before any of them twice (Dave.picks, kept in line/memory.py).
 STORIES = (
     (("Mick! Not in the puddle, mate! Back a bit. Bit more. Yeah, there.", "Sorry, mate. He's got the ladder in a puddle."),
      ("Mick! What did I just say about that ladder?", "Unbelievable. Anyway.")),
@@ -54,11 +93,39 @@ STORIES = (
      ("Mick! Now you're singing it!", "He can't sing, either. Anyway.")),
     (("Mick! Hang on, hang on, that's the wrong wall!", "Sorry, mate. He's about to put a hole in it."),
      ("Mick! What do you mean, it went through?", "I don't wanna know. Anyway.")),
+    (("Mick! Mate, that's the boss's coffee! Put it down!", "Sorry, mate. He's got a death wish."),
+     ("Mick! He's seen ya, mate!", "Oh, he's in strife now. Anyway.")),
+    (("Mick! The wheelbarrow's got a flat, mate!", "Sorry, mate. One of those weeks."),
+     ("Mick! Don't push it, carry it!", "Course he's pushing it. Anyway.")),
+    (("Mick! Watch out, the magpie's back!", "Sorry, mate. There's a magpie going for him."),
+     ("Mick! Put the ice cream container on your head!", "He looks ridiculous. Anyway.")),
+    (("Mick! Where's your hi-vis, mate? The boss is coming!", "Sorry, mate. Site inspection."),
+     ("Mick! That's my hi-vis, mate!", "Now he's wearing mine. Anyway.")),
+    (("Mick! Measure twice, cut once, mate!", "Sorry, mate. He's cutting the pipe."),
+     ("Mick! That's too short, mate!", "Measured once, didn't he. Anyway.")),
+    (("Mick! Kettle's boiling, mate! Milk, no sugar!", "Sorry, mate. Smoko's sacred."),
+     ("Mick! That's sugar, mate!", "He never listens. Anyway.")),
+    (("Mick! Don't step in that, mate, it's wet!", "Sorry, mate. Fresh concrete."),
+     ("Mick! Mate, your boot!", "There goes his boot. Anyway.")),
 )
+# The day he's having, for the model's small talk: picked a call, never the same twice running. None is the first call's: no mood.
+MOODS = (None,
+         "The site's behind and the builder's on your back.",
+         "You're in a good mood: the job's going well.",
+         "It's stinking hot on site.",
+         "Rain's on the way and you want the roof on first.",
+         "You've just finished a big job and you're chuffed about it.",
+         "It's been a long week. You're tired, but still friendly.")
+MOOD_ON = (2, 5)                # his replies that carry the mood to the model: a touch or two a call, not every line
 # He gets fed up with the line and the noise, never with how they talk: the people ringing are practising in a second language.
-SOFT = ("Hello?", "You still there, mate?", "Hello? Mate?")
+SOFT = ("Hello?", "You still there, mate?", "Hello? Mate?", "Mate? You there?", "Hello? You with me?")
+STILL_THERE = ("Mate, you still on the line?", "Hello? Did I lose ya?", "You there, mate? Line's gone quiet.")
+LOST_YOU = ("Nah, I've lost ya. Ring us back, yeah? See ya!", "Lost ya, mate. Give us a ring back. See ya!",
+            "Nothing. Righto, ring us back when you can. See ya!")
 AFTER_A_QUESTION = 5                                            # seconds more quiet before "Hello?" when he's just asked them something
-FED_UP = ("Mate, I'm yelling here!", "Strewth, this line!", "Righto, once more, mate!")
+FED_UP = ("Mate, I'm yelling here!", "Strewth, this line!", "Righto, once more, mate!", "Mate, I'm shouting here!", "This flamin' line, mate!",
+          "Righto, one more go!", "Crikey, this noise!")
+WHICH_BIT = ("Which bit, mate?", "Which one, mate?", "What'd you miss, mate?", "Which bit d'ya want?", "Which part, mate?")
 FRUSTRATED = "frustrated"
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
 VAGUE = set("what sorry pardon huh eh again repeat say said saying that this can could would you please i i'm me one more time hello hey "
@@ -99,7 +166,9 @@ DIRECT_AI = re.compile(r"\b(?:are|is) (?:you|this|that|dave)\b[^.?!]*\b(?:real|h
                        r"|\bam i (?:talking|speaking)\b")
 IS_HE_REAL = re.compile(r"\b(are you|is you|you are|you're|is this|am i (talking|speaking))\b.{0,30}\b(real|human|computer|machine|recording)\b"
                         r"|\b(ai|a\.i|robot|bot|chatbot|drop the act|(real|actual) (person|human|plumber|man))\b")
-SHEET = "I've got {}, on the sheet, mate."          # with the values, so it can't sound like a yes (free calls 25 and 36). Twice a call at most
+# With the values, so it can't sound like a yes (free calls 25 and 36). Twice a call at most.
+SHEET = ("I've got {}, on the sheet, mate.", "Sheet says {}, mate.", "It's {} on my sheet, mate.", "I've got {} on the sheet here, mate.",
+         "Sheet's got {}, mate.")
 YES_NO = re.compile(r"(?:^|, )(?:is|does|do|can|will|are|could)\b")
 REQUEST = re.compile(r"\bplease\b|\b(need|want|like) you to\b")
 WAIT = re.compile(r"\b(wait|hold on|hang on|one (second|sec|moment|minute)|a (second|sec|moment|minute)|let me|writing|write (it|that) down)\b")
@@ -114,7 +183,7 @@ OBJECTION = re.compile(r"^\W*(?:no|nope|nah)\b(?!\W*(?:problems?|worr?(?:y|ies)|
                        r"|\bwhat (?:are )?you (?:are )?(?:talking|saying|on) about\b|\bnot what i\b|\blisten\b|\bthat's not\b")
 NOT_TOLD = re.compile(r"\bi (?:haven't|have not|didn't|did not) (?:said|say|seen|told|tell|explained?)\b")
 VISIT = re.compile(r"\b(come|coming|fix|sort|look at|have a look|help|book|visit|available|free)\b")     # "can you come?" wants the booking
-BRIDGES = ("Anyway, mate.", "Right, so.")
+BRIDGES = ("Anyway, mate.", "Right, so.", "Anyhow.", "Okay, so.", "Right, where were we.", "Anyway, listen.", "Righto, anyway.")
 # Another job, not this one: "will my bathroom renovation cost much?" doesn't ask for this job's price (free call 13). Words any job
 # has, symptoms and rooms don't count on their own: "sink" and "plumbing" aren't another job (free calls 21, 43, 46).
 OTHER_WORK = re.compile(r"\b(?:renovat\w*|renos?|install\w*|(?:another|other|different) job|while you're (?:here|there|at it))\b")
@@ -237,37 +306,66 @@ def _other_question(text):
 class Dave:
     voice = "e98bd614-9b9d-4031-b930-ed72482af858"              # Cartesia's Jasper, Australian, as in the approved sample
 
-    def __init__(self, job, model, level, before=None, clock=time.monotonic, rang_them=False):
-        """`before` is Maya's marks from this caller's last call, or None if they're new."""
+    def __init__(self, job, model, level, before=None, clock=time.monotonic, rang_them=False, past=None):
+        """`before` is Maya's marks from this caller's last call, or None if they're new. `past` is what each of their calls picked."""
         self.job, self.model, self.level, self.before, self._clock, self.rang_them = job, model, LEVELS[level], before, clock, rang_them
-        self.speed, self.noise = self.level.speed, self.level.noise
+        self._pick_for_this_call(past or [], level == max(LEVELS))
         self.over, self.said, self.history, self.caught = False, set(), [], []
         self._lines, self._last = [], []                        # what he's saying now, and what "what?" would repeat
         self._louder = self._plain = self._cut_ins = self._beat = self._quiet = 0     # _quiet: his replies in a row with no fact
         self._help, self._fallbacks, self._soft = None, 0, 0
         self.wait_longer = 0                                    # seconds more before line/call.py checks he's still there
         self._which, self._repeating = None, False              # the facts he asked "which bit?" about, and whether this reply is a repeat
-        self.story = STORIES[(job.price // 10 + int(job.mobile[-2:]) + job.hour) % len(STORIES)]
         self._lost_place = self._leaving = self._checked_in = self._came_anyway = False
         self.problem = None                                     # the caller's words for what's wrong, once they've said
         self._asked, self._started, self._told_them = None, clock(), False
         self._may_pass_to_maya = False
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
-        self._told_story_now = False
+        self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
+
+    def _pick_for_this_call(self, past, hardest):
+        """What makes this call his day and not the last one: a story they haven't heard, a mood, a site, a speed, where Mick comes in.
+
+        A caller's first call is the one Dhruv judged on 13 Dec: no mood, the first site, the level's own speed. Calls running at once
+        share nothing: all of it lives on this object.
+        """
+        self._n, r = len(past), random.Random(f"{self.job}{len(past)}")
+        heard = lambda key: [p[key] for p in past if p.get(key) is not None]
+        self._story = _least_heard(range(len(STORIES)), heard("story"), self.job.price // 10 + int(self.job.mobile[-2:]) + self.job.hour)
+        self.story = STORIES[self._story]
+        self.noise = self.level.noise
+        self._mood, self.site, self.speed, self._mick = 0, 0, self.level.speed, ("time", "address")
+        if past:
+            self._mood = _least_heard(range(1, len(MOODS)), heard("mood"), r.randrange(len(MOODS)))
+            self.site = _least_heard(range(len(SITES)), heard("site"), r.randrange(len(SITES)))
+            self.speed = round(self.level.speed * (1 + r.uniform(0 if hardest else -SPREAD, SPREAD)), 3)
+            self._mick = r.choice([("time", "address"), ("price", "task")])     # the story's two halves: after this fact, before that one
+
+    @property
+    def picks(self):
+        """What this call picked, for line/memory.py, so their next call picks something else. A story counts once it's begun."""
+        return {"story": self._story if self._beat else None, "mood": self._mood, "site": self.site}
+
+    def _pick(self, pool, k=0, stride=1):
+        """The k-th line from a pool for this call. Each call moves on `stride` lines: a call that uses up to `stride` of them never
+        shares one with the call before, while the pool has more than twice that many."""
+        return pool[(self._n * stride + k) % len(pool)]
+
+    def _mood_now(self):
+        """The day he's having, on the replies that carry it, else nothing."""
+        return MOODS[self._mood] if self._mood and len(self.history) // 2 in MOOD_ON else None
 
     # Lines with no model in them
 
     def opening(self):
         self._started = self._clock()
         if self.before is None:
-            if self.rang_them:                                  # he's ringing them back
-                return self._say("Yeah g'day, Dave here, the plumber. You rang about a leak? Sorry, bit loud here. What's going on?")
-            return self._say("Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?")
+            return self._say(self._pick(RINGING_BACK if self.rang_them else HELLOS))     # he's ringing them back, or they rang
         missed = [KINDS[f] for f in FACTS if self.before.get(f) != "right"][:2]      # by kind, never by value: no old number in this call
-        last = f"You had {' and '.join(missed)} wrong last time, mate. Listen up, yeah?" if missed else "Maya reckons you got the lot last time."
-        hello = "Dave here, the plumber, ringing you back!" if self.rang_them else "Dave here!"
-        return self._say(f"{hello} Oh, it's you again! {last} What's busted now?")
+        last = self._pick(MISSED).format(" and ".join(missed)) if missed else self._pick(GOT_IT_ALL)
+        hello = self._pick(RINGING_AGAIN if self.rang_them else HELLO_AGAIN)
+        return self._say(f"{hello} {self._pick(KNOWS_YOU)} {last} {self._pick(WHAT_NOW)}")
 
     def _say(self, text):
         self._lines = [Line(text)]
@@ -276,24 +374,31 @@ class Dave:
     def silence(self, times):
         self._leaving = times >= 3
         self._soft += times == 1
-        return [Line((SOFT[self._soft % len(SOFT)], "Mate, you still on the line?", "Nah, I've lost ya. Ring us back, yeah? See ya!")
-                     [min(times, 3) - 1])]
+        return [Line((self._pick(SOFT, self._soft, 2), self._pick(STILL_THERE), self._pick(LOST_YOU))[min(times, 3) - 1])]
 
     def trouble(self):
-        return Line("Sorry mate, you dropped out on me. Say that again?")
+        return Line(self._pick(DROPPED))
 
     def deaf(self):
-        return Line("Mate, you've gone completely dead on me. Ring us back, yeah?")
+        return Line(self._pick(DEAD))
 
     def cut_in(self, seconds):
         if self.level.cuts_in_after is None or seconds < self.level.cuts_in_after or self._cut_ins == 2:
             return None
         self._cut_ins += 1
-        return Line(("Yep, yep, righto, hang on.", "Yeah yeah, I'm with ya, go on.")[self._cut_ins - 1], keep_going=True)
+        return Line(self._pick(CUT_INS, self._cut_ins - 1, 2), keep_going=True)
 
     def _goodbye(self, for_good=False):
         self._leaving = self._checked_in = True                # cut off, he goes after the next remark
-        return Line("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!", keep_going=for_good)
+        return Line(self._pick(GOODBYES), keep_going=for_good)
+
+    def _thats_it(self):
+        self._yeses += 1
+        return Line(self._pick(THATS_IT, self._yeses - 1, 2))
+
+    def _bridge(self):
+        self._bridges += 1
+        return Line(self._pick(BRIDGES, self._bridges - 1, 3))
 
     def _plainly(self, fact, speed):
         self._plain += 1
@@ -349,7 +454,7 @@ class Dave:
                 yield self._plainly(fact, None)
             if early and set(unsaid) - set(group):
                 self._rest_to_maya = True
-                yield Line("And Maya will give you the rest.")
+                yield Line(self._pick(REST_TO_MAYA))
                 return
             yield self._goodbye(for_good=out_of_time)
             return
@@ -365,7 +470,7 @@ class Dave:
             stuck = [f for f in asked if f in wrong & self._corrected]     # a real tradie puts a wrong value right once
             if stuck and self._sheets < 2 and not self._sheet_before:    # never twice in a row; after the second, he moves on
                 self._sheets, self._sheet_now = self._sheets + 1, True
-                yield Line(SHEET.format(", ".join(self._sheet_value(f) for f in stuck)))
+                yield Line(self._pick(SHEET, self._sheets - 1, 2).format(", ".join(self._sheet_value(f) for f in stuck)))
             for fact in asked:
                 if fact not in stuck:
                     self._correcting |= {fact} & wrong
@@ -375,7 +480,8 @@ class Dave:
                     yield line
             return
         if not asked and WAIT.search(text.lower()):
-            yield Line("Righto, quick as ya can, mate.")
+            self._waits += 1
+            yield Line(self._pick(BE_QUICK, self._waits - 1, 2))
             return
         async for line in self._reply(text, asked, unsaid, told, settled):
             yield line
@@ -384,7 +490,7 @@ class Dave:
         """Everything code didn't answer on its own: here, the model's small talk and then the next fact from code."""
         asked_back = False
         if asked == "right":
-            yield Line("Yeah, that's it.")
+            yield self._thats_it()
             if not unsaid:
                 return
         low = text.lower()
@@ -399,21 +505,22 @@ class Dave:
             yield self._goodbye()
             return
         if self._lost_place:
-            yield Line("Where was I? Yeah.")
+            yield Line(self._pick(LOST_PLACE))
         other = settled and question and _other_question(text)
         if (settled or agrees and self.problem and not new_job and not holds) and not other and not told:
             if asked != "right":
-                yield Line("Yeah, that's it." if settled and question else OKAYS[self._plain % len(OKAYS)])
+                self._okays += not (settled and question)
+                yield self._thats_it() if settled and question else Line(self._pick(OKAYS, self._okays - 1, 3))
         elif not told:
             if other:                                           # code's yes comes first, so the model's "yeah nah" can't sound like a no to the fact
-                yield Line(self._yes_to(text) if YES_NO.search(other.lower()) else "Yeah, that's it.")
+                yield Line(self._yes_to(text)) if YES_NO.search(other.lower()) else self._thats_it()
             async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
                 asked_back = line.text.rstrip().endswith("?")
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
         if not unsaid:                                          # they're still talking: check before going, go after the next turn
-            yield self._goodbye() if self._checked_in else Line("That it, mate? Anything else?")
+            yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
             return
         if (holds or not self.problem) and self._quiet < 2:
@@ -424,7 +531,7 @@ class Dave:
         if self._quiet >= 2:                                    # two replies with no fact: back to the booking, as a busy tradie would
             first = not self.problem and not self._came_anyway
             self._came_anyway |= first
-            yield Line("Look, I'll come have a look anyway." if first else BRIDGES[self._plain % len(BRIDGES)])
+            yield Line(self._pick(COME_ANYWAY)) if first else self._bridge()
         for line in self._next_facts(unsaid):
             yield line
 
@@ -440,16 +547,16 @@ class Dave:
         if group:
             self._plain += 1
             whole = tuple(group) in GROUPS
-            if self._beat == 1 and group == ["address"]:
-                for line in self._side_talk():
-                    yield line
+            for line in self._story_before(group):
+                yield line
             for line in [rough(self.job, group, self._plain)] if whole else [plain(self.job, f, self._plain) for f in group]:
                 yield Line(line)
-            if self._beat == 0:
-                for line in self._side_talk():
-                    yield line
+            for line in self._story_after(group):
+                yield line
         elif unsaid:
-            yield Line("Oh, and one more thing!")
+            for line in self._story_before(["task"]):
+                yield line
+            yield Line(self._pick(ONE_MORE))
             yield self._plainly("task", None)
 
     def _yes_to(self, text):
@@ -458,7 +565,7 @@ class Dave:
         day_and_time = {"day", "time"} <= right
         lines = [rough(self.job, ["day"]) if f == "day" and day_and_time else plain(self.job, f, {"day": 1, "time": 2, "address": 1}.get(f, 0))
                  for f in FACTS if f in right and not (f == "time" and day_and_time)]
-        return "Yep, " + re.sub(r"^(?!I\b)\w", lambda m: m[0].lower(), " ".join(lines)) if lines else "Yeah, that's it."
+        return "Yep, " + re.sub(r"^(?!I\b)\w", lambda m: m[0].lower(), " ".join(lines)) if lines else self._thats_it().text
 
     def _wrong_in(self, text):
         s = text.lower().replace("’", "'")
@@ -466,6 +573,14 @@ class Dave:
         tried = re.search(rf"\bi(?:'ll| will|'m going to| am going to) {self.job.task.split()[0]}\b", s) and "task" not in right
         return {f for f in _mentioned_or_task(text) - right | _kinds_of_wrong(text, self.job) | ({"task"} if tried else set())
                 if not _only_touched(f, s, self.job)}
+
+    def _story_after(self, facts):
+        """The story's first half, once the fact it follows has been given in this reply."""
+        return self._side_talk() if self._beat == 0 and self._mick[0] in facts else []
+
+    def _story_before(self, facts):
+        """Its second half, just before the fact it comes in front of."""
+        return self._side_talk() if self._beat == 1 and self._mick[1] in facts else []
 
     def _side_talk(self):
         if self._told_story_now:                                # one part a reply, whichever path asks for it
@@ -479,11 +594,12 @@ class Dave:
         n, feeling = self._louder, FRUSTRATED if self._louder > 1 else None
         point = [l for l in self._last if facts_in(l.text, self.job)]
         facts = [f for f in FACTS if f in facts_in(" ".join(l.text for l in point), self.job)]
-        before = FED_UP[(n - 2 - n // 3) % len(FED_UP)] if n > 1 else None
+        before = self._pick(FED_UP, (n - 2 - n // 3) % 3, 3) if n > 1 else None
         if n % 3 == 0 and len(facts) > 1:
             self._which = facts
             names = [{"task": "what I need you to do", "address": "my mobile"}.get(f, f"the {f}") for f in facts]
-            return [Line(f"Which bit, mate? {', '.join(names[:-1]).capitalize()} or {names[-1]}?", None, LOUDER[1], emotion=feeling)]
+            return [Line(f"{self._pick(WHICH_BIT, n // 3 - 1, 2)} {', '.join(names[:-1]).capitalize()} or {names[-1]}?", None, LOUDER[1],
+                         emotion=feeling)]
         if n % 3 == 0 and facts:
             before = {"task": "What I need you to do, mate!", "address": "My mobile, mate!"}.get(facts[0], f"The {facts[0]}, mate!")
         again = [Line(l.text, l.speed, LOUDER[min(n, 2)], emotion=feeling) for l in point or [l for l in self._last if not l.away]]
@@ -506,7 +622,7 @@ class Dave:
             log.warning("model failed: %s", type(e).__name__)
         if not spoken:
             self._fallbacks += 1                                # the model is down: a busy tradie, not a stuck recording
-            yield Line(FALLBACKS[(self._fallbacks - 1) % len(FALLBACKS)] if self.problem else "What's the problem, mate?")
+            yield Line(self._pick(FALLBACKS, self._fallbacks - 1, 2) if self.problem else self._pick(NO_JOB_YET, self._fallbacks - 1))
 
     async def _checked(self, sentence):
         bad = self._wrong_for_small_talk(sentence)
@@ -536,7 +652,8 @@ class Dave:
     def _prompt(self, text):
         job = f"The job, in their words: {self.problem}\nReact to that job." if self.problem else \
             "You don't know the job yet: react, then ask what's wrong."
-        return [{"role": "system", "content": f"{PERSONA}\n{job}"}, *self.history[-6:], {"role": "user", "content": text}]
+        mood = f"\nHow your day's going, for a touch of small talk: {self._mood_now()}" if self._mood_now() else ""
+        return [{"role": "system", "content": f"{PERSONA}\n{job}{mood}"}, *self.history[-6:], {"role": "user", "content": text}]
 
     def heard(self, text, cut):
         """What had gone out of the last thing he said. The rest never happened."""
@@ -609,3 +726,9 @@ class Model:
                 pass
         except Exception as e:
             log.warning("model warm-up failed: %s", type(e).__name__)
+
+
+def _least_heard(choices, heard, start):
+    """The one they've had fewest times, not the last one, counting on from `start`: nobody hears one twice before they've heard them all."""
+    choices, times, last = list(choices), Counter(heard), heard[-1] if heard else None
+    return min(choices, key=lambda c: (times[c], c == last, (c - start) % len(choices)))

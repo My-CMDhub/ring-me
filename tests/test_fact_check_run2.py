@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from line.dave import asked_for, clean
+from line.dave import THATS_IT, asked_for, clean
 from line.job import FACTS, wrong_claims
 from line.maya import mark
 from tests.test_dave import FIRST, JOB, dave, talk
@@ -63,5 +63,6 @@ def test_he_waits_while_they_check_the_last_facts_one_by_one():
     d = dave()
     d.said = set(FACTS)
     for check in ("So that's Thursday, right?", "And it's one hundred and eighty, yeah?"):
-        assert [line.text for line in talk(d, check)] == ["Yeah, that's it."] and not d.over
+        said = [line.text for line in talk(d, check)]
+        assert len(said) == 1 and said[0] in THATS_IT and not d.over
     talk(d, "Okay, thank you."); assert d.over

@@ -29,7 +29,7 @@ from line.free_dave import FreeDave
 from line.job import make_job
 from line.maya import Maya
 from line.memory import BROWSER, BROWSERS_A_DAY, Memory
-from line.mixer import site_noise
+from line.mixer import SITES, site_noise
 from line.spend import LIMIT, Meter, OverBudget
 from line.voice import URL as VOICE_URL
 from line.voice import Voice
@@ -76,9 +76,10 @@ class Notice(Maya):
         self.over = not cut
 
 
-def make_cast(job, model, level, before, rang_them=False, mode=None):
+def make_cast(job, model, level, before, rang_them=False, mode=None, past=None):
     """By default the model runs Dave's side of the call from code's card (line/free_dave.py). `mode` "scripted" is the old Dave."""
-    dave = (Dave if mode == "scripted" else FreeDave)(job, model, level, before, rang_them=rang_them)
+    # `past` is what each of this caller's calls picked (line/memory.py), so Dave's day this call isn't the last one's.
+    dave = (Dave if mode == "scripted" else FreeDave)(job, model, level, before, rang_them=rang_them, past=past)
     return [Notice(job, rang_them), dave, Maya(job)]
 
 
@@ -95,7 +96,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
     except OverBudget:
         log.error("the spend count is damaged: calls will be turned away")
     model = model or Model(env["OPENAI_API_KEY"], meter)
-    public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), site_noise()
+    public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), [site_noise(**site) for site in SITES]
     waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang, did we ring them); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
     app.state.clock, app.state.hello_within = time.monotonic, 5
@@ -234,9 +235,9 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             live.discard(sid)
             await socket.close(1011)
             return
-        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"))
+        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"), past=begun.past)
         call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
-                    Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise)
+                    Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise[cast[1].site])
         warming = asyncio.create_task(model.warm()) if isinstance(model, Model) else None
         outcome = "failed"
         try:
@@ -249,7 +250,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             maya = cast[-1]
             live.discard(sid)
             for keep in (lambda: memory.finish(begun, outcome, maya.marks, maya.answers,
-                                                   [e for e in call.events if e[2] and e[1] in ("caller", "said", "cut off after")]), save_spent):
+                                                   [e for e in call.events if e[2] and e[1] in ("caller", "said", "cut off after")], cast[1].picks), save_spent):
                 try:
                     await asyncio.to_thread(keep)
                 except Exception as e:

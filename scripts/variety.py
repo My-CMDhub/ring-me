@@ -1,6 +1,6 @@
 """The same caller rings Dave seven times in a row: which of Dave's lines come back word for word? Text only, no model, no money.
 
-    .venv/bin/python scripts/variety.py        writes results/variety.json
+    .venv/bin/python scripts/variety.py        writes results/variety.json ("before" is the same run on the code of 7450a9d, kept as it was)
 
 Memory is on, so each call is the caller's next one (a day apart, so the daily limit doesn't stop them). A stand-in model gives the
 fact the card says is due and a line of chat, so only code's own words can repeat: the model's chat is left out of the count, and so
@@ -59,7 +59,7 @@ def caller_turns(k, job):
 def one_call(memory, k, mode):
     begun = memory.begin(NUMBER)
     job, model = make_job(begun.seed), Stand_in()
-    dave = make_cast(job, model, begun.level, begun.before, mode=mode)[1]
+    dave = make_cast(job, model, begun.level, begun.before, mode=mode, past=begun.past)[1]
     said = []
 
     def hear(lines, cut=False):
@@ -85,7 +85,7 @@ def one_call(memory, k, mode):
             model.fail = step == ("model down",)
             hear(asyncio.run(answer("Hmm." if model.fail else step)))
     marks = dict.fromkeys(("day", "time", "price", "address", "task"), "right") | ({"price": "wrong"} if k % 2 else {})
-    memory.finish(begun, "done", marks, {}, **({"picks": dave.picks} if hasattr(dave, "picks") else {}))
+    memory.finish(begun, "done", marks, {}, picks=dave.picks)
     return job, [l.text for l in said]
 
 
@@ -123,9 +123,12 @@ def main():
         across, running = repeats(calls)
         lines = sum(code_made(t, job) for job, ls in calls for t in ls)
         out[mode] = {"calls": len(calls), "code_made_lines": lines, "distinct": len({t for job, ls in calls for t in ls if code_made(t, job)}),
-                     "recur_across_calls": len(across), "recur_in_calls_running": len(running), "lines": across}
+                     "recur_across_calls": len(across), "recur_in_calls_running": len(running),
+                     "most_calls_one_line_is_in": max(map(len, across.values()), default=1), "lines": across}
         print(mode, {k: v for k, v in out[mode].items() if k != "lines"})
-    (ROOT / "results" / "variety.json").write_text(json.dumps(out, indent=1) + "\n")
+    where = ROOT / "results" / "variety.json"
+    before = json.loads(where.read_text()).get("before") if where.exists() else None
+    where.write_text(json.dumps({"before": before, "after": out} if before else out, indent=1) + "\n")
 
 
 if __name__ == "__main__":

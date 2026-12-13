@@ -7,6 +7,7 @@ import math
 import random
 import struct
 from array import array
+from functools import lru_cache
 
 RATE = 8000
 FRAME = RATE // 50          # samples in 20 ms
@@ -108,20 +109,34 @@ class Mixer:
         return bytes(out)
 
 
-def site_noise(seconds=40, seed=7):
-    """A loop of building-site noise made in code: engine, wind, a hammer and a reversing truck. No recordings, no licences."""
+# One loop a call, picked by Dave: the first is the site of the first real call (13 Dec). All made in code, all well under him.
+SITES = ({},
+         {"seed": 11, "engine": 71, "beeper": False, "grinder": True},
+         {"seed": 23, "engine": 110, "hammer": (.3, .32, .35, 1.8, 4.2)},
+         {"seed": 42, "engine": None, "grinder": True, "hammer": (.6, .65, 3.0, 5.0)})
+
+
+@lru_cache(maxsize=None)
+def site_noise(seconds=40, seed=7, engine=92, beeper=True, grinder=False, hammer=(.42, .45, .5, 2.6, 3.4)):
+    """A loop of building-site noise made in code: wind, an engine, a hammer, a reversing truck, an angle grinder. No recordings, no licences.
+
+    `engine` is its hum in Hz, or None for none. `hammer` is the gaps between blows, in seconds, picked at random.
+    """
     r, n = random.Random(seed), seconds * RATE
     x, wind = [0.0] * n, 0.0
     for i in range(n):
         t = i / RATE
         wind = .96 * wind + r.gauss(0, 1) * .28
-        x[i] = wind * 1500 * (1 + .5 * math.sin(2 * math.pi * .25 * t)) + 520 * math.sin(2 * math.pi * 92 * t) \
-            + 380 * math.sin(2 * math.pi * 184 * t)
-        if 9 < t % 19 < 13 and t % 1 < .5:
+        x[i] = wind * 1500 * (1 + .5 * math.sin(2 * math.pi * .25 * t))
+        if engine:
+            x[i] += 520 * math.sin(2 * math.pi * engine * t) + 380 * math.sin(2 * math.pi * 2 * engine * t)
+        if beeper and 9 < t % 19 < 13 and t % 1 < .5:
             x[i] += 1500 * math.sin(2 * math.pi * 1150 * t)
+        if grinder and 21 < t % 29 < 25:
+            x[i] += 900 * math.sin(2 * math.pi * 2900 * t) * (.6 + .4 * math.sin(2 * math.pi * 7 * t))
     t = .3
     while t < seconds - .1:
         for j in range(int(.09 * RATE)):
             x[int(t * RATE) + j] += r.gauss(0, 1) * 8500 * math.exp(-j / (.014 * RATE))
-        t += r.choice([.42, .45, .5, 2.6, 3.4])
+        t += r.choice(hammer)
     return struct.pack(f"<{n}h", *(max(-32768, min(32767, int(v))) for v in x))
