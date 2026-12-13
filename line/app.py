@@ -237,7 +237,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             live.discard(sid)
             await socket.close(1011)
             return
-        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"), env.get("MAYA_MODE"),
+        cast = make_cast(make_job(begun.seed, begun.past), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"), env.get("MAYA_MODE"),
                          past=begun.past)
         call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
                     Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise[cast[1].site])

@@ -20,7 +20,7 @@ from openai import AsyncOpenAI
 from line.call import CHECK_IN, HOLD_ON, Line
 from line.help import help_for
 from line.mixer import SITES
-from line.job import DAYS, FACTS, GROUPS, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, short, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, plain, rough, says_task, short, wrong_claims
 from line.spend import model_cost
 
 log = logging.getLogger(__name__)
@@ -334,20 +334,20 @@ class Dave:
         """
         self._n, r = len(past), random.Random(f"{self.job}{len(past)}")
         heard = lambda key: [p[key] for p in past if p.get(key) is not None]
-        self._story = _least_heard(range(len(STORIES)), heard("story"), self.job.price // 10 + int(self.job.mobile[-2:]) + self.job.hour)
+        self._story = least_heard(range(len(STORIES)), heard("story"), self.job.price // 10 + int(self.job.mobile[-2:]) + self.job.hour)
         self.story = STORIES[self._story]
         self.noise = self.level.noise
         self._mood, self.site, self.speed, self._mick = 0, 0, self.level.speed, ("time", "address")
         if past:
-            self._mood = _least_heard(range(1, len(MOODS)), heard("mood"), r.randrange(len(MOODS)))
-            self.site = _least_heard(range(len(SITES)), heard("site"), r.randrange(len(SITES)))
+            self._mood = least_heard(range(1, len(MOODS)), heard("mood"), r.randrange(len(MOODS)))
+            self.site = least_heard(range(len(SITES)), heard("site"), r.randrange(len(SITES)))
             self.speed = round(self.level.speed * (1 + r.uniform(0 if hardest else -SPREAD, SPREAD)), 3)
             self._mick = r.choice([("time", "address"), ("price", "task")])     # the story's two halves: after this fact, before that one
 
     @property
     def picks(self):
         """What this call picked, for line/memory.py, so their next call picks something else. A story counts once it's begun."""
-        return {"story": self._story if self._beat else None, "mood": self._mood, "site": self.site}
+        return {"story": self._story if self._beat else None, "mood": self._mood, "site": self.site, "mobile": self.job.mobile}
 
     def _pick(self, pool, k=0, stride=1):
         """The k-th line from a pool for this call. Each call moves on `stride` lines: a call that uses up to `stride` of them never
@@ -729,8 +729,3 @@ class Model:
         except Exception as e:
             log.warning("model warm-up failed: %s", type(e).__name__)
 
-
-def _least_heard(choices, heard, start):
-    """The one they've had fewest times, not the last one, counting on from `start`: nobody hears one twice before they've heard them all."""
-    choices, times, last = list(choices), Counter(heard), heard[-1] if heard else None
-    return min(choices, key=lambda c: (times[c], c == last, (c - start) % len(choices)))

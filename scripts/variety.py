@@ -58,7 +58,7 @@ def caller_turns(k, job):
 
 def one_call(memory, k, mode):
     begun = memory.begin(NUMBER)
-    job, model = make_job(begun.seed), Stand_in()
+    job, model = make_job(begun.seed, begun.past), Stand_in()
     dave = make_cast(job, model, begun.level, begun.before, mode=mode, past=begun.past)[1]
     said = []
 

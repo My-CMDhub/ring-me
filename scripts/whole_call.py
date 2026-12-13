@@ -233,7 +233,7 @@ async def main(twice=False):
     before, scratch = meter.total, ROOT / "data/whole-call"
     seeds = TWICE_JOBS if twice else (20261205,)
     jobs = iter(make_job(s) for s in seeds)
-    app.Call, app.make_job = remember("call", Call), remember("job", lambda seed: next(jobs))
+    app.Call, app.make_job = remember("call", Call), remember("job", lambda seed, past=(): next(jobs))
     voice = Voice(env["CARTESIA_API_KEY"], meter)
     scripts = [first_call(make_job(seeds[0])), second_call(make_job(seeds[1]))] if twice else [script(make_job(seeds[0]))]
     calls = [[(text, when, await speak(voice, text)) for text, when in lines] for lines in scripts]

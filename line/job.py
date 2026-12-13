@@ -1,13 +1,18 @@
 """One job: the five facts a caller has to catch, and the check that Dave never says a different one."""
 import random
 import re
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 PRICES = [130, 140, 150, 160, 170, 180, 190, 240,  # no 230: "two thirty" is also a time
           250, 260, 270, 280, 290]
 # Dave's mobile: from ACMA's numbers for TV, film and creative works, so nobody real is ever rung. Never anything like ours.
-MOBILES = ["0491570156", "0491570313", "0491571804", "0491572549", "0491573087", "0491576398"]
+# All 30 on its page (read again 13 Dec). A first call draws from the first six, as every seed always has, so old runs replay the same jobs.
+MOBILES = ["0491570156", "0491570313", "0491571804", "0491572549", "0491573087", "0491576398",
+           "0491570006", "0491570110", "0491570157", "0491570158", "0491570159", "0491570737", "0491571266", "0491571491", "0491572665",
+           "0491572983", "0491573770", "0491574118", "0491574632", "0491575254", "0491575789", "0491576801", "0491577426", "0491577644",
+           "0491578148", "0491578888", "0491578957", "0491579212", "0491579455", "0491579760"]
 TASKS = ["clear everything out from under the sink", "turn the water off at the mains before he gets there",
          "put the dog out the back", "leave the side gate unlocked", "move the car off the driveway"]
 FACTS = ("day", "time", "price", "address", "task")     # "address" is his mobile number now (Dhruv, 11 Dec): the key stayed
@@ -36,10 +41,20 @@ class Job:
         return self.hour * 100 + self.minute
 
 
-def make_job(seed):
+def make_job(seed, past=()):
+    """`past` is what each of this caller's calls picked (line/memory.py): a mobile they've had doesn't come back until they've had
+    them all, or knowing it already would count as catching it in the first-to-third-call study."""
     r = random.Random(seed)
     part, hour = r.choice([("morning", h) for h in (7, 8, 9, 10)] + [("afternoon", h) for h in (2, 3, 4)])
-    return Job(r.choice(DAYS), part, hour, r.choice([15, 30, 45]), r.choice(PRICES), r.choice(MOBILES), r.choice(TASKS))
+    job = Job(r.choice(DAYS), part, hour, r.choice([15, 30, 45]), r.choice(PRICES), r.choice(MOBILES[:6]), r.choice(TASKS))
+    had = [MOBILES.index(p["mobile"]) for p in past or () if p.get("mobile") in MOBILES]
+    return replace(job, mobile=MOBILES[least_heard(range(len(MOBILES)), had, MOBILES.index(job.mobile))]) if had else job
+
+
+def least_heard(choices, heard, start):
+    """The one they've had fewest times, not the last one, counting on from `start`: nobody hears one twice before they've heard them all."""
+    choices, times, last = list(choices), Counter(heard), heard[-1] if heard else None
+    return min(choices, key=lambda c: (times[c], c == last, (c - start) % len(choices)))
 
 
 SMALL = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "

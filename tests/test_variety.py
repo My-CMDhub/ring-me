@@ -7,7 +7,7 @@ import pytest
 
 from line.app import make_cast
 from line.dave import LEVELS, MOODS, STORIES, asked_for
-from line.job import FACTS, facts_in, make_job
+from line.job import FACTS, MOBILES, facts_in, make_job
 from line.memory import Memory
 from line.mixer import SITES, Leveller, site_noise
 from scripts.variety import repeats, seven_calls
@@ -182,3 +182,23 @@ def test_how_is_your_day_gets_small_talk_from_the_model_in_a_real_call():
     d.said = {"day", "time"}
     words = " ".join(l.text for l in talk(d, "How's your day going?"))
     assert words.startswith("Flat out, mate") and JOB.day not in words
+
+
+def test_a_caller_never_gets_the_same_mobile_until_they_have_had_them_all():
+    past, had = [], []
+    for _ in range(len(MOBILES)):
+        job = make_job(7, past)
+        had.append(job.mobile)
+        past.append(make_cast(job, Script(), 2, None, past=past)[1].picks)
+    assert len(MOBILES) == 30 and sorted(had) == sorted(MOBILES)
+    assert make_job(7) == make_job(7, []) and make_job(7).mobile in MOBILES[:6]       # a first call is as it always was
+
+
+def test_every_fiction_mobile_is_said_right_and_read_back_right():
+    from dataclasses import replace
+    from line.job import plain, rough, wrong_claims
+    for mobile in MOBILES:
+        j = replace(JOB, mobile=mobile)
+        for n in range(3):
+            for line in (rough(j, ("address",), n), plain(j, "address", n)):
+                assert facts_in(line, j) == {"address"} and wrong_claims(line, j) == [] and not any(c.isdigit() for c in line), line
