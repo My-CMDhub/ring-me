@@ -26,6 +26,7 @@ from line.dave import Dave, Model
 from line.ears import URL as EARS_URL
 from line.ears import Ears
 from line.free_dave import FreeDave
+from line.free_maya import FreeMaya
 from line.job import make_job
 from line.maya import Maya
 from line.memory import BROWSER, BROWSERS_A_DAY, Memory
@@ -76,11 +77,12 @@ class Notice(Maya):
         self.over = not cut
 
 
-def make_cast(job, model, level, before, rang_them=False, mode=None, past=None):
-    """By default the model runs Dave's side of the call from code's card (line/free_dave.py). `mode` "scripted" is the old Dave."""
+def make_cast(job, model, level, before, rang_them=False, mode=None, maya_mode=None, past=None):
+    """By default the model runs Dave's side of the call from code's card (line/free_dave.py). `mode` "scripted" is the old Dave.
+    Maya is the same (line/free_maya.py): `maya_mode` "scripted" is the old one."""
     # `past` is what each of this caller's calls picked (line/memory.py), so Dave's day this call isn't the last one's.
     dave = (Dave if mode == "scripted" else FreeDave)(job, model, level, before, rang_them=rang_them, past=past)
-    return [Notice(job, rang_them), dave, Maya(job)]
+    return [Notice(job, rang_them), dave, Maya(job) if maya_mode == "scripted" else FreeMaya(job, model)]
 
 
 def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=VOICE_URL):
@@ -235,7 +237,8 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
             live.discard(sid)
             await socket.close(1011)
             return
-        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"), past=begun.past)
+        cast = make_cast(make_job(begun.seed), model, begun.level, begun.before, rang_them, env.get("DAVE_MODE"), env.get("MAYA_MODE"),
+                         past=begun.past)
         call = Call(stream, socket.iter_text(), socket.send_text, Ears(env["DEEPGRAM_API_KEY"], meter, ears_url),
                     Voice(env["CARTESIA_API_KEY"], meter, voice_url), cast, noise[cast[1].site])
         warming = asyncio.create_task(model.warm()) if isinstance(model, Model) else None
