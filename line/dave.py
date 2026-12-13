@@ -254,6 +254,7 @@ class Dave:
         self._may_pass_to_maya = False
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
+        self._told_story_now = False
 
     # Lines with no model in them
 
@@ -302,8 +303,12 @@ class Dave:
 
     async def answer(self, text):
         self._asked, self._lines, self._leaving, self._repeating, self._correcting = text, [], False, False, set()
-        self._sheet_before, self._sheet_now = self._sheet_now, False
+        self._sheet_before, self._sheet_now, self._told_story_now, given = self._sheet_now, False, False, set()
         async for line in self._decide(text):
+            facts = facts_in(line.text, self.job)
+            if facts & given:                                   # one mention of a fact a reply (13 Dec real call: the day and time twice)
+                continue
+            given |= facts
             self._lines.append(line)
             yield line
 
@@ -463,6 +468,9 @@ class Dave:
                 if not _only_touched(f, s, self.job)}
 
     def _side_talk(self):
+        if self._told_story_now:                                # one part a reply, whichever path asks for it
+            return []
+        self._told_story_now = True
         to_mick, to_caller = self.story[self._beat]            # heard() moves the story on
         return [Line(to_mick, away=True), Line(to_caller)]
 
