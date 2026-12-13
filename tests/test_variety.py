@@ -6,8 +6,8 @@ import struct
 import pytest
 
 from line.app import make_cast
-from line.dave import LEVELS, MOODS, STORIES
-from line.job import facts_in, make_job
+from line.dave import LEVELS, MOODS, STORIES, asked_for
+from line.job import FACTS, facts_in, make_job
 from line.memory import Memory
 from line.mixer import SITES, Leveller, site_noise
 from scripts.variety import repeats, seven_calls
@@ -156,3 +156,29 @@ def test_two_calls_at_once_keep_their_own_story_mood_and_facts():
         words = " ".join(l.text for l in lines)
         assert [l.text for l in lines if l.away][0] == d.story[0][0]
         assert d.said and d.said == facts_in(words, job)
+
+
+# Real-model run, 13 Dec: the same caller three times
+
+SMALL_TALK_DAYS = ["How's your day going?", "How's your day?", "How was your day, mate?", "Having a good day?", "Nice day for it, isn't it?",
+                   "How has the day been?", "How's the day going?", "What a day, hey?", "Busy day, mate?", "My day has been long, sorry."]
+ASKS_THE_DAY = ["What day?", "Which day?", "Sorry, the day?", "Can you say the day again?", "What day did you say?", "The day, please.",
+                "What day are you coming?", "Sorry, which day was that?"]
+
+
+@pytest.mark.parametrize("text", SMALL_TALK_DAYS)
+def test_asking_about_his_day_is_small_talk_not_the_booking(text):
+    asked = asked_for(text, set(FACTS), JOB)
+    assert not (isinstance(asked, list) and "day" in asked), asked
+
+
+@pytest.mark.parametrize("text", ASKS_THE_DAY)
+def test_asking_for_the_day_still_gets_the_day(text):
+    assert "day" in asked_for(text, set(FACTS), JOB)
+
+
+def test_how_is_your_day_gets_small_talk_from_the_model_in_a_real_call():
+    d = free("Flat out, mate, but good.")
+    d.said = {"day", "time"}
+    words = " ".join(l.text for l in talk(d, "How's your day going?"))
+    assert words.startswith("Flat out, mate") and JOB.day not in words

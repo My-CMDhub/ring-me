@@ -138,7 +138,9 @@ LOST = re.compile(r"\b(can ?not|can't|couldn't|could not|didn't|did not|don't|do
 # A fact is asked for when they name it and either ask or say they missed it. "The price is fine" only names it.
 WHEN = r"\bwhen(?:'s|\W*$| (?:are|will|can|could|would|do|does|is|did|should|shall)\b)"     # a question, not "text you when I'm in"
 NAMES = {
-    "day": rf"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')\bday\b|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|{WHEN}",
+    # "How's your day going?" is small talk, not the booking (real-model run, 13 Dec); "what day?" and "the day?" still ask.
+    "day": rf"(?<!all )(?<!every )(?<!whole )(?<!one )(?<!g')(?<!your )(?<!my )(?<!good )(?<!nice )(?<!great )(?<!busy )(?<!long )(?<!what a )"
+           rf"\bday\b(?! (?:going|been|treating|for it))|\b(come|here|fix it|do it)\b.*\b(today|tomorrow|tonight|now)\b|{WHEN}",
     "time": rf"(?<!more )(?<!last )(?<!next )(?<!first )(?<!this )(?<!much )\btime\b|\bmorning or\b|\bafternoon or\b|\bwhat hour\b"
             rf"|\bquarter (past|to) what\b|{WHEN}",
     "price": r"\bhow much\b|\b(price|costs?|charge|fee|amount|how many dollars|cheaper|discount)\b",
