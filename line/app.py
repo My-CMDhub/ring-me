@@ -56,7 +56,7 @@ PASS_LASTS = 600            # seconds a browser's token is good for: long enough
 class Notice(Maya):
     """The first words of every call, in Maya's voice. Nobody can talk over them.
 
-    An iPhone screening an unknown caller shows the first sentence, so a call we make says who it is first (Dhruv, 11 Dec).
+    An iPhone screening an unknown caller shows the first sentence, so a call we make says who it is first.
     """
     PREMISE = "Your tap's leaking: catch the day, time, price, his mobile number and what he needs you to do."
     PROMISES = "Dave and Maya are AI characters; we keep some of your words, never the sound."
