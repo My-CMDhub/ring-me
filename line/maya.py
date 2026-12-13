@@ -39,7 +39,9 @@ def _mark_task(s, job):
         return "wrong"
     if says_task(" ".join(c for c in clauses if c not in nots), job.task):
         return "right"
-    return "half" if subject else "wrong" if any(says_task(s, t) for t in TASK_WORDS) else None
+    # "the gate thing" on a sink job: another job's own word is a wrong answer (free Maya run, 13 Dec)
+    other = any(re.search(rf"\b(?:{words[0]})\b", s) for t, words in TASK_WORDS.items() if t != job.task)
+    return "half" if subject else "wrong" if other or any(says_task(s, t) for t in TASK_WORDS) else None
 
 
 def _mark(fact, s, job):

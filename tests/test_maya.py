@@ -30,7 +30,7 @@ JOB = Job(day="Thursday", part="afternoon", hour=4, minute=15, price=180, mobile
 
     ("task", "Clear everything under the sink.", "right"), ("task", "I need to empty the cupboard under the sink.", "right"),
     ("task", "Something about the sink.", "half"), ("task", "Move the car off the driveway.", "wrong"),
-    ("task", "No.", "missed"), ("task", "Nothing.", "missed"), ("task", "I can't remember.", "missed"),
+    ("task", "The gate thing.", "wrong"), ("task", "No.", "missed"), ("task", "Nothing.", "missed"), ("task", "I can't remember.", "missed"),
 ])
 def test_marking(fact, text, result):
     assert mark(fact, text, JOB) == result
