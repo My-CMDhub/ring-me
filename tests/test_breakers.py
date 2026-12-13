@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from line.call import Line
+from line.call import Call, Line
 from line.dave import Dave, asked_for
 from line.job import FACTS, TASKS, wrong_claims
 from line.maya import Maya, mark
@@ -231,6 +231,35 @@ def test_he_cuts_in_once_at_a_time(tmp_path):
         await asyncio.sleep(0.5)
     Scene(tmp_path, [actor]).play(scene)
     assert len(used) == 1
+
+
+# Was: test_he_cuts_in_once_at_a_time failed about 1 run in 15. When the caller's next words came before his cut-in had begun,
+# nothing was playing yet, so it counted as a line that can be stopped: the caller's words cancelled it and he never cut in.
+def test_his_cut_in_is_not_cancelled_by_words_that_come_before_it_has_begun(tmp_path, monkeypatch):
+    actor, used = Actor("righto", "bye"), []
+
+    def cut_in(seconds):
+        if seconds > 0.2 and not used:
+            used.append(1)
+            return Line("cut 1", keep_going=True)
+    actor.cut_in = cut_in
+    say_lines = Call._say_lines
+
+    async def slow_to_begin(self, lines):
+        await asyncio.sleep(0.3 if lines and lines[0].text == "cut 1" else 0)
+        return await say_lines(self, lines)
+    monkeypatch.setattr(Call, "_say_lines", slow_to_begin)
+
+    async def scene(s):
+        await s.said("hello there")
+        await s.dg.tell("StartOfTurn", "well")
+        await asyncio.sleep(0.4)
+        await s.dg.tell("Update", "well the tap")
+        await asyncio.sleep(0.1)
+        await s.dg.tell("Update", "well the tap is leaking")
+        await s.said("cut 1")
+    Scene(tmp_path, [actor]).play(scene)
+    assert ("cut 1", False) in actor.history
 
 
 # Was: the hold is timed by counting the caller's slices, so if those stop he is silent until the call limit

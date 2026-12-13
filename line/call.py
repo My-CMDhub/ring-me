@@ -279,6 +279,8 @@ class Call:
         """Says the lines, tells the character what had gone out, and returns that. One failure is covered, two end the call."""
         self._mixer.stop_talking()
         self._words, self._queued_ms, self._starts, self._cut, self._cut_next, self._held = [], 0, [], False, False, None
+        if isinstance(lines, list) and lines:                  # known now, so a line nobody can stop can't be stopped before it begins
+            self._starts.append((0, not lines[0].keep_going))
         self._reply = asyncio.create_task(self._say_lines(lines))
         try:
             await asyncio.wait([self._reply])
