@@ -133,6 +133,8 @@ class FreeDave(Dave):
                     return
         for line in self._story_after(gave):
             yield line
+        if not unsaid and question:                             # still asking: he answers and stays, until his time's up
+            return
         if not unsaid:                                          # they're still talking: check before going, go after the next turn
             yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True

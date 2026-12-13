@@ -74,7 +74,7 @@ JOB_FIRST = ("First things first, mate, what's the problem this time?", "We'll g
              "Righto, but what's the trouble this time, mate?")
 DONT_KNOW = ("Dunno, mate, Maya'd know.", "No idea, mate. Maya in the office would know.", "Couldn't tell ya, mate. Ask Maya.")
 # The third ask for his mobile, or any of these, gets it one digit at a time (call 35: "each digit one by one very slowly, please").
-ONE_BY_ONE = re.compile(r"\b(?:one by one|digit by digit|(?:each|every|one) digit|one (?:number )?at a time|number by number)\b")
+ONE_BY_ONE = re.compile(r"\b(?:one by one|digit by digit|number by number|(?:each|every|one) (?:digit|number)s?(?: at a time)?|(?:one|a) at a time)\b")
 REST_TO_MAYA = ("And Maya will give you the rest.", "Maya will give you the rest, mate.", "Maya's got the rest for ya.")
 THATS_IT = ("Yeah, that's it.", "Yep, that's the one.", "Yeah, that's right.", "Yep, you got it.", "Yeah, spot on.")
 WRAP_UP = ("That it, mate? Anything else?", "Anything else, mate, or is that it?", "That all, mate?", "Got everything, mate? Anything else?")
@@ -161,9 +161,9 @@ JUST_THE_NAME = re.compile(r"\W*(?:(?:sorry|and|just|um|uh)\W+)*(?:the|your) (da
 ASKING = re.compile(rf"\?|{WHEN}|\b(what|which|how much|how many|didn't|did not|don't know|not sure|you were saying|repeat|again|sorry|pardon|tell me|say|catch|missed|slowly|slower)\b")
 # "So that's Thursday, right?" is a check. "Thursday, right, and can you bring a washer?" has another question riding on it.
 # What the price covers is the world's (line/world.py), not the task: "hundred and fifty dollars all up for what?" (call 35).
-ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b"
-                                  r"|\bwhat(?:'s| is| does| do)? (?:that|it|this|the (?:price|cost|charge))\b[^.?!]{0,12}?\b(?:for|cover\w*|includ\w*)\b"
-                                  r"|\b(?:dollars|bucks|all up|price|cost)\b[^.?!]{0,12}?\bfor what\b|\bwhat(?:'s| is) (?:included|covered)\b")
+COVERS = re.compile(r"\bwhat(?:'s| is| does| do)? (?:that|it|this|the (?:price|cost|charge))\b[^.?!]{0,12}?\b(?:for|cover\w*|includ\w*)\b"
+                    r"|\b(?:dollars|bucks|all up|price|cost|something)\b[^.?!]{0,12}?\bfor what\b|\bwhat(?:'s| is) (?:included|covered)\b")
+ABOUT_SOMETHING_ELSE = re.compile(r"\bhow (long|much) time\b|\bhow long\b|\btime (will|do|would) you finish\b|" + COVERS.pattern)
 # Any of these and "yes" could be a yes to something wrong.
 TURNED_AROUND = re.compile(r"\bno\b(?! (?:problems?|worr?(?:y|ies)|wories|dramas?)\b)|\b(not|never|don't|doesn't|won't|can't|cannot|isn't|aren't|didn't)\b|n't\b")
 ADDED = re.compile(r"\b(per|plus|extra|tax|gst|each|hour|hourly)\b|\b(after|before|around|about|until) (?=\d)"
@@ -450,13 +450,18 @@ class Dave:
         which, self._which = self._which, None
         if ONE_BY_ONE.search(low) and "address" in self.said:
             asked = ["address"]
+        covers = "price" in self.said and COVERS.search(low)    # "a hundred and something all up for what?": the world's, for the model
+        if covers:
+            if "price" in self._wrong_in(text):
+                yield self._plainly("price", PLAIN_SPEED)       # theirs was wrong: the right one, once
+            asked = None
         if which and not asked:                                 # he asked which bit, so "the time" is an answer
             asked = [f for f in which if re.search(NAMES[f], text.lower())] \
                 or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
         out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
         told = IS_HE_REAL.search(low) and (not self._told_them or DIRECT_AI.search(low))
         settled = False
-        if asked is None and not told and self.said & (_mentioned_or_task(text) | self._wrong_in(text)):     # code answers any turn about a fact he has said, never the model
+        if asked is None and not told and not covers and self.said & (_mentioned_or_task(text) | self._wrong_in(text)):     # code answers any turn about a fact he has said, never the model
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
         if told:                                                # always answered, whatever else they ask, and only in these words
@@ -539,6 +544,8 @@ class Dave:
                 yield line
                 if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
                     return
+        if not unsaid and question:                             # still asking: he answers and stays, until his time's up
+            return
         if not unsaid:                                          # they're still talking: check before going, go after the next turn
             yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
