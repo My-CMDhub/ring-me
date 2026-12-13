@@ -1,4 +1,4 @@
-"""Dave rings one tester who has said yes (decision 8: testers in Australia don't pay to ring a US number).
+"""Dave rings one tester who has said yes (testers in Australia shouldn't pay to ring a US number).
 
     .venv/bin/python scripts/ring.py +614XXXXXXXX
 

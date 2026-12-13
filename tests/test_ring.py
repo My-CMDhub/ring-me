@@ -1,4 +1,4 @@
-"""Dave rings one consenting tester (decision 8). Private: run by hand, never a public form, and the tester's number is never kept or shown."""
+"""Dave rings one consenting tester. Private: run by hand, never a public form, and the tester's number is never kept or shown."""
 import pytest
 
 from scripts import ring

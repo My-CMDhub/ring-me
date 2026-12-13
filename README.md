@@ -1,36 +1,54 @@
 # Ring Me
 
-**A practice line for phone calls.** *Early build: whole calls work from a pretend phone. There's no real number yet.*
+**A practice line for phone calls. Ring Dave before you ring the real one.**
 
-A phone call is harder in a second language. You can't see a face, the line is noisy, and nobody slows down. So you ring
-Dave first: a busy tradie on a loud building site. Get five facts out of him before he hangs up: the day, the time, the
-price, his mobile number, and the one thing he needs from you.
+A phone call is harder in a second language. You can't see a face, the line is noisy, and nobody slows down. Ring Me lets you
+have that call first, where a mistake costs nothing.
 
-Say "what?" and he shouts the same thing again, and gets a bit more fed up each time. Ask "sorry, what time on Thursday?" and you get a straight answer.
+You ring Dave, a busy plumber on a loud building site, about a leaking tap. Get five things out of him: the day, the time, the
+price, his mobile number, and the one thing he needs you to do. Then Maya from his office comes on, asks what you caught, and
+tells you what you missed.
+
+**Dave is difficult on purpose.** Say "what?" and he shouts the same thing again, gets a bit more fed up, and in the end asks "Which bit, mate?". Ask for
+the exact thing you missed ("Sorry, what time?") and he tells you plainly. That is the skill you take to the real call.
+
+Entry for the Twilio Voice AI Hackathon, Track 2 (Voice-First NPC). **Ring it: +1 (442) 255-3283** (44-CALL-DAVE).
+Dave and Maya are AI characters, and the call says so. We keep a text record of the call, with phone numbers removed, never the sound.
 
 ## How it works
 
-Code makes five facts for each call, says every one of them, decides how Dave repeats himself, and marks the answers Maya gets.
-The model only writes Dave's small talk, and each line is checked before it's spoken.
+- **Twilio Media Streams** carries the call. Our server mixes Dave's voice with building-site noise made in code and sends it
+  back in 20 ms slices, so when you talk over him with real words he stops at once, and we know which words you actually heard.
+- **Deepgram Flux** hears you. **Cartesia** gives Dave and Maya their voices. An OpenAI model writes what they say.
+- **Code owns the facts.** Each call gets its own five facts, kept on a card in code. The model runs the conversation from that
+  card and a fixed "world" (who Dave and Maya are, how the business works), and every sentence is checked against both before
+  it is spoken. Code itself answers "what?", exact questions, a caller in trouble, and goodbye. Maya's marks are made by code, never by the model.
+- **Dave remembers you**, by a scrambled version of your number, and the next call can be harder or easier, depending on how
+  you did. Each call has new facts, and a returning caller gets a different mobile, site story and mood, so the call doesn't
+  turn into a recording.
 
 | File | Job |
 |---|---|
-| `line/app.py` | Twilio's webhook and the media socket, and the web page that calls Dave from a browser (`line/web/`) |
-| `line/call.py`, `line/mixer.py`, `line/vad.py` | The live call: 20 ms slices of voice and site noise, and noticing when you cut in |
-| `line/dave.py`, `line/maya.py`, `line/job.py` | The two characters and the five facts |
+| `line/app.py` | Twilio's webhook, the media socket, and a page that rings Dave from a browser (`line/web/`) |
+| `line/call.py`, `line/mixer.py`, `line/vad.py` | The live call: 20 ms slices of voice and noise, cutting in, silence |
+| `line/free_dave.py`, `line/free_maya.py`, `line/world.py` | The two characters, the card each turn, and the world they share |
+| `line/dave.py`, `line/maya.py`, `line/job.py` | Facts, checks, marking, and the older scripted versions of both characters |
+| `line/help.py` | A fixed reply for a caller in real trouble, before anything else |
 | `line/ears.py`, `line/voice.py` | Deepgram Flux and Cartesia |
-| `line/memory.py`, `line/spend.py` | Call limits without keeping phone numbers, and a spending limit |
+| `line/memory.py`, `line/spend.py` | Call limits and memory without keeping phone numbers, and a spending limit |
 
-`results/` holds the measurements, failures included. `scripts/` made them.
+`results/` holds the measurements, failed runs included. `scripts/` made them.
 
-## Run the tests
+## Run it
 
 ```bash
-uv venv --python 3.13 && uv pip install -r requirements-dev.txt
+uv venv --python 3.13 && uv pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
 
-Calls are remembered in a SQLite file, or in Postgres when `DATABASE_URL` is set. The Postgres tests are skipped if it isn't installed.
+To run the line yourself, copy `.env.example` to `.env`, fill in the keys, and start
+`.venv/bin/uvicorn --factory line.app:create_app --workers 1`. Calls are remembered in a SQLite file, or in Postgres when `DATABASE_URL`
+is set; the Postgres tests are skipped if it isn't installed.
 
 ## License
 
