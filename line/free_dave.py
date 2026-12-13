@@ -41,6 +41,9 @@ YES = re.compile(r"^\W*(?:yeah|yep|yes|yup|sure|righto|ok|okay|no worries|too ea
 FOR_THEM = re.compile(r"\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b|\bi can do (?:that|it)\b")       # run 4, call 15
 NO = re.compile(r"^\W*(?:yeah,? nah|nah|nope|no)\b(?!\W*(?:worr?(?:y|ies)|dramas?|problems?)\b)")      # call 37: to a right read-back
 CARD = re.compile(r"\bcard\b|\bfor them to\b|\bdue now\b|\b(?:day|time|price|mobile|job):")      # the card's words, said as they are
+# The world's answer to "for what?", for when the model's doesn't get out (real-model run on f44f300, 13 Dec).
+WHAT_IT_COVERS = "That covers the call-out, labour and standard parts like washers."
+COVERS_SAID = re.compile(r"\b(?:cover|includ|call-out|labou?r|parts)", re.I)
 NOT_DAVE = re.compile(r"\b(?:chatgpt|openai|language model|ai assistant|i am (?:real|human))\b|\bi'm real\b(?=\W*(?:$|mate\b|person\b|human\b))")
 
 
@@ -79,6 +82,8 @@ class FreeDave(Dave):
         card.append("No other booking exists. Don't make up, change or agree to any other day, time, price, number or thing for the caller to do.")
         if self._mood_now():
             card.append(f"How your day's going, for a touch of small talk if it fits: {self._mood_now()}")
+        if self._covers:
+            card.append("They asked what the price covers: say it from the world in one sentence. Don't say the price again.")
         if self._off >= OFF_TOPIC_AFTER:
             card.append(f"They've been off the job for {self._off} turns in a row. One short friendly line, then back to the job.")
         return "\n".join(card)
@@ -107,6 +112,17 @@ class FreeDave(Dave):
         return len(re.findall(r"[a-z']+", low)) <= 3 or PROBLEM.search(low) or VISIT.search(low) or _mentioned_or_task(low) \
             or any(re.search(name, low) for name in NAMES.values())
 
+    async def _what_it_covers(self, text):
+        """The model's answer, without the price again (one mention a reply), or the world's in code's words."""
+        covered = False
+        async for line in self._small_talk(text):
+            if "price" in facts_in(line.text, self.job):        # said already, or put right just now
+                continue
+            covered |= bool(COVERS_SAID.search(line.text))
+            yield line
+        if not covered:
+            yield Line(WHAT_IT_COVERS)
+
     async def _reply(self, text, asked, unsaid, told, settled):
         low = text.lower()
         question, holds = QUESTION.search(low), OBJECTION.search(low)
@@ -118,6 +134,10 @@ class FreeDave(Dave):
         self._may_pass_to_maya = bool(question)
         self._off = 0 if self._on_topic(low) else self._off + 1
         self._wrong_from_them = bool(_kinds_of_wrong(text, self.job) or LOOSE.search(_numbers_as_digits(text)))
+        if self._covers:                                        # what the price covers comes straight after the price, before Mick or a fact
+            async for line in self._what_it_covers(text):
+                yield line
+            told = True                                         # answered: no second go from the model below
         for line in self._story_before(self._due()):           # the second half of the Mick story, before the fact it comes in front of
             yield line
         gave, asked_back, down = set(), False, self._fallbacks

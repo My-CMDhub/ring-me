@@ -335,7 +335,7 @@ class Dave:
         self._corrected, self._correcting = set(), set()        # wrong values put right once, and the ones going out now
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
         self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
-        self._number_asks, self._dont_knows = 0, 0
+        self._number_asks, self._dont_knows, self._covers = 0, 0, False
 
     def _pick_for_this_call(self, past, hardest):
         """What makes this call his day and not the last one: a story they haven't heard, a mood, a site, a speed, where Mick comes in.
@@ -450,7 +450,7 @@ class Dave:
         which, self._which = self._which, None
         if ONE_BY_ONE.search(low) and "address" in self.said:
             asked = ["address"]
-        covers = "price" in self.said and COVERS.search(low)    # "a hundred and something all up for what?": the world's, for the model
+        covers = self._covers = bool("price" in self.said and COVERS.search(low))     # "a hundred and something all up for what?": the world's, for the model
         if covers:
             if "price" in self._wrong_in(text):
                 yield self._plainly("price", PLAIN_SPEED)       # theirs was wrong: the right one, once

@@ -323,3 +323,26 @@ def test_run_the_ending_invites_questions_and_she_does_not_hang_up():
     assert "every one" in ending and "Bye" not in ending and ending.rstrip().endswith("?") and not m.over
     assert "an hour" in words(talk(m, "How long will it take?")) and not m.over
     assert "Bye" in words(talk(m, "No, that's all, thanks.")) and m.over
+
+
+# Real-model run on f44f300 (13 Dec): the price put right, then Mick and the mobile, and never what the price covers
+
+def dave_before_the_mobile(*replies):
+    d = FreeDave(RUN, Script(*replies), 2)
+    d.heard(d.opening()[0].text, False)
+    d.problem, d.said, d._beat = "my tap's leaking", {"day", "time", "price"}, 1     # Mick's second half is due before the mobile
+    d._quiet = 2                                                # and the mobile is overdue, as in the run
+    return d
+
+
+@pytest.mark.parametrize("model", ["That covers the call-out, labour and standard parts like washers.",
+                                   "Two hundred and fifty covers the call-out, labour and standard parts like washers.",
+                                   "Ha, yeah, the usual."])
+def test_run_a_wrong_price_for_what_gets_the_price_then_what_it_covers_before_mick_or_the_mobile(model):
+    d = dave_before_the_mobile(model)
+    said = [l.text for l in talk(d, "A hundred and something all up for what?")]
+    assert "two hundred and fifty" in said[0].lower()
+    covers = next(i for i, l in enumerate(said) if "covers the call-out" in l)
+    assert not any("Mick" in l or "address" in facts_in(l, RUN) for l in said[:covers])
+    assert "They asked what the price covers" in d.model.asked[0][-2]["content"]
+    assert sum("price" in facts_in(l, RUN) for l in said) == 1
