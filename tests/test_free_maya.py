@@ -141,7 +141,7 @@ def test_the_card_holds_the_marks_the_next_question_and_only_facts_already_marke
     turn(m, "Four o'clock.")
     now = card(m)
     assert "the day: right" in now and "the time: wrong" in now and "the price" in now
-    assert "It's quarter to three, in the arvo." in now
+    assert "he said quarter to three, in the arvo" in now
     assert "hundred" not in now and "oh-four" not in now and "water" not in now
 
 
@@ -232,7 +232,8 @@ def test_a_merged_turn_marks_each_fact_right():
 def test_frustration_and_apologies_get_reassurance_first_even_if_the_model_forgets():
     m = free("What day did Dave say?")
     lines = turn(m, "Sorry, sorry. I'm really bad at this!")
-    assert lines[0].text in ("No stress, it's a noisy line.", "That's okay, Dave talks fast.", "All good, it's a rough line.")
+    from line.free_maya import REASSURE
+    assert lines[0].text in REASSURE
     assert "flustered" in card(m)
 
 
@@ -341,3 +342,84 @@ def test_maya_mode_picks_her():
     assert type(make_cast(JOB, Script(), 2, None)[2]) is FreeMaya
     assert type(make_cast(JOB, Script(), 2, None, maya_mode="free")[2]) is FreeMaya
     assert type(make_cast(JOB, Script(), 2, None, maya_mode="scripted")[2]) is Maya
+
+
+# Four fixes from the real-model text run (gpt-5.6-luna) of call 34's lines and a frustrated caller
+
+SINK = Job(day="Thursday", part="morning", hour=9, minute=30, price=180, mobile="0491570156",
+           task="clear everything out from under the sink")
+NOT_WRITTEN = ("I'm I'm sorry. I didn't write it down.", "No. I'm sorry. I didn't write it down.")
+
+
+def test_reassurance_is_never_the_same_twice_in_a_call_and_moves_on_across_calls():
+    from line.free_maya import REASSURE
+    assert len(REASSURE) >= 6
+    firsts = []
+    for _ in range(7):
+        m = free(model=Down())
+        calm = [turn(m, t)[0].text for t in ("Sorry, sorry.", "Oh, sorry. Monday.", "I'm sorry, I'm hopeless at this!", "Sorry. Quarter to three.")]
+        assert all(c in REASSURE for c in calm) and len(set(calm)) == 4
+        firsts.append(calm[0])
+    assert len(set(firsts)) == 7
+
+
+def test_when_the_model_reassures_first_code_adds_nothing_and_its_repeat_is_not_spoken():
+    m = free("Monday, lovely. What time?", "Ah, it's quarter to three, in the arvo. And the price?", "Lovely. Did you get his mobile?",
+             "No worries, it's a noisy line and Dave talks fast. Did you catch any of the mobile?",
+             "No worries, it's a noisy line and Dave talks fast. That's okay, it happens to everyone. And his mobile's oh-four-nine-one, five-seven-oh, one-five-six. What does he need from you?",
+             "Oh, that's fine.")
+    turn(m, "Monday."); turn(m, "Three."); turn(m, "A hundred and thirty.")
+    first = [l.text for l in turn(m, NOT_WRITTEN[0])]
+    assert first[0] == "No worries, it's a noisy line and Dave talks fast." and len(first) == 2
+    second = [l.text for l in turn(m, NOT_WRITTEN[1])]
+    assert first[0] not in second
+    assert sum(1 for t in second if CALM_LINE(t)) == 1
+
+
+def CALM_LINE(text):
+    from line.free_maya import CALM
+    return bool(CALM.search(text.lower())) and not text.endswith("?") and JOB.mobile not in digits(text)
+
+
+def test_an_answer_to_a_later_fact_is_marked_now_and_not_asked_again():
+    m = free("Thursday, lovely. What time?", "Half past nine, great. And the price?", "Lovely. What mobile number did Dave give you?",
+             "Ah, not the gate one. He needs you to clear everything out from under the sink. And his mobile?", "Lovely.", job=SINK)
+    turn(m, "Thursday."); turn(m, "Half past nine."); turn(m, "One eighty.")
+    lines = turn(m, "Okay okay, the gate thing")
+    assert m.marks["task"] == "wrong" and "address" not in m.marks
+    assert "under the sink" in words(lines) and "mobile" in questions(lines)[-1].lower()
+    lines = turn(m, "0491 570 156.")
+    assert m.marks["address"] == "right" and not questions(lines) and m.over
+
+
+def test_a_callers_goodbye_ends_it_warmly_and_reads_out_nothing_more():
+    m = free("Monday, lovely. What time?", "Quarter to three, lovely. And the price?", "Lovely. And his mobile?")
+    turn(m, "Monday."); turn(m, "Quarter to three."); turn(m, "A hundred and thirty.")
+    lines = turn(m, "Okay, I have to go, bye.")
+    assert m.marks == {"day": "right", "time": "right", "price": "right", "address": "missed", "task": "missed"}
+    assert len(lines) == 1 and "the day" in lines[0].text and "Bye" in lines[0].text
+    assert JOB.mobile not in digits(lines[0].text) and "water" not in lines[0].text and m.over
+    assert len(m.model.asked) == 3
+
+
+def test_an_answer_and_a_bye_together_keeps_the_answer():
+    m = free("Monday, lovely. What time?")
+    turn(m, "Monday.")
+    lines = turn(m, "Quarter to three. Gotta go, see ya.")
+    assert m.marks["time"] == "right" and m.marks["task"] == "missed" and m.over and "the time" in lines[-1].text
+
+
+def test_code_tells_a_fact_after_a_non_answer_in_one_natural_sentence():
+    m = free(model=Down())
+    for _ in range(3):
+        lines = turn(m, "Hello?")
+    assert "he said Monday, in the arvo." in words(lines)
+    assert not any(re.search(r"[^.!?] It's\b", l.text) for l in lines)
+
+
+def test_the_model_cannot_put_a_capital_its_mid_sentence_and_the_card_gives_values_not_lines():
+    m = free("Monday, lovely. What time?", "No worries, Dave said, It's quarter to three, in the arvo. And the price?")
+    turn(m, "Monday.")
+    said = words(turn(m, "I don't know."))
+    assert "Dave said, it's quarter to three" in said and not re.search(r"[^.!?] It's\b", said)
+    assert "It's" not in card(m)
