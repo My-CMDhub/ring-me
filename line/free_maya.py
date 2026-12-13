@@ -57,7 +57,8 @@ ABOUT = {
 CLAUSE = re.compile(r"[.!?;]+(?=\s|$)|,?\s*\band (?=(?:the |his |it's |its )?(?:price|time|day|number|mobile|phone|cost)\b)")
 # Her question has to be about the fact she's asking for.
 ASKS_FOR = {"day": r"\bday\b|\bwhen\b", "time": r"\btime\b|\bwhen\b", "price": r"\b(?:price|cost|much|charge)\b",
-            "address": r"\b(?:mobile|number|phone)\b", "task": r"\b(?:do|need|needs|asked?|job)\b"}
+            "address": r"\b(?:his|dave's)(?: \w+)? (?:mobile|number|phone)\b|\b(?:mobile|number|phone)\b[^?]*\bdave\b",
+            "task": r"\b(?:do|need|needs|asked?|job)\b"}
 NAMED = {"day": r"\bday\b", "time": r"\btime\b", "price": r"\b(?:price|cost)\b", "address": r"\b(?:number|mobile|phone)\b",
          "task": r"\b(?:task|what (?:he|i) need)"}
 REPEAT = re.compile(ONE_BY_ONE.pattern + r"|\b(?:say|tell|read|give|repeat)\b[^.?!]{0,40}\b(?:again|slowly|slower|once more|one more time)\b|\brepeat\b|"
@@ -100,13 +101,15 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
         "price": "Next time, ask him: sorry, how much was that?", "day": "Next time, ask him straight out what day he's coming.",
         "task": "Next time, ask him: what do you need me to do?"}
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
+ANYTHING_ELSE = ("Anything else before I go?", "Any questions before I go?", "Anything else I can help with?")
 BYES = ("Righto, you take care. Bye!", "No worries at all. Bye now!", "Lovely chatting. Bye!", "Okay, take care of yourself. Bye!")
 DONT_KNOW = ("I'd have to check with Dave on that one.", "Ooh, not sure, love. I'd have to check with Dave.",
              "That one I'd have to check with Dave.")
 DONE_NOW = re.compile(r"\W*(?:no|nope|nah|okay|ok|alright|all right|that's (?:all|it)|nothing(?: else)?)\W*(?:thanks?|thank you)?\W*")
 # A correction starts like one (call 35: "No worries, he said Tuesday" to a wrong Monday).
-CALM_LEAD = re.compile(r"^(?:no worries|no stress|no problem|all good|that's (?:okay|ok|all right|fine)|don't worry|lovely|great|perfect|"
-                       r"okay|righto|sure)\b\W*", re.I)
+_CALM = r"no worries|no stress|no problem|all good|that's (?:okay|ok|all right|fine)|don't worry|lovely|great|perfect|okay|righto|sure"
+CALM_LEAD = re.compile(rf"^(?:{_CALM})\b\W*", re.I)
+WRONG_LEAD = re.compile(rf"^(?:{_CALM}|close|nearly|almost)(?:,? but)?\b\W*", re.I)        # "Close, but" is for a half mark only
 _calls = itertools.count()      # ponytail: per process, so a restart or other callers in between can line two calls up the same
 
 
@@ -188,7 +191,7 @@ class FreeMaya(Maya):
                 yield line
             return
         if fact is None:
-            lines = self._after(text, low) if self._ended else _list([self._goodbye()])
+            lines = self._after(text, low) if self._ended else _list([self._goodbye(stay=True)])
             async with aclosing(lines):
                 async for line in lines:
                     yield line
@@ -239,7 +242,7 @@ class FreeMaya(Maya):
             async for line in lines:
                 yield line
         if not self._next():
-            yield self._goodbye(stay=bool(QUESTION.search(low)))     # they asked something: she stays for the next
+            yield self._goodbye(stay=self._clock() - self._since <= STAY_FOR)     # she stays for questions, unless time's up
 
     async def _after(self, text, low):
         """The sheet's done and her ending has gone out: she answers what they ask, and goes when they're done or time's up."""
@@ -297,6 +300,7 @@ class FreeMaya(Maya):
         """The facts they want said again, or nothing. One they haven't answered yet they've missed; one not asked yet stays hidden."""
         if not (REPEAT.search(low) or EVERYTHING.search(low)):
             return []
+        low = ONE_BY_ONE.sub(" the number ", low)                # "one digit at a time" asks for his mobile, not the time
         named = [f for f in FACTS if f in self.marks] if EVERYTHING.search(low) else \
             [f for f in FACTS if re.search(NAMED[f], low)] or [self._last_told] * bool(self._last_told)
         return [f for f in named if f in self.marks or f == fact]
@@ -316,7 +320,7 @@ class FreeMaya(Maya):
         if self._next():
             yield Line(self._question())
         elif not self._ended:
-            yield self._goodbye()
+            yield self._goodbye(stay=True)
 
     def _question(self, lead=""):
         """Code's question for the next fact, never one she's said before in this call. A lead of None is a re-ask's: one of LEADS."""
@@ -398,9 +402,10 @@ class FreeMaya(Maya):
     def _as_a_correction(self, sentence, must):
         """"No worries, he said Tuesday" to a wrong Monday becomes "Ah, not quite, he said Tuesday"."""
         fixing = [f for f in must if self.marks.get(f) in ("wrong", "half") and f in self._tells(sentence or "")]
-        if not fixing or not CALM_LEAD.match(sentence):
+        lead = CALM_LEAD if not fixing or self.marks[fixing[0]] == "half" else WRONG_LEAD
+        if not fixing or not lead.match(sentence):
             return sentence
-        rest = CALM_LEAD.sub("", sentence, count=1)
+        rest = lead.sub("", sentence, count=1)
         rest = rest[0].lower() + rest[1:] if re.match(r"(?:It|He|His|That)\b", rest) else rest
         return ("Ah, not quite, " if self.marks[fixing[0]] == "wrong" else "Close, but ") + rest
 
@@ -412,7 +417,8 @@ class FreeMaya(Maya):
         card += [f"Their answer for {NAMES[f]} wasn't right. Put it right kindly, in your own sentence, with exactly these words: {he_said(job, f)}"
                  + (". Start like a correction (\"Ah, not quite\", \"Close, but\"), never \"No worries\"." if self.marks[f] in ("wrong", "half") else "")
                  for f in must]
-        card.append(f"Then ask for {NAMES[nxt]}, in your own words, not the way you asked before." if nxt else
+        card.append(f"Then ask for {NAMES[nxt]}, in your own words, not the way you asked before."
+                    + (" It's Dave's mobile: say his mobile, never 'your number'." if nxt == "address" else "") if nxt else
                     "The sheet's done and you've said your goodbye bit, so don't say it again. Answer what they just said in one or two short "
                     "sentences from THE WORLD or the facts below. If it isn't there, say you'd have to check with Dave." if self._ended else
                     "That was the last one: just react in a few words. Code says goodbye, so don't, and ask nothing.")
@@ -432,6 +438,7 @@ class FreeMaya(Maya):
         asking = s.rstrip().endswith("?")                      # "What does he need you to do?" is her question, not an order
         bad = [b for b in wrong_claims(sentence, self.job) if not (asking and b == "an order that isn't the task")]
         bad += [f"{NAMES[f]} before they've answered it" for f in self._tells(sentence) - set(self.marks)]
+        bad += re.findall(r"\byour (?:own )?(?:mobile|number|phone)\b", s)       # it's Dave's mobile, never theirs (run, 13 Dec)
         bad += PROMISES.findall(s) + SCORE.findall(s) + ([] if praise else PRAISE.findall(s)) + made_up(sentence, self._heard())
         if len(s.split()) >= 4 and not asking and _plain(sentence) in self._said:
             bad.append("the same words as before")
@@ -470,7 +477,7 @@ class FreeMaya(Maya):
         caught = "You got every one of them." if not missed else f"You got {_and(got)}." if got else "That was a tough line, that one."
         tip = TIPS[min(missed, key=list(TIPS).index)] if missed else "You'll be right with the real one."
         n = self._n % len(DONE)
-        return Line(f"{DONE[n]} {caught} {tip} {INVITE[n]}" + ("" if stay else " Bye!"))
+        return Line(f"{DONE[n]} {caught} {tip} {INVITE[n]} " + (ANYTHING_ELSE[n % len(ANYTHING_ELSE)] if stay else "Bye!"))
 
     def heard(self, text, cut):
         """What had gone out of her last reply. The rest never happened."""

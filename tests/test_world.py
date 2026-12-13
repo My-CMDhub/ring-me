@@ -235,3 +235,91 @@ def test_a_world_question_in_the_middle_of_the_sheet_is_answered_and_not_marked(
     talk(m, "Tuesday.")
     said = words(talk(m, "How much time will the job take?"))
     assert "time" not in m.marks and said.startswith("Usually about an hour") and said.endswith("?")
+
+
+# Real-model text run of the world build (gpt-5.6-luna, make_cast(make_job(20261213)), 13 Dec)
+
+RUN = make_job(20261213)                                        # Wednesday morning, half past nine, $250, move the car
+
+
+def dave_told_everything(*replies):
+    d = FreeDave(RUN, Script(*replies), 2)
+    d.heard(d.opening()[0].text, False)
+    d.problem, d.said = "my tap's leaking", set(FACTS)
+    return d
+
+
+@pytest.mark.parametrize("text", ["A hundred and something all up for what?", "The price is for what?", "What's that for?",
+                                  "What does that include?"])
+def test_run_what_the_price_is_for_goes_to_the_model_and_never_repeats_the_last_fact(text):
+    d = dave_told_everything("That covers the call-out, labour and standard parts like washers.")
+    said = talk(d, text)
+    assert "covers the call-out" in words(said)
+    assert not facts_in(words(said), RUN) - {"price"}             # never the time, the mobile or the task again
+    assert sum("price" in facts_in(l.text, RUN) for l in said) <= 1
+
+
+def test_run_a_wrong_price_with_for_what_gets_the_right_price_once_then_what_it_covers():
+    d = dave_told_everything("That covers the call-out, labour and standard parts like washers.")
+    said = words(talk(d, "A hundred and something all up for what?"))
+    assert "two hundred and fifty" in said.lower() and "half past nine" not in said and "car" not in said
+
+
+def test_run_dave_stays_while_the_caller_keeps_asking():
+    d = dave_told_everything("Usually about an hour, mate.", "Mick's my apprentice, second year.", "Ha, nah.", "Yeah, no worries.")
+    for text in ("How long will the job take?", "Who's Mick?"):
+        said = words(talk(d, text))
+        assert "Maya from the office" not in said and "Anything else" not in said and not d.over
+    said = words(talk(d, "Okay, thanks."))
+    assert "Maya from the office" in said
+
+
+def test_run_dave_checks_then_goes_on_the_second_remark_that_is_no_question():
+    d = dave_told_everything("Ha, yeah.", "Ha, yeah, mate.")
+    talk(d, "My neighbour has a dog")
+    assert not d.over and d._checked_in
+    said = words(talk(d, "It barks a lot"))
+    assert "Maya from the office" in said
+
+
+def maya_on_the_mobile(*replies):
+    m = FreeMaya(RUN, Script(*replies))
+    m.heard(m.opening()[0].text, False)
+    m.marks = {"day": "right", "time": "right", "price": "right"}
+    return m
+
+
+def test_run_maya_never_asks_for_the_callers_own_number():
+    m = maya_on_the_mobile("Lovely. Could you give me your mobile number, please?", "Lovely. Could you give me your number, please?")
+    m.marks = {"day": "right", "time": "right"}
+    said = words(talk(m, "Two hundred and fifty."))
+    assert "your mobile" not in said and "your number" not in said
+    assert any(w in said.lower() for w in ("his mobile", "dave's mobile", "his number"))
+    assert "Dave's mobile" in card(m) or "his mobile" in card(m)
+
+
+def card(m):
+    return m.model.asked[-1][-2]["content"]
+
+
+def test_run_one_digit_at_a_time_is_only_the_mobile_and_never_the_time():
+    m = maya_on_the_mobile()
+    lines = talk(m, "Can you tell me the number one digit at a time?")
+    assert not any("half past nine" in l.text for l in lines)
+    assert any(l.speed == DIGIT_SPEED and RUN.mobile in digits(l.text) for l in lines)
+
+
+def test_run_a_wrong_task_is_never_close_but():
+    m = maya_on_the_mobile("Close, but he needs you to move the car off the driveway.")
+    m.marks["address"] = "right"
+    said = words(talk(m, "He said something about the sink."))
+    assert m.marks["task"] == "wrong" and not said.startswith("Close") and said.startswith("Ah, not quite")
+
+
+def test_run_the_ending_invites_questions_and_she_does_not_hang_up():
+    m = maya_on_the_mobile("Lovely.", "Lovely.", "Usually about an hour, love.")
+    talk(m, "0491 572 549.")
+    ending = words(talk(m, "Move the car off the driveway."))
+    assert "every one" in ending and "Bye" not in ending and ending.rstrip().endswith("?") and not m.over
+    assert "an hour" in words(talk(m, "How long will it take?")) and not m.over
+    assert "Bye" in words(talk(m, "No, that's all, thanks.")) and m.over

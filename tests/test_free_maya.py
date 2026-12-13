@@ -104,7 +104,7 @@ def test_the_real_call_of_13_december_turn_by_turn():
     ending = lines[-1].text
     assert "the day" in ending and "the price" in ending and "number" in ending and "ring" in ending.lower()
     assert not any(w in ending.lower() for w in SCORE)
-    assert m.over and m.caught == 3
+    assert not m.over and ending.endswith("?") and m.caught == 3       # she stays for questions (real-model run, 13 Dec)
 
 
 # Code owns the marks and the facts
@@ -305,7 +305,11 @@ def test_the_ending_is_warm_specific_short_and_never_a_score(answers, caught, ti
         lines = turn(m, a)
     ending = lines[-1].text
     assert caught in ending and (tip is None or tip in ending) and "ring" in ending.lower()
-    assert not any(w in ending.lower() for w in SCORE) and len(ending.split()) <= 40 and m.over
+    assert not any(w in ending.lower() for w in SCORE) and len(ending.split()) <= 40
+    assert not m.over and ending.endswith("?") and "Bye" not in ending        # she stays for questions, then goes on a short bye
+    bye = m.silence(1)[0]
+    m.heard(bye.text, False)
+    assert "Bye" in bye.text and m.over
 
 
 def test_seven_calls_in_a_row_never_repeat_her_reasks_or_ending():
@@ -389,7 +393,7 @@ def test_an_answer_to_a_later_fact_is_marked_now_and_not_asked_again():
     assert m.marks["task"] == "wrong" and "address" not in m.marks
     assert "under the sink" in words(lines) and "mobile" in questions(lines)[-1].lower()
     lines = turn(m, "0491 570 156.")
-    assert m.marks["address"] == "right" and not questions(lines) and m.over
+    assert m.marks["address"] == "right" and questions(lines) == [lines[-1].text] and "You got" in lines[-1].text and not m.over
 
 
 def test_a_callers_goodbye_ends_it_warmly_and_reads_out_nothing_more():
