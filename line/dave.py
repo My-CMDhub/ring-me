@@ -21,7 +21,7 @@ from openai import AsyncOpenAI
 from line.call import CHECK_IN, HOLD_ON, Line, Played, wants_the_floor
 from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.mixer import SITES
-from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, PHONE, WORDS, digits, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
 from line.spend import model_cost
 from line.world import DANGER_LINE, made_up, true_to_world
 
@@ -209,6 +209,9 @@ LAST_PART = re.compile(r"^(?=.*\b(?:what|say|repeat|again|sorry|pardon|missed)\b
                        r"(?:\b(?:last|final) (?:part|bit|bits|one|few|numbers?|digits?|words?)\b|\bthe end of (?:it|that)\b)")
 AND_THEN = re.compile(r"^\W*(?:and then|then what|and after that|and the rest|what was the rest|the rest)\W*$")
 AFTER = re.compile(r"\bwhat (?:was|is|comes|came)(?: it)? after ([a-z0-9' -]+?)\W*$")
+# Part of his mobile: "the last three digits", "the first four", "after 0491", or "two one three?" read back (call 38).
+PART_OF_MOBILE = re.compile(r"\b(first|last|final) (two|three|four|five|six|[2-6])\b(?: (?:digits?|numbers?))?")
+MOBILE_CUE = re.compile(r"\b(?:last|first|final|end|ends|ending|start|starts|digits?|numbers?|mobile|phone|after)\b")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
@@ -543,6 +546,11 @@ class Dave:
             self._repeating = True
             yield recap
             return
+        part = self._part_of_mobile(low)
+        if part:
+            self._louder = 0                                    # an exact question: his temper starts again
+            yield part
+            return
         if asked == "vague" and self._last:
             self._louder += 1
             self._repeating = True
@@ -671,6 +679,38 @@ class Dave:
             if total >= n:
                 break
         return Line(_first_up(unit), PLAIN_SPEED)
+
+    def _part_of_mobile(self, low):
+        """Only the part of his mobile they asked for, a digit at a time. A part read back: his yes, or "Nah," and that part right."""
+        mobile = self.job.mobile
+        if "address" not in self.said or not MOBILE_CUE.search(low):
+            return None
+        part = PART_OF_MOBILE.search(low)
+        rest = PART_OF_MOBILE.sub(" ", low)                     # "three" in "the last three" is a count, not a digit
+        after = re.search(r"\bafter\b(.*)", rest)
+        if after and 2 <= len(d := digits(after[1])) and d in mobile and mobile.index(d) + len(d) < len(mobile):
+            return self._digit_line(mobile[mobile.index(d) + len(d):])
+        runs = [d for d in map(digits, PHONE.findall(rest)) if len(d) >= 2]
+        if len(runs) > 1:                                       # "ends one five six or one six five?": the whole number answers it
+            return None
+        said = runs[0] if runs else ""
+        if 2 <= len(said) < 8:
+            first = part and part[1] == "first" or re.search(r"\bstart", low)
+            last = part or re.search(r"\bend", low)
+            truth = mobile[:len(said)] if first else mobile[-len(said):] if last else said if said in mobile else \
+                min((mobile[i:i + len(said)] for i in range(len(mobile) - len(said) + 1)), key=lambda w: sum(a != b for a, b in zip(w, said)))
+            return self._thats_it() if said == truth else self._digit_line(truth, "Nah, ")
+        if part:
+            n = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}.get(part[2]) or int(part[2])
+            return self._digit_line(mobile[:n] if part[1] == "first" else mobile[-n:])
+        return None
+
+    def _digit_line(self, part, lead=""):
+        """"Three, one, three.": a digit at a time, with room for a "yep" between."""
+        said = [("oh" if d == "0" else WORDS[int(d)]) + "," for d in part]
+        said[-1] = said[-1][:-1] + "."
+        said[0] = _first_up(lead + said[0])
+        return Line(" ".join(said), DIGIT_SPEED, pieces=tuple(said), gap=DIGIT_GAP)
 
     def _rest_of_mobile(self):
         """Cut in the middle of his mobile: the last group they heard, then the rest. None if they heard no group, or all of it."""
