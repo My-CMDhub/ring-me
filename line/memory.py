@@ -106,6 +106,7 @@ class Memory:
 
     def finish(self, call, outcome, marks, answers, words=(), picks=None):
         """`marks` is Maya's, and only a full set of five is a result. `words` is (seconds, who, what was said): text only, never sound.
+        A "voice starts" has no words: its time is for scripts/real_latency.py.
         `picks` is what Dave picked this call (line/dave.py), so their next call picks something else."""
         answers = {fact: PHONE_NUMBER.sub("[number] ", said) for fact, said in answers.items()}
         words = [[at, who, PHONE_NUMBER.sub("[number] ", said)] for at, who, said in words]

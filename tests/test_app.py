@@ -200,4 +200,5 @@ def test_a_call_through_the_door_keeps_both_sides_words(tmp_path):
     kept = Memory(tmp_path / "calls.db", "s").words(1)
     assert any(who == "caller" and "my tap is leaking" in w for _, who, w in kept)
     assert any("Dave here" in w for _, who, w in kept if who != "caller")
+    assert any(who == "voice starts" and w == "" for _, who, w in kept)       # for scripts/real_latency.py
     assert "0400" not in repr(kept)
