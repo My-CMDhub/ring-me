@@ -140,3 +140,11 @@ def test_a_price_read_back_is_not_a_part_of_his_mobile():
     d = told_the_mobile(Dave)
     said = " ".join(l.text for l in answer(d, "Is it one three oh?"))
     assert not said.startswith("Nah, ")
+
+
+def test_her_own_noisy_line_excuse_is_rewritten_when_they_say_they_told_her():
+    m = free("Thursday, lovely. What time did he say?", "Sorry, I missed that on the noisy line. And what time?",
+             "Sorry about that. And the time he gave you?", job=JOB)
+    turn(m, "Thursday.")
+    said = words(turn(m, "I already say to you the time."))
+    assert "noisy" not in said.lower() and said.endswith("?") and m.rejected

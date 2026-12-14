@@ -48,7 +48,9 @@ NAMES = {"day": "the day", "time": "the time", "price": "the price", "address": 
 # What a part of the caller's turn is about, by its words or the shape of its value. A part about nothing goes with her question.
 ABOUT = {
     "day": rf"\b(?:{'|'.join(d.lower() for d in DAYS)}|sunday|day)\b",
-    "time": r"\b(?:time|quarter|half|past|o'clock|am|pm|a\.m|p\.m|morning|arvo|afternoon|evening)\b|\d[:.]\d\d",
+    # "Thursday, nine thirty" (call 38). Never "one thirty": that's a price.
+    "time": r"\b(?:time|quarter|half|past|o'clock|am|pm|a\.m|p\.m|morning|arvo|afternoon|evening)\b|\d[:.]\d\d"
+            r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[2-9]|1[012])[ -](?:fifteen|thirty|forty[ -]five|15|30|45)\b",
     "price": r"\b(?:price|cost|costs|charge|dollars?|bucks|hundred|all up)\b|\$",
     "address": r"\b(?:mobile|number|phone)\b",
     "task": "|".join(rf"\b(?:{w[0]})\b" for w in TASK_WORDS.values()) + r"|\b(?:needs?|wants?|asked) (?:me|you) to\b",
@@ -63,6 +65,7 @@ NAMED = {"day": r"\bday\b", "time": r"\btime\b", "price": r"\b(?:price|cost)\b",
 REPEAT = re.compile(ONE_BY_ONE.pattern + r"|\b(?:say|tell|read|give|repeat)\b[^.?!]{0,40}\b(?:again|slowly|slower|once more|one more time)\b|\brepeat\b|"
                     r"\b(?:slowly|slower|slow down)\b|\bwhat(?:'s| is| was)\b[^.?!]{0,25}\bagain\b|\bagain,? please\b|^\W*again\b|"
                     r"\btell me the (?:number|mobile|time|day|price)\b|\basking (?:you )?(?:for )?the (?:number|mobile|time|day|price)\b")
+ALREADY = re.compile(r"\balready\b|\bi (?:just )?(?:told|said|gave|say|tell) (?:you|it|that|this)\b")     # "I already say to you the time." (call 38)
 NOT_WRITTEN = re.compile(r"\b(?:didn't|did not|couldn't|could not|haven't|have not)\b(?: \w+){0,2} (?:write|wrote|written|jot|note|get)\b[^.?!]*\bdown\b")
 SORRY = re.compile(r"^\W*(?:oh,? |um,? )?(?:i'?m |i am )*(?:so |really )?sorry\b|\bi'?m (?:really )?(?:bad|hopeless|terrible|useless) at\b|\bmy bad\b")
 CROSS = re.compile(r"\bi'?m (?:asking|trying)\b|\bi (?:said|asked)\b|\bplease\b.*\bplease\b|\bcome on\b|\bseriously\b|\bfor god'?s sake\b|"
@@ -166,6 +169,7 @@ class FreeMaya(Maya):
         self._numbers = self._dont_knows = 0                    # asks for his mobile again; her "I'd have to check" lines
         self._ending_now = self._ended = False                  # her ending is in this reply; it's gone out
         self._cut_note = ""                                     # where her last reply was cut, for the card
+        self._sorry = False                                     # "I already told you", and nothing they said before answers it
 
     def opening(self):
         self._since = self._clock()
@@ -205,6 +209,11 @@ class FreeMaya(Maya):
             return
         parts = clauses(low)
         result = mark(fact, about(fact, parts, alone=True), self.job)
+        already, self._sorry, given = ALREADY.search(low), False, text
+        if result is None and already:                          # they say they told her: what they said before counts, if it's there
+            theirs = [m["content"] for m in self.history if m["role"] == "user"]
+            earlier = next(((t, r) for t in reversed(theirs) if (said := about(fact, t)) and (r := mark(fact, said, self.job))), None)
+            (given, result), self._sorry = earlier or (text, None), not earlier
         if result is None and not self.marks and BYE.search(low):
             return                                              # that was for Dave
         if LEAVING.search(low):                                 # they're going: what they gave counts, the rest is missed, nothing read out
@@ -231,7 +240,7 @@ class FreeMaya(Maya):
                 notes.append(f"That wasn't an answer about {NAMES[fact]}. If they asked something or chatted, answer in one short line; "
                              "if they didn't hear you, say it more simply. Then ask for it again.")
         if result:
-            self.marks[fact], self.answers[fact], self._tries = result, text, 0
+            self.marks[fact], self.answers[fact], self._tries = result, given, 0
             just.append(fact)
             must += [fact] if result != "right" else []
         just += early
@@ -240,7 +249,10 @@ class FreeMaya(Maya):
             notes.append(f"They got {_and(right)} right: a short warm word, saying it back.")
         if result and QUESTION.search(low):
             notes.append("They asked you something too: answer it in one short line from THE WORLD; if it isn't there, say you'd have to check with Dave.")
-        flustered = bool(SORRY.search(low) or CROSS.search(low) or NOT_WRITTEN.search(low))
+        if self._sorry:
+            notes.append(f"They say they already told you {NAMES[fact]}, but nothing they said gives it. Say sorry simply, without "
+                         "blaming the line or the noise, and ask again.")
+        flustered = bool(SORRY.search(low) or CROSS.search(low) or NOT_WRITTEN.search(low)) and not already
         if flustered:
             notes.insert(0, "They sound flustered or sorry: reassure them first in a few words, then carry on.")
         straight = self._left() < SHORT                         # time's short: the rest of the questions, nothing else
@@ -364,7 +376,7 @@ class FreeMaya(Maya):
             lines.append(Line(react))
         lines += [self._telling(f) for f in must]
         if self._next():
-            lines.append(Line(self._question(None if result is None else "")))
+            lines.append(Line(self._question("Sorry." if self._sorry else None if result is None else "")))
         return _list(lines)
 
     def _telling(self, fact):
@@ -459,6 +471,7 @@ class FreeMaya(Maya):
         bad = [b for b in wrong_claims(sentence, self.job) if not (asking and b == "an order that isn't the task")]
         bad += [f"{NAMES[f]} before they've answered it" for f in self._tells(sentence) - set(self.marks)]
         bad += re.findall(r"\byour (?:own )?(?:mobile|number|phone)\b", s)       # it's Dave's mobile, never theirs (run, 13 Dec)
+        bad += re.findall(r"\b(?:nois\w*|line|loud)\b", s) if self._sorry else []     # it wasn't the line: they had said it, she thinks
         bad += PROMISES.findall(s) + SCORE.findall(s) + ([] if praise else PRAISE.findall(s)) + made_up(sentence, self._heard())
         if len(s.split()) >= 4 and not asking and _plain(sentence) in self._said:
             bad.append("the same words as before")
