@@ -22,7 +22,8 @@ BROWSERS_A_DAY = 20         # calls from the web page in total, a day: a browser
 BROWSER = re.compile(r"client:[A-Za-z0-9]{24}")    # how Twilio names a caller on our web page: the random id their browser keeps
 
 # Six digits or more in a row, written or spoken: somebody giving a phone number. A price or an address is shorter.
-PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b[\s,.-]*|\+?\d[\s,.()-]*){6,}", re.I)
+# "o" is Deepgram's "oh": "o4 12 345 678" (call 38).
+PHONE_NUMBER = re.compile(r"(?:\b(?:double |triple )?(?:zero|oh|o|one|two|three|four|five|six|seven|eight|nine)\b(?!['’])[\s,.-]*|\bo(?=\d)|\+?\d[\s,.()-]*){6,}", re.I)
 
 # `before` is Maya's marks from their last call, or None. `past` is what Dave picked on each of their calls (story, mood, site), oldest first.
 Begun = namedtuple("Begun", "id who level before seed past")

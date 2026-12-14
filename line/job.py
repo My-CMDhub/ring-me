@@ -63,17 +63,23 @@ SMALL = {w: i for i, w in enumerate("zero one two three four five six seven eigh
                                     "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
 TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 PART = {"morning": "morning", "arvo": "afternoon", "afternoon": "afternoon", "evening": "evening", "night": "night"}
-DIGITS = {"zero": "0", "oh": "0", **{w: str(n) for w, n in SMALL.items() if n < 10}}
+DIGITS = {"zero": "0", "oh": "0", "o": "0", **{w: str(n) for w, n in SMALL.items() if n < 10}}
+# Deepgram writes a spoken "oh" as the letter: "o 491 570 313", "o491" (call 38). Never the "o" of "o'clock".
+ONE = rf"(?:{'|'.join(DIGITS)})\b(?!['’])|o?\d+\b"
 # A phone number said any way: "0491 570 156", "oh-four-nine-one, five-seven-oh", "double six". Eight digits or more.
-DIGIT = rf"(?:(?:double|triple)[ -]+)?(?:{'|'.join(DIGITS)}|\d+)\b"
+DIGIT = rf"(?:(?:double|triple)[ -]+)?(?:{ONE})"
 PHONE = re.compile(rf"\b{DIGIT}(?:[\s,-]*\b{DIGIT})*", re.I)
 
 
 def digits(said):
-    """The digits in "oh-four-nine-one, double six": '049166'."""
-    out = ""
-    for times, d in re.findall(rf"(?:\b(double|triple)[ -]+)?\b({'|'.join(DIGITS)}|\d+)\b", said.lower()):
-        out += DIGITS.get(d, d) * {"double": 2, "triple": 3}.get(times, 1)
+    """The digits in "oh-four-nine-one, double six": '049166'. A letter "o" is a 0 only beside another digit: "Big O" has none."""
+    said, out = said.lower(), ""
+    found = list(re.finditer(rf"(?:\b(double|triple)[ -]+)?\b({ONE})", said))
+    beside = lambda a, b: re.fullmatch(r"[\s,-]*", said[a.end():b.start()])
+    for i, m in enumerate(found):
+        if m[2] == "o" and not (i and beside(found[i - 1], m) or i + 1 < len(found) and beside(m, found[i + 1])):
+            continue
+        out += (DIGITS.get(m[2]) or re.sub("^o", "0", m[2])) * {"double": 2, "triple": 3}.get(m[1], 1)
     return out
 
 
