@@ -135,3 +135,19 @@ def test_a_browser_with_no_calls_left_today_is_sent_to_the_phone_number_not_to_t
         r = await door.http.post("/token", json={"id": ID})
         assert r.status_code == 429 and "tomorrow" not in r.json()["error"] and "phone number" in r.json()["error"]
     run(tmp_path, scene, **KEYS, BROWSER_CALLS_A_DAY="0")
+
+
+def test_a_hidden_notepad_keeps_the_digits_in_the_browser_and_nowhere_else(tmp_path):
+    async def scene(door):
+        page = (await door.http.get("/")).text
+        pad = re.search(r'<details id="notepad">(.*?)</details>', page, re.S)
+        assert pad, "the notepad is in the page, closed until they open it"
+        keys = re.findall(r'<button type="button" data-key="([^"]+)"[^>]* aria-label="[^"]+"', pad[1])
+        assert keys == list("123456789*0#") + ["Backspace"]          # * is a space, # clears
+        assert re.search(r'<output id="pad-screen"[^>]*aria-live="polite"', pad[1])
+        script = re.search(r'<script id="pad-js">(.*?)</script>', page, re.S)[1]
+        for never in ("fetch", "XMLHttpRequest", "localStorage", "sessionStorage", "cookie", "sendDigits", "sendBeacon", "WebSocket", "device", "call"):
+            assert never not in script                          # it never leaves the browser, and never touches the call
+        assert "[0-9 ]" in script and "nokia" not in page.lower()
+        assert page.index("Call Dave") < page.index('id="notepad"')     # the call button comes first
+    run(tmp_path, scene, **KEYS)
