@@ -1,6 +1,7 @@
 """What a caller in real trouble hears. Fixed words, never the model's, and it comes before anything else a character would say.
 
-The wording is matched, so it can miss one. Dave's model is told to send people to the emergency services too, and then he stops there.
+The wording is matched, so it can miss one. The models are told to send a person in danger to the emergency services too, and
+then Dave stops there. A burst or a flood is Dave's job, not theirs (call 37).
 """
 import re
 
@@ -12,6 +13,21 @@ DANGER = re.compile(
     r"|\b(not|isn't|stopped|can't|cannot|can not) breath(e|ing)\b|\b(is|am|i'm|he's|she's) choking\b|\bheart attack\b|\bunconscious\b|\bbleeding (a lot|badly|everywhere)\b"
     r"|\b(breaking|broke|broken|break) in(to)? my\b|\b(hitting|beating|attacking|stabbed|strangling) (me|us)\b|\b(call|need|send|get) (an |the |me an )?(ambulance|police)\b")
 FINE = re.compile(r"\bpracti[sc]ing\b|\b(joke|joking|kidding)\b|\bkeep going\b|\bcarry on\b|\b(i'm|i am|we're|we are|it's|everything is|everything's) (just )?(fine|all right|alright|okay|ok|good|safe)\b")
+
+# The model's own send-off to the emergency services. Code stops the reply after one (no price after it), and drops one for a
+# burst or a flood with nobody in danger: that's Dave's job (call 37). ponytail: word lists, so an odd wording of danger can miss.
+SENDS_FOR_HELP = re.compile(r"\bemergency services\b|\btriple zero\b|\b000\b|\bnine one one\b|\b911\b|\bambulance\b|\bpolice\b|\bfire brigade\b", re.I)
+JUST_WATER = re.compile(r"\bburst|\bflood|\bwater(?:'s| is)? everywhere\b|\bpipe\b[^.!?]*\b(?:exploded|blown|split)\b|\bleak[^.!?]*\bworse\b|\bgushing\b|\bpouring\b")
+PEOPLE = re.compile(r"\b(?:fire|smoke|gas|spark\w*|electr\w*|power|shock\w*|hurt|injur\w*|bleed\w*|blood|breath\w*|unconscious|collaps\w*|fell|fallen|"
+                    r"trapped|ceiling|ambulance|police|danger\w*)\b")
+
+
+def needless_000(sentence, heard):
+    """A send-off to the emergency services when all they've said is a burst or a flood."""
+    heard = heard.lower().replace("’", "'")
+    plumbing = JUST_WATER.search(heard) and not PEOPLE.search(heard) and not DANGER.search(heard)
+    return ["emergency services for a plumbing job"] if plumbing and SENDS_FOR_HELP.search(sentence) else []
+
 
 RING = "hang up and ring nine one one, or triple zero in Australia."
 IN_DANGER = f"Stop there. I'm an AI on a practice line, and I can't send help. If this is real, {RING} If you're only practising, tell me you're fine."

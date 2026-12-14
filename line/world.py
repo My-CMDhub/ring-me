@@ -17,8 +17,15 @@ like washers and cartridges; a whole new tap or anything bigger is quoted on the
 bank transfer after the job; no deposit for small jobs. A small tap or toilet job usually takes about an hour, never a promise. \
 Workmanship is guaranteed for twelve months. To cancel or move a booking, ring the office by the day before. Not home? Text \
 Dave's mobile. Dave parks the van on the street. Pets just need to be out of his way while he works.
+A burst pipe, a flood or water everywhere is Dave's job, not the emergency services': turn the water off at the mains or the \
+meter straight away and keep clear of the power points, and Dave gets there as soon as he can (never a time or day: those are \
+on the card).
 If something isn't here or on the card, you don't know it: say so in character (Dave: "Dunno, mate, Maya'd know"; Maya: "I'd \
 have to check with Dave"). Never make up a number, a name, a brand, a service or a promise."""
+# For every persona: only danger to a person goes to the emergency services. line/help.py answers most of it first, in fixed words.
+DANGER_LINE = "Only if a person is in real danger (a fire, a smell of gas, someone hurt or not breathing, sparks or power near \
+water), tell them to hang up and ring emergency services. A burst pipe or a flood on its own is plumbing: they turn the water off at the mains or the meter straight away and keep \
+clear of the power points, and Dave gets there as soon as he can."
 
 _SMALL_PARTS = r"(?:the |your |any |all |little bits like |things like |stuff like )*" \
                r"(?:call[- ]?outs?|labou?r|(?:standard|small|basic|little) parts|washers?|cartridges?|seals?|o-rings?)"
@@ -37,6 +44,10 @@ TRUE = re.compile("|".join([
     r"\b(?:ring|call|give) (?:maya|the office|us)(?: a (?:ring|call|bell))?(?=[^.!?]{0,40}\b(?:move|cancel|change|reschedul\w*|day before)\b)",
     r"\bif you(?:'re| are)? (?:not|won't be|can't be) (?:at )?home\b",
     r"\bpark(?:s|ing)? (?:the van |the ute )?(?:out )?on the street\b",
+    # What to do about a burst, said any time: not the task, which always ends "before he gets there" (call 37)
+    r"(?<!n't )(?<!not )(?<!never )\b(?:turn|shut|switch) (?:(?:the |your )?water off|off (?:the |your )?water)"
+    r"(?: at (?:the |your )?(?:mains|meter)(?: or (?:at )?the (?:mains|meter))?)?(?![^.!?]*\bbefore\b)",
+    r"\b(?:keep|stay) (?:clear of|away from) (?:the |any |your )?power ?points\b",
 ]), re.I)
 # What the world says isn't so, or a kind of claim nothing here backs. Numbers, days and prices are caught by the job's checks.
 NOT_SO = re.compile(r"\b(?:cash|hourly|by the hour|lifetime|after[- ]hours|weekend rates?)\b", re.I)

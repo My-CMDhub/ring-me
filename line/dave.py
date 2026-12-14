@@ -19,11 +19,11 @@ from dataclasses import replace
 from openai import AsyncOpenAI
 
 from line.call import CHECK_IN, HOLD_ON, Line, Played, wants_the_floor
-from line.help import help_for
+from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.mixer import SITES
 from line.job import DAYS, FACTS, GROUPS, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
 from line.spend import model_cost
-from line.world import made_up, true_to_world
+from line.world import DANGER_LINE, made_up, true_to_world
 
 log = logging.getLogger(__name__)
 Level = namedtuple("Level", "speed noise cuts_in_after")        # the last is seconds of the caller talking, or None for never
@@ -44,8 +44,8 @@ Write only Dave's small talk in reply to what they just said: one short spoken s
 Talk like a tradie: mate, yeah nah, no worries, reckon. You never slow down, teach or help with English.
 Somebody else tells them the booking. So you never mention or agree to a day, time, price, number, address, booking or anything they \
 should do or get ready, not even one they said themselves, and you never ask for one.
-Only when they ask a question you can't answer, say Maya in the office will know. Don't mention her otherwise: you're the plumber. If someone is in danger, tell them to hang up and ring \
-emergency services."""
+Only when they ask a question you can't answer, say Maya in the office will know. Don't mention her otherwise: you're the plumber. \
+""" + DANGER_LINE
 
 KINDS = {"day": "the day", "time": "the time", "price": "the price", "address": "my mobile", "task": "the job I gave you"}
 # Every fixed line is one of a few, in his words. A caller's first call gets the first of each, as in the call Dhruv judged (13 Dec), and
@@ -607,7 +607,7 @@ class Dave:
             async for line in self._small_talk(other or text):         # "Thursday at 4:15, can you bring a washer?": only the washer
                 asked_back = line.text.rstrip().endswith("?")
                 yield line
-                if "emergency" in line.text.lower():            # the model saw a danger that line/help.py didn't: no price after that
+                if SENDS_FOR_HELP.search(line.text):            # the model saw a danger that line/help.py didn't: no price after that
                     return
         if not unsaid and question:                             # still asking: he answers and stays, until his time's up
             return
@@ -784,7 +784,8 @@ class Dave:
 
     def _wrong_for_small_talk(self, sentence):
         # He's the plumber. Maya is only for a question he can't answer, or callers think she'll do what they should.
-        return not_small_talk(sentence, self.job) + made_up(true_to_world(sentence), self._heard()) + self._maya_too_soon(sentence)
+        return not_small_talk(sentence, self.job) + made_up(true_to_world(sentence), self._heard()) + self._maya_too_soon(sentence) \
+            + needless_000(sentence, self._heard())
 
     def _heard(self):
         """Everything the caller has said, so a name they gave can be said back."""
