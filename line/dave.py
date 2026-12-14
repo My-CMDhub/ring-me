@@ -36,7 +36,7 @@ GROUP_GAP, DIGIT_GAP = 0.5, 0.3
 SPREAD = 0.05                   # a call can be this much faster or slower than its level; the hardest is never slower
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
-TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the four minutes
+TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the five minutes
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
 distracted. The caller rings about a plumbing job.

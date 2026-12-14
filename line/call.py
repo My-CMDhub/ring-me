@@ -7,7 +7,8 @@ Four tasks run at once, each the only owner of its job:
   _play           the characters, one reply at a time
 
 A character is any object with: voice, speed, noise, over, opening(), answer(text), heard(text, cut, played), silence(times),
-cut_in(seconds), trouble(), deaf(), and may have wait_longer: seconds more before the first check-in.
+cut_in(seconds), trouble(), deaf(), and may have wait_longer: seconds more before the first check-in, and ends_at: if it has one,
+the call fills it in with when the line closes (time.monotonic()).
 The words are theirs; this file never writes one. `played` is what became of each line of the reply: a Played per line.
 """
 import asyncio
@@ -34,6 +35,7 @@ LONGEST_TURN = 20           # seconds of "still talking" before we stop believin
 # Seconds of nobody talking, counted from the end of his last word: a soft check-in, a harder one, then goodbye (as Ovela does).
 CHECK_IN, LAST_CHECK, HANG_UP = 20, 25, 40
 HOLD_ON = 90                # before the first check-in, for someone who said "hang on" or "let me write it down"
+CLOSING = 20                # seconds before the end: a quiet line gets a turn here, so the last character's goodbye fits
 
 LISTENING_NOISES = set("mm mmm hmm hm mhm mmhm mhmm mmhmm uh uhhuh um ah oh yeah yep yup yes ya ok okay right sure alright "
                        "good great cool nice fine thanks gotcha ahh ohh aha cheers sweet lovely perfect awesome ta".split())
@@ -64,7 +66,7 @@ def wants_the_floor(words):
 
 
 class Call:
-    def __init__(self, stream, messages, send, ears, voice, cast, noise, limit=240, silence=(CHECK_IN, LAST_CHECK, HANG_UP), think=6):
+    def __init__(self, stream, messages, send, ears, voice, cast, noise, limit=300, silence=(CHECK_IN, LAST_CHECK, HANG_UP), think=6):
         self._stream, self._messages, self._send = stream, messages, send
         self._ears, self._voice, self._cast, self._mixer = ears, voice, cast, Mixer(noise, cast[0].noise)
         self._limit, self._silence, self._think = limit, silence, think
@@ -77,6 +79,9 @@ class Call:
         self._detector = VoiceDetector()
         self._held, self._no_hold_until = None, 0               # when he held his tongue, and how long not to again
         self._began = time.monotonic()
+        for who in cast:
+            if hasattr(who, "ends_at"):
+                who.ends_at = self._began + limit
         self.events = []                                        # (seconds into the call, what happened, words)
 
     async def run(self):
@@ -259,10 +264,12 @@ class Call:
         await self._take_words()
 
     def _quiet_for(self, silences):
-        """How long to wait for them now: each check-in comes at its own second, counted from his last real line."""
-        if silences == 0:
-            return self._silence[0] + getattr(self._who, "wait_longer", 0)
-        return self._silence[min(silences, 2)] - self._silence[min(silences, 2) - 1]
+        """How long to wait for them now: each check-in comes at its own second, counted from his last real line,
+        and one comes just inside the last CLOSING seconds, so there's a turn left for a goodbye."""
+        quiet = self._silence[0] + getattr(self._who, "wait_longer", 0) if silences == 0 else \
+            self._silence[min(silences, 2)] - self._silence[min(silences, 2) - 1]
+        left = self._began + self._limit - time.monotonic()
+        return min(quiet, left - CLOSING + 0.05) if left > CLOSING else quiet
 
     async def _next_turn(self, patience):
         """What the caller said, a Line to talk over them with, an error, or None if nobody spoke."""

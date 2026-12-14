@@ -3,6 +3,7 @@ import asyncio
 
 import pytest
 
+from line.call import CLOSING
 from line.job import FACTS, Job, make_job, plain, wrong_claims
 from line.maya import Maya, mark
 
@@ -170,3 +171,24 @@ def test_a_comma_deepgram_adds_inside_a_time_does_not_cost_the_caller(said):
     from dataclasses import replace
     job = replace(JOB, hour=2, minute=15 if "Quarter" in said else 30)
     assert mark("time", said, job) == "right"
+
+
+def test_with_under_a_minute_left_a_non_answer_is_missed_not_asked_again():
+    m = maya()
+    m.ends_at = m._clock() + 50
+    turn(m, "Hmm.")
+    assert m.marks == {"day": "missed"}
+
+
+def test_in_the_last_seconds_any_answer_gets_her_goodbye_and_the_rest_are_missed():
+    m = maya()
+    turn(m, "Thursday.")
+    m.ends_at = m._clock() + CLOSING - 1
+    said = turn(m, "Quarter past four.")
+    assert m.marks == {"day": "right", "time": "right", "price": "missed", "address": "missed", "task": "missed"}
+    assert said.endswith("Bye!") and m.over
+    m2 = maya()
+    m2.ends_at = m2._clock() + CLOSING - 1
+    said = " ".join(l.text for l in m2.silence(1))
+    m2.heard(said, False)
+    assert said.endswith("Bye!") and m2.over and m2.marks["day"] == "missed"

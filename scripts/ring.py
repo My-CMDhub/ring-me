@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-LONGEST = 300           # seconds: Twilio hangs up by itself after this, even if our server doesn't
+LONGEST = 330           # seconds: Twilio hangs up by itself after this, even if our server doesn't (ours ends calls at 300)
 
 
 def ring(number, calls, env, sure):

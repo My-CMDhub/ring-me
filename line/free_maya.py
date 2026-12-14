@@ -14,11 +14,11 @@ import re
 import time
 from contextlib import aclosing
 
-from line.call import CHECK_IN, HOLD_ON, Line
+from line.call import CHECK_IN, CLOSING, HOLD_ON, Line
 from line.dave import AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note, sentences
 from line.help import help_for
 from line.job import DAYS, FACTS, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, one_by_one, says_task, short, spoken, wrong_claims
-from line.maya import EVERYTHING, Maya, mark
+from line.maya import EVERYTHING, SHORT, Maya, mark
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -174,6 +174,8 @@ class FreeMaya(Maya):
     def silence(self, times):
         if self._ended:
             return [self._bye()]
+        if self._next() and self._left() < CLOSING:
+            return [self._last_words()]
         if times >= 3 or not self._next():
             self._leaving = True
             return [Line("I think I've lost you. Ring us back any time. Bye!")]
@@ -187,13 +189,16 @@ class FreeMaya(Maya):
             return
         fact, low = self._next(), text.lower().replace("’", "'")
         self._asking = fact
+        if fact and self._left() < CLOSING:
+            yield self._last_words(fact, about(fact, clauses(low), alone=True))
+            return
         again = self._wants_again(low, fact)
         if again:
             for line in self._say_again(again, fact, CROSS.search(low), low):
                 yield line
             return
         if fact is None:
-            lines = self._after(text, low) if self._ended else _list([self._goodbye(stay=True)])
+            lines = self._after(text, low) if self._ended else _list([self._goodbye(stay=self._can_stay())])
             async with aclosing(lines):
                 async for line in lines:
                     yield line
@@ -218,7 +223,7 @@ class FreeMaya(Maya):
             notes.append(f"Then ask again for {NAMES[fact]}.")
         elif result is None:
             self._tries += 1
-            if self._tries >= (2 if NOT_WRITTEN.search(low) else NOT_AN_ANSWER):
+            if self._tries >= (2 if NOT_WRITTEN.search(low) or self._left() < SHORT else NOT_AN_ANSWER):
                 result = "missed"
             elif NOT_WRITTEN.search(low):
                 notes.append(f"They didn't write it down. Reassure them first, not the way you did before, then ask kindly if they caught any of {NAMES[fact]}.")
@@ -238,24 +243,28 @@ class FreeMaya(Maya):
         flustered = bool(SORRY.search(low) or CROSS.search(low) or NOT_WRITTEN.search(low))
         if flustered:
             notes.insert(0, "They sound flustered or sorry: reassure them first in a few words, then carry on.")
-        quick = self._clock() - self._since > WRAP_AFTER
-        lines = self._by_code(result, must, flustered) if quick else self._from_model(text, must, notes, flustered, result, just)
+        straight = self._left() < SHORT                         # time's short: the rest of the questions, nothing else
+        quick = straight or self._clock() - self._since > WRAP_AFTER
+        lines = self._by_code(result, must, flustered, straight) if quick else self._from_model(text, must, notes, flustered, result, just)
         async with aclosing(lines):
             async for line in lines:
                 yield line
         if not self._next():
-            yield self._goodbye(stay=self._clock() - self._since <= STAY_FOR)     # she stays for questions, unless time's up
+            yield self._goodbye(stay=self._can_stay())          # she stays for questions, unless time's up
 
     async def _after(self, text, low):
         """The sheet's done and her ending has gone out: she answers what they ask, and goes when they're done or time's up."""
         if not QUESTION.search(low) and (BYE.search(low) or LEAVING.search(low) or DONE_NOW.fullmatch(low)) \
-                or self._clock() - self._since > STAY_FOR:
+                or not self._can_stay():
             yield self._bye()
             return
         lines = self._from_model(text, [], [], bool(SORRY.search(low) or CROSS.search(low)), None, [])
         async with aclosing(lines):
             async for line in lines:
                 yield line
+
+    def _can_stay(self):
+        return self._clock() - self._since <= STAY_FOR and self._left() >= SHORT
 
     def _bye(self):
         self._leaving = True
@@ -322,7 +331,7 @@ class FreeMaya(Maya):
         if self._next():
             yield Line(self._question())
         elif not self._ended:
-            yield self._goodbye(stay=True)
+            yield self._goodbye(stay=self._can_stay())
 
     def _question(self, lead=""):
         """Code's question for the next fact, never one she's said before in this call. A lead of None is a re-ask's: one of LEADS."""
@@ -339,8 +348,11 @@ class FreeMaya(Maya):
         self._calms += 1
         return Line(REASSURE[(self._n + self._calms - 1) % len(REASSURE)])
 
-    def _by_code(self, result, must, flustered):
-        """Her turn with no model: a reassurance if they need one, a reaction, what she must tell, the next question."""
+    def _by_code(self, result, must, flustered, straight=False):
+        """Her turn with no model: a reassurance if they need one, a reaction, what she must tell, the next question.
+        `straight` when time's short: the next question alone; her goodbye says what they caught."""
+        if straight:
+            return _list([Line(self._question(None if result is None else ""))] if self._next() else [])
         lines = [self._reassure()] if flustered else []
         react = REACT[result][self._n % len(REACT[result])] if result else None
         react = None if flustered and react and CALM_START.match(react) else react     # the reassurance was it (call 37)

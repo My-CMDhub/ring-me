@@ -19,7 +19,7 @@ def test_it_rings_the_tester_from_our_number_and_sends_twilio_to_our_door(capsys
     made, = calls.made
     assert made["to"] == "+61400000001" and made["from_"] == "+61300000000"
     assert made["url"] == "https://ring.example/voice" and made["method"] == "POST"
-    assert made["time_limit"] <= 300                                 # Twilio hangs up even if our server doesn't
+    assert 300 < made["time_limit"] <= 330                           # after our own 300 s limit, so "time up" is heard; Twilio hangs up even if our server doesn't
     assert "400000001" not in capsys.readouterr().out
 
 

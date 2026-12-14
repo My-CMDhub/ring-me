@@ -10,7 +10,7 @@ import re
 import pytest
 
 from line.app import make_cast
-from line.call import CHECK_IN, HOLD_ON
+from line.call import CHECK_IN, CLOSING, HOLD_ON
 from line.dave import AFTER_A_QUESTION, PLAIN_SPEED
 from line.free_maya import FreeMaya, about
 from line.job import FACTS, Job, digits, make_job, wrong_claims
@@ -427,3 +427,64 @@ def test_the_model_cannot_put_a_capital_its_mid_sentence_and_the_card_gives_valu
     said = words(turn(m, "I don't know."))
     assert "Dave said, it's quarter to three" in said and not re.search(r"[^.!?] It's\b", said)
     assert "It's" not in card(m)
+
+
+# Time running out (real calls ran 192-238 s and call 37 ended "time up" before she finished): she asks straight, then always says goodbye
+
+def short_of_time(left, *replies):
+    now = [0.0]
+    m = free(*replies, model=Down() if not replies else None, clock=lambda: now[0])
+    m.ends_at = left
+    return m, now
+
+
+def test_with_under_a_minute_left_she_asks_straight_with_no_model_reaction_or_reassurance():
+    m, now = short_of_time(50)
+    turn(m, "Monday.")
+    lines = turn(m, "Sorry sorry, quarter to three.")
+    assert m.marks["time"] == "right" and len(lines) == 1 and lines[0].text.endswith("?") and len(m.model.asked) == 0
+
+
+def test_with_under_a_minute_left_a_non_answer_twice_is_missed_and_she_moves_on():
+    m, now = short_of_time(50)
+    turn(m, "Hmm.")
+    turn(m, "Hmm.")
+    assert m.marks == {"day": "missed"}
+
+
+def test_in_the_last_seconds_any_answer_gets_her_goodbye_and_the_rest_are_missed():
+    m, now = short_of_time(300)
+    turn(m, "Monday.")
+    now[0] = 300 - CLOSING + 1
+    ending = words(turn(m, "Quarter to three."))
+    assert m.marks == {"day": "right", "time": "right", "price": "missed", "address": "missed", "task": "missed"}
+    assert "the day and the time" in ending and ending.endswith("Bye!") and m.over
+
+
+def test_in_the_last_seconds_silence_gets_her_goodbye_too():
+    m, now = short_of_time(300)
+    turn(m, "Monday.")
+    now[0] = 300 - CLOSING + 1
+    ending = words(m.silence(1))
+    m.heard(ending, False)
+    assert "the day" in ending and ending.endswith("Bye!") and m.over and m.marks["task"] == "missed"
+
+
+def test_with_little_time_left_she_does_not_stay_for_questions_after_the_sheet():
+    m, now = short_of_time(100)
+    for a in ["Monday.", "Quarter to three.", "A hundred and thirty."]:
+        turn(m, a)
+    now[0] = 45
+    assert len(turn(m, "0491 570 156.")) == 1                  # just the last question
+    ending = words(turn(m, "Turn the water off at the mains."))
+    assert ending.endswith("!") and "every one" in ending and m.over
+
+
+def test_after_her_goodbye_a_question_with_little_time_left_gets_a_short_bye():
+    m, now = short_of_time(1000)
+    for a in ["Monday.", "Quarter to three.", "A hundred and thirty.", "0491 570 156.", "Turn the water off at the mains."]:
+        turn(m, a)
+    assert not m.over                                           # plenty of time: she stays
+    now[0] = 1000 - 50
+    turn(m, "Does he take cards?")
+    assert m.over

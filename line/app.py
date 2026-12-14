@@ -50,7 +50,7 @@ TIME_UP = "That's all the time we have on this call. Ring again whenever you lik
 PAUSED = "Calls from the browser are paused at the moment. Please try again another day."
 NOT_SET_UP = "Calls from the browser are not set up yet."
 WEB = Path(__file__).parent / "web"
-PASS_LASTS = 600            # seconds a browser's token is good for: long enough to ring, and a call ends within 4 minutes
+PASS_LASTS = 600            # seconds a browser's token is good for: long enough to ring, and a call ends within 5 minutes
 
 
 class Notice(Maya):

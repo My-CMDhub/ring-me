@@ -4,8 +4,9 @@ There's no model here. Her lines are fixed, so they're quick and always true. Th
 free wording matched by key words, so an unusual way of saying it can count as half or not at all. Read those by hand.
 """
 import re
+import time
 
-from line.call import Line
+from line.call import CLOSING, Line
 from line.dave import asked_for, paced
 from line.help import help_for
 from line.job import DAYS, FACTS, PART, PHONE, SMALL, TASK_WORDS, _numbers_as_digits, digits, plain, says_task, short as _short, spoken
@@ -102,14 +103,16 @@ LEADS = ("Sorry, I'm just writing it up.", "No rush.", "Just for the sheet, then
 EVERYTHING = re.compile(r"\b(?:repeat|again|say|tell|read|go over)\b.*\b(?:all|everything|whole|the lot)\b|\b(?:all|everything)\b.*\bagain\b")
 MEANS = re.compile(r"\bmeans\W*$|\bmeans what\b|\bmeaning\b|\bwhat (?:do|does|did) (?:you|that|it|this|he) mean\b|\b(?:don't|do not) understand\b(?! (?:him|dave|what he))"
                    r"|\bwrong answer\b|\byou(?:'re| are) (?:wrong|not answering)\b|\bnot what i (?:asked|said|meant)\b|\bconfus")
+SHORT = 60                      # seconds left in the call: under this she asks the rest straight, and doesn't stay for questions
 WHAT_WAS_IT = re.compile(r"\bwhat (?:was|is) (?:it|that)\b")
 
 
 class Maya:
     voice, speed, noise = "391f4c0a-f1a8-4c21-9aa2-7a07f0a4b0dc", 1.05, 0.0         # Cartesia's Bronte, Australian
+    ends_at = None                                      # when the line closes: the call fills it in
 
     def __init__(self, job):
-        self.job, self.over = job, False
+        self.job, self.over, self._clock = job, False, time.monotonic
         self.marks, self.answers = {}, {}
         self._asked_twice = self._leaving = False
         self._before = self._last = self._unfinished = self._help = self._told = None
@@ -122,11 +125,25 @@ class Maya:
     def _next(self):
         return next((f for f in FACTS if f not in self.marks), None)
 
+    def _left(self):
+        return float("inf") if self.ends_at is None else self.ends_at - self._clock()
+
+    def _last_words(self, fact=None, text=""):
+        """The line's about to close: this answer counts, the rest are missed, and she says goodbye now."""
+        result = fact and mark(fact, text, self.job)
+        if result:
+            self.marks[fact], self.answers[fact] = result, text
+        for f in FACTS:
+            self.marks.setdefault(f, "missed")
+        return self._goodbye()
+
     def opening(self):
         # They may still be saying bye to Dave. That mustn't stop her saying who she is.
         return [Line(f"Hi, Maya from the office. I'm just writing up the job. {QUESTIONS['day']}", keep_going=True)]
 
     def silence(self, times):
+        if self._next() and self._left() < CLOSING:
+            return [self._last_words()]
         if times >= 2 or not self._next():
             self._leaving = True
             return [Line("I think you've dropped out. Ring us back any time. Bye!")]
@@ -155,6 +172,9 @@ class Maya:
         if fact is None:
             yield self._goodbye()
             return
+        if self._left() < CLOSING:
+            yield self._last_words(fact, text)
+            return
         if self._unfinished:                                    # "It's oh four nine one." ... "Five seven oh, one five six."
             whole = f"{self.answers[self._unfinished].rstrip('.!? ')} {text}"     # the digits run on
             if mark(self._unfinished, whole, self.job) == "right":
@@ -170,7 +190,8 @@ class Maya:
             return
         if result is None and not self.marks and re.search(r"\b(bye|thanks?|thank you|see you|see ya|cheers)\b", text.lower()):
             return                                              # that was for Dave
-        if (result is None or asked_for(text, set()) == "vague" and result != "missed") and not self._asked_twice:
+        if (result is None or asked_for(text, set()) == "vague" and result != "missed") and not self._asked_twice \
+                and self._left() >= SHORT:
             self._asked_twice = True
             yield self._ask_again(fact)
             return

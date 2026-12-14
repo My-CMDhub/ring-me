@@ -412,6 +412,21 @@ def test_no_call_goes_past_its_limit(tmp_path):
     assert 40 <= len(s.phone.heard) <= 80
 
 
+def test_the_whole_call_is_five_minutes_and_each_character_is_told_when_it_ends(tmp_path):
+    actor = Actor("x")
+    actor.ends_at = None
+    Scene(tmp_path, [actor], limit=0.5).play(lambda s: s.phone.ended.wait())
+    assert Call.__init__.__defaults__[0] == 300 and actor.ends_at is not None
+
+
+def test_a_quiet_line_gets_a_turn_before_the_end_so_the_last_character_can_say_goodbye(tmp_path, monkeypatch):
+    import line.call
+    monkeypatch.setattr(line.call, "CLOSING", 1)
+    actor = Actor("x")
+    s = Scene(tmp_path, [actor], limit=2.5).play(lambda s: s.phone.ended.wait())
+    assert s.outcome == "time up" and actor.silences == 1        # its check-in is at 5 s: without this it never comes
+
+
 def test_rubbish_from_the_socket_does_not_end_the_call(tmp_path):
     actor = Actor("bye")
 
