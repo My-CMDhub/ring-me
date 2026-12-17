@@ -43,7 +43,7 @@ def test_a_call_to_us_is_put_through_and_dave_answers_as_before():
 @pytest.mark.parametrize("rang_them", [False, True])
 def test_a_returning_caller_is_remembered_either_way(rang_them):
     _, dave = opening(rang_them, RIGHT | {"price": "wrong"})
-    assert "the price wrong last time" in dave
+    assert "last time the price" in dave.lower()
 
 
 def test_the_way_the_call_went_reaches_the_cast_through_the_door(tmp_path):

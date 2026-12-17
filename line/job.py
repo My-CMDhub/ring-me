@@ -191,6 +191,21 @@ def plain(job, fact, n=0):
     return re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
 
 
+# "Quarter to eight means?", "in digits", "one eighty means?": what it means, in other words (call 67). Never "I mean the pipe".
+MEANING = re.compile(r"(?<!\bi )\bmean(?:s|ing|t)?\b|\bin (?:digits|numbers|figures)\b|\b(?:four|fourteen) digits\b")
+
+
+def meaning(job, fact, n=0):
+    """The time or price in other words: "Quarter to eight is seven forty-five, in the morning." None for the other facts."""
+    past = plain(job, "time").split(", ")[1].rstrip(".")
+    clock, hundreds, rest = f"{WORDS[job.hour]} {WORDS.get(job.minute, 'forty-five')}", WORDS[job.price // 100], WORDS[job.price % 100]
+    price = plain(job, "price").split(" dollars")[0].lower() + " dollars"
+    lines = {"time": [f"{past} is {clock}, in the {job.part}.", f"{clock}, in the {job.part}. Same as {past}.",
+                      f"In numbers, {clock}. That's {past}, in the {job.part}."],
+             "price": [f"{hundreds} {rest} means {price}, all up.", f"{price}, all up. {hundreds} {rest} for short."]}.get(fact)
+    return lines and re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
+
+
 def short(job, fact):
     """The fact on its own, as it's read off the sheet."""
     return {"day": job.day, "time": plain(job, "time").split(", ")[1].rstrip("."), "price": plain(job, "price").split(" dollars")[0].lower(),

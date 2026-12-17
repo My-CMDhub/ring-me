@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 
+from line.dave import THATS_IT
 from line.free_dave import FreeDave
 from line.job import FACTS, TASKS, facts_in, make_job, not_small_talk, wrong_claims
 from line.maya import mark
@@ -117,7 +118,7 @@ def test_card_words_and_made_up_promises_are_never_spoken(line):
     assert "card" in line or not_small_talk(line, JOB)                 # scripted Dave has no card
 
 
-def test_a_right_read_back_gets_codes_yes_naming_it():
+def test_a_right_read_back_gets_codes_short_yes_without_the_values_again():         # call 67: the values again read as a formula
     d = free("Too easy.", said={"day", "time", "price"}, problem=LEAK)
     reply = say(d, "Okay, Wednesday at 7:15 am for $260 all up.")
-    assert reply.startswith("Yep, ") and {"day", "time", "price"} <= facts_in(reply.split(". Too easy")[0], JOB)
+    assert reply.split(". Too easy")[0] + "." in THATS_IT

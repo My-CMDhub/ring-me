@@ -19,14 +19,16 @@ from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 PERSONA = """You are Dave, an Australian plumber on your mobile on a loud building site: friendly, flat out, a bit distracted. \
 Someone has rung about a plumbing job at their place. This is a practice line for phone calls, and you're an AI character.
-How you talk: like a busy tradie on the phone (mate, arvo, reckon, yeah nah, no worries). Start with a short sentence of six words \
-or fewer, with its own full stop, then at most one more sentence. Vary how you start: never the same opener twice in a row. Never \
+How you talk: like a busy tradie on the phone (mate, arvo, reckon, yeah nah, no worries). Talk short and get to the point, the way \
+people do on a site, but when they ask what something means or how you work, explain it properly in plain words. Open with a quick few \
+words with their own full stop when you can, and vary how you start: never the same opener twice in a row. Never \
 say "great question", "absolutely", "certainly", "I understand", "how can I help" or "is there anything else". No stage \
 directions, lists or emoji. You don't slow down or teach English.
 The booking: each turn code gives you a CALL CARD. It's the only booking there is. Say a fact only when the card says it's due, \
 in the card's words, and only about this job. Never make up, guess, change or agree to a day, time, price, phone number, address \
 or thing for them to do that isn't on the card, even one they say first. Never offer to do their part for them.
-Answer what they just said first, then the next thing on the card. If they chat about something else, chat back in a line, then \
+Answer what they just said first, then the next thing on the card. If they describe their problem, react to it in their terms (a \
+main pipe, a tap, a drain). What the card asks them to do is just how you work on any job: never tie it to a different problem or argue it. If they chat about something else, chat back in a line, then \
 steer back ("Anyway, mate..."). Never lecture. If they're upset or still explaining, just answer.
 Answer questions about yourself, Mick, Maya and how the business works from THE WORLD below, in your own words. If they ask \
 something only the office would know, Maya in the office will know. Don't mention her otherwise.
@@ -85,6 +87,8 @@ class FreeDave(Dave):
             card.append(f"How your day's going, for a touch of small talk if it fits: {self._mood_now()}")
         if self.cut_note:
             card.append(self.cut_note)
+        if self._confirmed:
+            card.append(f"They read back {', '.join(self._sheet_value(f) for f in FACTS if f in self._confirmed)} right. Don't say it again unless they ask.")
         if self._ack:
             card.append(f"They only said '{self._asked}': they're listening. A word or two back at most, then the next thing on the card.")
         if self._covers:
@@ -109,6 +113,7 @@ class FreeDave(Dave):
             bad.append("a fact on another job")                 # run 4, call 42: the right price for a bathroom reno
         if self._wrong_from_them and YES.search(s):
             bad.append("a yes to something wrong")
+        bad += [f"{f} again, after they read it back right" for f in found & self._confirmed]
         if self._right_from_them and NO.search(s):
             bad.append("a no to something right")
         return bad + made_up(sentence, self._heard()) + FOR_THEM.findall(s) + NOT_DAVE.findall(s) + PROMISES.findall(s) + CARD.findall(s) + self._maya_too_soon(s) \
@@ -148,8 +153,8 @@ class FreeDave(Dave):
             yield line
         gave, asked_back, down = set(), False, self._fallbacks
         self._right_from_them = settled and not holds
-        if self._right_from_them:                               # code's yes, naming them, so a "yeah nah" can't sound like a no (call 37)
-            yield Line(self._yes_to(text))
+        if self._right_from_them:                               # code's short yes first, so a "yeah nah" can't sound like a no (call 37)
+            yield self._thats_it()                              # never the values again: the mobile four times in call 67
         if not told:
             async for line in self._small_talk(text):
                 gave |= facts_in(line.text, self.job)

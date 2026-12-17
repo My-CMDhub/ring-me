@@ -244,9 +244,9 @@ def test_ordinary_small_talk_gets_through(line):
     assert line in [l.text for l in talk(dave(line), "My tap is leaking.")]
 
 
-def test_he_never_says_more_than_two_sentences_of_small_talk():
+def test_his_small_talk_stops_at_a_ceiling_of_three_sentences():                  # a ceiling for timing, not a count in the prompt
     lines = talk(dave("No worries. Oh mate, taps. They never end, hey. Same thing every week."), "My tap is leaking.")
-    assert [bool(facts_in(l.text, JOB)) for l in lines][:3] == [False, False, True]
+    assert [bool(facts_in(l.text, JOB)) for l in lines][:4] == [False, False, False, True]
 
 
 def test_stage_directions_and_quote_marks_are_not_read_out():
@@ -283,7 +283,7 @@ BEFORE = (None, RIGHT, RIGHT | {"price": "wrong"}, RIGHT | {"day": "missed", "ti
 def test_he_remembers_you():
     texts = [Dave(JOB, Script(), 2, before=b).opening()[0].text for b in BEFORE]
     assert len(set(texts[:4])) == 4
-    assert "got the lot" in texts[1] and "the price wrong" in texts[2] and "the day and the time" in texts[3]
+    assert "got the lot" in texts[1] and "the price got away" in texts[2] and "the day and the time" in texts[3]
 
 
 def test_what_he_remembers_never_holds_a_number_or_a_day():

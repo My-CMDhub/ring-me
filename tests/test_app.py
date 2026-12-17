@@ -146,7 +146,7 @@ def test_a_whole_call_through_the_door_says_it_is_ai_then_dave_answers_and_the_r
         door.tts.requests.clear()
         async with FakePhone(f"ws://{door.at}/media", {"token": await door.token(sid="CA2")}, call_sid="CA2"):
             await asyncio.sleep(1.5)
-        assert any("last time" in t for t in door.tts.texts)             # he remembers them, in whichever words
+        assert any("last time" in t.lower() for t in door.tts.texts)             # he remembers them, in whichever words
     run(tmp_path, scene)
     assert CALLER not in caplog.text and CALLER[1:] not in caplog.text
     for f in tmp_path.rglob("*"):

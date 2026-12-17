@@ -46,5 +46,5 @@ def test_call_one_shows_the_temper_steps_the_sheet_line_and_a_wrong_price_then_c
 
     second = memory.begin(NUMBER)
     said, maya = play(make_job(TWICE_JOBS[1]), second_call(make_job(TWICE_JOBS[1])), second.before, second.level)
-    assert "You had the price wrong last time" in said[0] and LEVELS[second.level] == LEVELS[3]
+    assert "Last time the price got away from ya" in said[0] and LEVELS[second.level] == LEVELS[3]
     assert maya.caught == 5

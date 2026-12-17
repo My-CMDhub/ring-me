@@ -21,7 +21,7 @@ from openai import AsyncOpenAI
 from line.call import CHECK_IN, HOLD_ON, Line, Played, wants_the_floor
 from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.mixer import SITES
-from line.job import DAYS, FACTS, GROUPS, PHONE, WORDS, digits, least_heard, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
+from line.job import DAYS, FACTS, GROUPS, MEANING, PHONE, WORDS, digits, least_heard, meaning, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
 from line.spend import model_cost
 from line.world import DANGER_LINE, made_up, true_to_world
 
@@ -37,10 +37,13 @@ SPREAD = 0.05                   # a call can be this much faster or slower than 
 LOUDER = (1.0, 1.5, 2.0)
 SMALL_TALK_WAIT = 3             # seconds for all of it, a rewrite included; after that code says something and the facts still come
 TIME_ON_THE_PHONE = 130         # seconds; Maya needs the rest of the five minutes
+GRACE = 30                      # seconds more he'll hold for a "wait" or a question once his time's up; after that he goes
+MOST_SENTENCES = 3              # a ceiling on the model's reply, for the timing, not a rule for how he talks
 
 PERSONA = """You are Dave, an Australian plumber answering his mobile on a loud building site. You're friendly, flat out and \
 distracted. The caller rings about a plumbing job.
-Write only Dave's small talk in reply to what they just said: one short spoken sentence, 3 to 10 words. No stage directions.
+Write only Dave's small talk in reply to what they just said: talk short, like a busy tradie on the phone, but if they ask what \
+something means or how you work, explain it properly. No stage directions.
 Talk like a tradie: mate, yeah nah, no worries, reckon. You never slow down, teach or help with English.
 Somebody else tells them the booking. So you never mention or agree to a day, time, price, number, address, booking or anything they \
 should do or get ready, not even one they said themselves, and you never ask for one.
@@ -65,8 +68,9 @@ RINGING_BACK = ("Yeah g'day, Dave here, the plumber. You rang about a leak? Sorr
 HELLO_AGAIN = ("Dave here!", "Yeah, Dave here!", "G'day, Dave here!")
 RINGING_AGAIN = ("Dave here, the plumber, ringing you back!", "Dave here, the plumber, calling you back!", "G'day, Dave here, the plumber, ringing back!")
 KNOWS_YOU = ("Oh, it's you again!", "Oh, g'day again, mate!", "Hey, I know that voice!")
-MISSED = ("You had {} wrong last time, mate. Listen up, yeah?", "Maya says you got {} wrong last time. Ears on, yeah?",
-          "Last time you got {} wrong, mate. Listen close, yeah?")
+# Warm, with a light nod to last time, never a telling-off (call 67: "Maya says you got ... wrong last time. Ears on, yeah?").
+MISSED = ("Good on ya for another go. Last time {} got away from ya, no dramas.", "Good to hear ya again. Last time it was {} that got ya, eh?",
+          "Back for another crack, good stuff. Last time {} was the tricky bit.")
 GOT_IT_ALL = ("Maya reckons you got the lot last time.", "Maya says you nailed it last time.", "You got the lot last time, Maya reckons.")
 WHAT_NOW = ("What's busted now?", "What's broken this time?", "What've you got for me?")
 GOODBYES = ("Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
@@ -212,6 +216,8 @@ AFTER = re.compile(r"\bwhat (?:was|is|comes|came)(?: it)? after ([a-z0-9' -]+?)\
 # Part of his mobile: "the last three digits", "the first four", "after 0491", or "two one three?" read back (call 38).
 PART_OF_MOBILE = re.compile(r"\b(first|last|final) (two|three|four|five|six|[2-6])\b(?: (?:digits?|numbers?))?")
 MOBILE_CUE = re.compile(r"\b(?:last|first|final|end|ends|ending|start|starts|digits?|numbers?|mobile|phone|after)\b")
+# "I got it, you don't need to repeat your number": not a question about the number, once they've read it back right (call 67).
+GOT_IT = re.compile(r"\b(?:got it|i've got (?:it|that)|i have (?:it|that)|correct|perfect|(?:don't|do not|no) need to (?:repeat|say)|stop repeating)\b")
 QUESTION = re.compile(r"\?|(?:^|[.,!;] ?|\band |\bbut )(do|does|can|could|will|would|are|is|what|why|how|who|where|when|which)\b")
 
 
@@ -390,6 +396,7 @@ class Dave:
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
         self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
         self._number_asks, self._dont_knows, self._covers = 0, 0, False
+        self._confirmed, self._spoken, self._stalled, self._means = set(), set(), 0, 0   # read back right; his lines said; asked again, nothing new
         self._played, self._was_cut, self.cut_note, self._ack, self._resuming = [], False, "", False, None   # what played of his last reply
 
     def _pick_for_this_call(self, past, hardest):
@@ -472,7 +479,11 @@ class Dave:
         if fact == "address" and (rest := self._rest_of_mobile()):
             return rest
         self._plain += 1
-        return Line(plain(self.job, fact, self._plain - 1), speed)
+        return Line(self._fresh(lambda k: plain(self.job, fact, self._plain - 1 + k)), speed)
+
+    def _fresh(self, wording, tries=3):
+        """The first of a few wordings he hasn't said yet this call: never the same formula twice (call 67)."""
+        return next((t for k in range(tries) if (t := wording(k)) not in self._spoken), wording(0))
 
     # What he does with what they said
 
@@ -501,6 +512,8 @@ class Dave:
         if self._new_job:                                       # kept whoever answers: "my tap's leaking, what time can you come?" (run 12)
             self.problem = text
         asked, unsaid = asked_for(text, self.said, self.job), [f for f in FACTS if f not in self.said]
+        if isinstance(asked, list) and GOT_IT.search(low):     # "I got it, you don't need to repeat your number"
+            asked = [f for f in asked if f not in self._confirmed] or None
         if asked == ["task"] and NOT_TOLD.search(low):          # "...before I tell you what you need to do": his job, not their task
             asked = None
         if isinstance(asked, list) and "price" in asked and another_job(text, self.problem):
@@ -521,15 +534,20 @@ class Dave:
         if which and not asked:                                 # he asked which bit, so "the time" is an answer
             asked = [f for f in which if re.search(NAMES[f], text.lower())] \
                 or (which if re.search(r"\b(both|all|everything|whole)\b", text.lower()) else None)
-        out_of_time = self._clock() - self._started > TIME_ON_THE_PHONE
+        on_phone = self._clock() - self._started
+        out_of_time, late = on_phone > TIME_ON_THE_PHONE, on_phone > TIME_ON_THE_PHONE + GRACE
+        # "Wait. Wait." at his goodbye: he holds, until he really has to go (call 67). A question is answered, then he goes.
+        holds_on = out_of_time and not late and WAIT.search(low) and not isinstance(asked, list) and not GOODBYE.search(low)
         told = IS_HE_REAL.search(low) and (not self._told_them or DIRECT_AI.search(low))
         settled = False
         if asked is None and not told and not covers and self.said & (_mentioned_or_task(text) | self._wrong_in(text)):     # code answers any turn about a fact he has said, never the model
             asked = [f for f in FACTS if f in self._wrong_in(text)] or None
             settled = not asked
+        if asked == "right" or settled:
+            self._confirmed |= facts_in(text, self.job) & self.said
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
-        if out_of_time or GOODBYE.search(low):
+        if out_of_time and not holds_on or GOODBYE.search(low):
             # "See you!" before the facts are out: the next lot, not all of them in one breath (run 12). Maya has the rest.
             early = not out_of_time and not self._rest_to_maya and unsaid
             group = self._next_group(unsaid) if early else [] if self._rest_to_maya and not out_of_time else unsaid
@@ -539,7 +557,7 @@ class Dave:
                 self._rest_to_maya = True
                 yield Line(self._pick(REST_TO_MAYA))
                 return
-            yield self._goodbye(for_good=out_of_time)
+            yield self._goodbye(for_good=late)
             return
         recap = self._recap(low)
         if recap:
@@ -550,6 +568,11 @@ class Dave:
         if part:
             self._louder = 0                                    # an exact question: his temper starts again
             yield part
+            return
+        meant = self._meaning(low, asked)
+        if meant:                                               # an exact question too: his temper starts again
+            self._louder = 0
+            yield meant
             return
         if asked == "vague" and self._last:
             self._louder += 1
@@ -573,7 +596,9 @@ class Dave:
                 if fact not in stuck:
                     self._correcting |= {fact} & wrong
                     yield self._digits() if fact == "address" and self._one_digit_at_a_time(low) else self._plainly(fact, PLAIN_SPEED)
-            if len(stuck) == len(asked):
+            # Asked again and again with nothing new: answered, then on to what's next, so the task isn't left for his goodbye (call 67)
+            self._stalled += not which                          # exact questions in a row about facts he's given
+            if len(stuck) == len(asked) or unsaid and self._stalled > 2 and not set(asked) & set(unsaid):
                 for line in self._next_facts(unsaid) if unsaid else [self._goodbye()]:
                     yield line
             return
@@ -659,6 +684,18 @@ class Dave:
             yield Line(self._pick(ONE_MORE))
             yield self._plainly("task", None)
 
+    def _meaning(self, low, asked):
+        """"Quarter to eight means?", "can you tell it in digits?": the time or price in other words, not the same formula again."""
+        if not MEANING.search(low) or asked == "right" and not re.search(r"\bmeans?\W*$", low):     # "so that means 7:45?" is a check
+            return None
+        named = [f for f in asked if f in ("time", "price")] if isinstance(asked, list) else [f for f in ("time", "price") if f in _mentioned(low)]
+        last = [f for l in reversed(self._last) for f in ("time", "price") if f in facts_in(l.text, self.job)]
+        fact = next(iter(named + last), None)
+        if fact not in self.said:
+            return None
+        self._means += 1
+        return Line(self._fresh(lambda k: meaning(self.job, fact, self._means - 1 + k)), PLAIN_SPEED)
+
     def _recap(self, low):
         """"What was the last part?", "and then?", "what was after five-seven-oh?": only that piece of his last reply."""
         played = [p for p in self._played if not p.line.away]
@@ -740,7 +777,7 @@ class Dave:
         right = facts_in(text, self.job) & self.said | ({"task"} if "task" in self.said and says_task(text, self.job.task) else set())
         day_and_time = {"day", "time"} <= right
         lines = [rough(self.job, ["day"]) if f == "day" and day_and_time else plain(self.job, f, {"day": 1, "time": 2, "address": 1}.get(f, 0))
-                 for f in FACTS if f in right and not (f == "time" and day_and_time)]
+                 for f in FACTS if f in right and f != "address" and not (f == "time" and day_and_time)]     # never the mobile again (call 67)
         return "Yep, " + re.sub(r"^(?!I\b)\w", lambda m: m[0].lower(), " ".join(lines)) if lines else self._thats_it().text
 
     def _wrong_in(self, text):
@@ -782,11 +819,11 @@ class Dave:
         return ([Line(before, None, LOUDER[min(n, 2)], emotion=feeling)] if before else []) + again
 
     async def _small_talk(self, text):
-        """At most two sentences from the model, each checked before it's spoken. If none survives, code has one."""
-        spoken, give_up, caught = 0, time.monotonic() + SMALL_TALK_WAIT, len(self.caught)
+        """A few sentences from the model, each checked before it's spoken. If none survives, code has one."""
+        spoken, give_up, caught = 0, time.monotonic() + SMALL_TALK_WAIT, len(self.caught)       # a ceiling of MOST_SENTENCES
         try:
             async with aclosing(sentences(self.model.write(self._prompt(text)))) as written:
-                while spoken < 2:
+                while spoken < MOST_SENTENCES:
                     sentence = await asyncio.wait_for(anext(written, None), give_up - time.monotonic())
                     if sentence is None:
                         break
@@ -849,6 +886,9 @@ class Dave:
             if self._asked:
                 self.history.append({"role": "user", "content": self._asked})
             self.history.append({"role": "assistant", "content": text})
+            new = facts_in(text, self.job) - self.said
+            self._stalled *= not new
+            self._spoken |= {p.line.text for p in self._played if p.heard}
             self.said |= facts_in(text, self.job) | ({"address"} if self._resuming and self._resuming in text else set())
             self._quiet = 0 if facts_in(text, self.job) else self._quiet + bool(self._asked)
             self._corrected |= self._correcting & facts_in(text, self.job)
