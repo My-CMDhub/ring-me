@@ -102,3 +102,10 @@ def test_maya_says_the_part_of_day_once_with_day_and_time():
     m = free("Lovely, Wednesday in the arvo, quarter to five in the arvo. And the price?", job=JOB)
     said = words(turn(m, "Wednesday, quarter to five."))
     assert said.count("in the arvo") == 1 and "quarter to five" in said and "Wednesday" in said, said
+
+
+def test_a_worn_reaction_word_is_only_cut_when_it_stands_alone():
+    """v20 rerun: "Lovely chatting. Bye!" came out as "Chatting. Bye!" once "lovely" was worn."""
+    from line.free_maya import REACTION
+    assert REACTION.match("Lovely, Monday it is.") and REACTION.match("Perfect. And the price?") and REACTION.match("Good on you!")
+    assert not REACTION.match("Lovely chatting. Bye!") and not REACTION.match("Great to hear from you.")

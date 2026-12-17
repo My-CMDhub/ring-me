@@ -121,7 +121,7 @@ _CALM = r"no worries|no stress|no problem|all good|that's (?:okay|ok|all right|f
 CALM_LEAD = re.compile(rf"^(?:{_CALM})\b\W*", re.I)
 WRONG_LEAD = re.compile(rf"^(?:{_CALM}|close|nearly|almost)(?:,? but)?\b\W*", re.I)        # "Close, but" is for a half mark only
 # Her reaction words: none twice in a row, none more than twice a call (v20 dry run: "Lovely" opened 5 of 6 turns).
-REACTION = re.compile(r"^\W*(lovely|perfect|great|beautiful|beaut|brilliant|spot on|too easy|good on you|nice one|nice)\b\W*", re.I)
+REACTION = re.compile(r"^\W*(lovely|perfect|great|beautiful|beaut|brilliant|spot on|too easy|good on you|nice one|nice)\b(?=\s*[,.!?;:—–-])\W*", re.I)   # an interjection only: "Lovely chatting" keeps its word
 PART_OF_DAY = re.compile(r",? in the (?:arvo|afternoon|morning)\b")
 _calls = itertools.count()      # ponytail: per process, so a restart or other callers in between can line two calls up the same
 
