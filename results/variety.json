@@ -336,9 +336,9 @@
  "after": {
   "free": {
    "calls": 7,
-   "code_made_lines": 105,
-   "distinct": 81,
-   "recur_across_calls": 21,
+   "code_made_lines": 107,
+   "distinct": 82,
+   "recur_across_calls": 22,
    "recur_in_calls_running": 0,
    "most_calls_one_line_is_in": 3,
    "lines": {
@@ -400,6 +400,10 @@
     "Yeah, I hear ya.": [
      1,
      5
+    ],
+    "That's all I need.": [
+     1,
+     4
     ],
     "You cut out there, mate. Say again?": [
      1,
