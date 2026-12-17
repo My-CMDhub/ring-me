@@ -184,8 +184,8 @@ def plain(job, fact, n=0):
         "day": [f"{job.day}. {job.day} {job.part}.", f"It's {job.day}, in the {job.part}.", f"{job.day}, mate. {job.day} {job.part}."],
         "time": [f"{past}. In the {job.part}, {past}.", f"{clock}. That's {past}.", f"{clock}, in the {job.part}."],
         "price": [f"{price}, all up.", f"{hundreds} {rest}. That's {price}.", f"it's {price}."],
-        "address": [f"my mobile's {number}. That's {number}.", f"{number}. Text me on {number}.",
-                    f"text me when you're home: {number}. {number}."],
+        # Once a telling: twice in one breath was the call-67 complaint. Asked again, it goes out again, grouped and slower.
+        "address": [f"my mobile's {number}.", f"it's {number}. Text me on that.", f"text me when you're home, yeah. {number}."],
         "task": [f"{before}I need you to {task}.", f"just {task}, yeah? That's all I need.", f"{before}you'll need to {task}."],
     }[fact]
     return re.sub(r"(^|[.?] )([a-z])", lambda m: m[1] + m[2].upper(), lines[n % len(lines)])
