@@ -13,6 +13,7 @@ import logging
 import re
 import time
 from contextlib import aclosing
+from dataclasses import replace
 
 from line.call import CHECK_IN, CLOSING, HOLD_ON, Line
 from line.dave import AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note, sentences
@@ -119,6 +120,9 @@ DONE_NOW = re.compile(r"\W*(?:no|nope|nah|okay|ok|alright|all right|that's (?:al
 _CALM = r"no worries|no stress|no problem|all good|that's (?:okay|ok|all right|fine)|don't worry|lovely|great|perfect|okay|righto|sure"
 CALM_LEAD = re.compile(rf"^(?:{_CALM})\b\W*", re.I)
 WRONG_LEAD = re.compile(rf"^(?:{_CALM}|close|nearly|almost)(?:,? but)?\b\W*", re.I)        # "Close, but" is for a half mark only
+# Her reaction words: none twice in a row, none more than twice a call (v20 dry run: "Lovely" opened 5 of 6 turns).
+REACTION = re.compile(r"^\W*(lovely|perfect|great|beautiful|beaut|brilliant|spot on|too easy|good on you|nice one|nice)\b\W*", re.I)
+PART_OF_DAY = re.compile(r",? in the (?:arvo|afternoon|morning)\b")
 _calls = itertools.count()      # ponytail: per process, so a restart or other callers in between can line two calls up the same
 
 
@@ -159,6 +163,13 @@ def _and(names):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+def _one_part(text):
+    """"Wednesday in the arvo, quarter to five in the arvo": the part of day once, at the end (v20 dry run)."""
+    for m in reversed(list(PART_OF_DAY.finditer(text))[:-1]):
+        text = text[:m.start()] + text[m.end():]
+    return text
+
+
 def _plain(sentence):
     return re.sub(r"[^a-z ]", "", sentence.lower()).strip()
 
@@ -176,7 +187,32 @@ class FreeMaya(Maya):
         self._cut_note = ""                                     # where her last reply was cut, for the card
         self._sorry = False                                     # "I already told you", and nothing they said before answers it
         self._complaint, self._said_now, self._caught_line, self._meant = False, [], None, None
-        self._right_now = set()                                 # facts they got right this turn     # a complaint this turn; her sentences now; her ending's catch
+        self._right_now = set()                                 # facts they got right this turn
+        self._openers, self._reacts = [], 0                     # reaction words she's opened with; code's reactions so far     # a complaint this turn; her sentences now; her ending's catch
+
+    async def answer(self, text):
+        """Every line she says, with a worn-out reaction word taken off the front and the part of day said once."""
+        async for line in super().answer(text):
+            if not line.pieces:
+                said = self._fresh_opener(_one_part(line.text))
+                if not said:
+                    continue
+                line = replace(line, text=said)
+            yield line
+
+    def _worn(self):
+        return {w for w in self._openers if w == self._openers[-1] or self._openers.count(w) >= 2}
+
+    def _fresh_opener(self, text):
+        m = REACTION.match(text)
+        if not m:
+            return text
+        word = m[1].lower()
+        if word in self._worn():
+            rest = text[m.end():].strip()
+            return rest[:1].upper() + rest[1:]
+        self._openers.append(word)
+        return text
 
     def opening(self):
         self._since = self._clock()
@@ -407,7 +443,8 @@ class FreeMaya(Maya):
         if straight:
             return _list([Line(self._question(None if result is None else ""))] if self._next() else [])
         lines = ([self._reassure()] if flustered else []) + ([self._meant] if self._meant else [])
-        react = REACT[result][self._n % len(REACT[result])] if result else None
+        self._reacts += bool(result)                            # in turn, so two in a row never match
+        react = REACT[result][(self._n + self._reacts - 1) % len(REACT[result])] if result else None
         react = None if flustered and react and CALM_START.match(react) else react     # the reassurance was it (call 37)
         if self._complaint:
             lines += self._passed_on()
@@ -502,6 +539,8 @@ class FreeMaya(Maya):
                     "The sheet's done and you've said your goodbye bit, so don't say it again. Answer what they just said in one or two short "
                     "sentences from THE WORLD or the facts below. If it isn't there, say you'd have to check with Dave." if self._ended else
                     "That was the last one: just react in a few words. Code says goodbye, so don't, and ask nothing.")
+        if self._openers:
+            card.append(f"Don't start with {' or '.join(repr(w) for w in sorted(self._worn()))}: you've said it just now or twice already.")
         allowed = "; ".join(he_said(job, f) for f in FACTS if f in self.marks)
         card.append(f"The only facts you may say, word for word: {allowed}" if allowed else
                     "Don't say any day, time, price, number or job: they're telling you.")
