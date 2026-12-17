@@ -47,6 +47,9 @@ CARD = re.compile(r"\bcard\b|\bfor them to\b|\bdue now\b|\b(?:day|time|price|mob
 # The world's answer to "for what?", for when the model's doesn't get out (real-model run on f44f300, 13 Dec).
 WHAT_IT_COVERS = "That covers the call-out, labour and standard parts like washers."
 COVERS_SAID = re.compile(r"\b(?:cover|includ|call-out|labou?r|parts)", re.I)
+# Only another yes, after code's: "Yeah, that's the number, mate." (real-model run of call 67's lines). Dropped, the rest kept.
+YES_AGAIN = re.compile(r"^\W*(?:(?:yeah|yep|yes|yup|righto)\W+)*(?:that's (?:the number|the one|it|right|correct|my number|my mobile)|spot on|"
+                       r"(?:you've )?got it|you got it|bang on)(?:\W+(?:mate|yeah))*\W*$", re.I)
 NOT_DAVE = re.compile(r"\b(?:chatgpt|openai|language model|ai assistant|i am (?:real|human))\b|\bi'm real\b(?=\W*(?:$|mate\b|person\b|human\b))")
 
 
@@ -157,6 +160,8 @@ class FreeDave(Dave):
             yield self._thats_it()                              # never the values again: the mobile four times in call 67
         if not told:
             async for line in self._small_talk(text):
+                if self._right_from_them and YES_AGAIN.match(line.text):
+                    continue
                 gave |= facts_in(line.text, self.job)
                 asked_back = line.text.rstrip().endswith("?")
                 yield line

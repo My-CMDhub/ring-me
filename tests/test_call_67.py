@@ -218,3 +218,39 @@ def test_the_prompts_carry_no_word_counts():
         assert not any(w in persona for w in ("3 to 10 words", "six words or fewer", "under 30 words", "at most one more sentence",
                                                "one to three short sentences"))
     assert "means" in FREE_PERSONA and "means" in MAYA_PERSONA
+
+
+# Leftovers from the real-model run of call 67's lines
+
+@pytest.mark.parametrize("extra", ["Yeah, that's the number, mate.", "Spot on.", "Yep, you got it.", "That's it, mate."])
+def test_after_codes_yes_the_models_own_yes_is_dropped_and_the_rest_kept(extra):
+    d = FreeDave(JOB, Script(f"{extra} Flat out here, mate."), 2)
+    d.heard(d.opening()[0].text, False)
+    d.problem, d.said = LEAK, {"day", "time", "price", "address"}
+    lines = [l.text for l in answer(d, "So it's 0491 570 156")]
+    assert lines[0] in THATS_IT and extra not in lines and "Flat out here, mate." in lines
+
+
+def at_the_mobile(*replies, model=None):
+    m = free(*replies, model=model, job=JOB)
+    m.marks = {"day": "right", "time": "right", "price": "right"}
+    m.answers = dict.fromkeys(m.marks, "")
+    return m
+
+
+def test_maya_doesnt_say_a_right_mobile_back():
+    m = at_the_mobile(f"Lovely, that's Dave's mobile: {NUMBER}. And what does he need from you?", "Lovely. And what does he need from you?")
+    said = words(turn(m, "0491 570 156"))
+    assert m.marks["address"] == "right" and "oh-four" not in said.lower() and said.endswith("?")
+
+
+def test_maya_without_a_model_doesnt_say_a_right_mobile_back():
+    m = at_the_mobile(model=Down())
+    said = words(turn(m, "0491 570 156"))
+    assert m.marks["address"] == "right" and "oh-four" not in said.lower()
+
+
+def test_maya_still_gives_the_right_mobile_after_a_wrong_one():
+    m = at_the_mobile(model=Down())
+    said = words(turn(m, "0491 570 999"))
+    assert m.marks["address"] != "right" and NUMBER in said
