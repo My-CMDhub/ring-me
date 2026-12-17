@@ -175,7 +175,8 @@ class FreeMaya(Maya):
         self._ending_now = self._ended = False                  # her ending is in this reply; it's gone out
         self._cut_note = ""                                     # where her last reply was cut, for the card
         self._sorry = False                                     # "I already told you", and nothing they said before answers it
-        self._complaint, self._said_now, self._caught_line, self._meant = False, [], None, None     # a complaint this turn; her sentences now; her ending's catch
+        self._complaint, self._said_now, self._caught_line, self._meant = False, [], None, None
+        self._right_now = set()                                 # facts they got right this turn     # a complaint this turn; her sentences now; her ending's catch
 
     def opening(self):
         self._since = self._clock()
@@ -202,7 +203,7 @@ class FreeMaya(Maya):
         if fact and self._left() < CLOSING:
             yield self._last_words(fact, about(fact, clauses(low), alone=True))
             return
-        self._complaint = bool(COMPLAINT.search(low))
+        self._complaint, self._right_now = bool(COMPLAINT.search(low)), set()
         self._meant = self._meaning(low)                       # "quarter to eight means?": the model says it in her words, code if it's down
         again = self._wants_again(low, fact)
         if again:
@@ -253,8 +254,9 @@ class FreeMaya(Maya):
             must += [fact] if result != "right" else []
         just += early
         right = [NAMES[f] for f in just if self.marks[f] == "right"]
+        self._right_now = {f for f in just if self.marks[f] == "right"}
         if right:
-            notes.append(f"They got {_and(right)} right: a short warm word, saying it back.")
+            notes.append(f"They got {_and(right)} right: a short warm word" + (", without saying his mobile back." if "address" in self._right_now else ", saying it back."))
         if self._meant:
             notes.append(f"They asked what it means: say it plainly in other words, like '{self._meant.text}'")
         if self._complaint:
@@ -517,6 +519,8 @@ class FreeMaya(Maya):
         asking = s.rstrip().endswith("?")                      # "What does he need you to do?" is her question, not an order
         bad = [b for b in wrong_claims(sentence, self.job) if not (asking and b == "an order that isn't the task")]
         bad += [f"{NAMES[f]} before they've answered it" for f in self._tells(sentence) - set(self.marks)]
+        if "address" in self._right_now and "address" in self._tells(sentence):
+            bad.append("his mobile back, when they've just got it right")       # real-model run of call 67's lines: ten digits again
         bad += re.findall(r"\byour (?:own )?(?:mobile|number|phone)\b", s)       # it's Dave's mobile, never theirs (run, 13 Dec)
         bad += re.findall(r"\b(?:nois\w*|line|loud)\b", s) if self._sorry else []     # it wasn't the line: they had said it, she thinks
         bad += PROMISES.findall(s) + SCORE.findall(s) + ([] if praise else PRAISE.findall(s)) + made_up(sentence, self._heard())
