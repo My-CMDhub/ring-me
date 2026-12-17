@@ -139,6 +139,11 @@ LOST_YOU = ("Nah, I've lost ya. Ring us back, yeah? See ya!", "Lost ya, mate. Gi
 AFTER_A_QUESTION = 5                                            # seconds more quiet before "Hello?" when he's just asked them something
 FED_UP = ("Mate, I'm yelling here!", "Strewth, this line!", "Righto, once more, mate!", "Mate, I'm shouting here!", "This flamin' line, mate!",
           "Righto, one more go!", "Crikey, this noise!")
+# The task said again: the point, short, never the same long sentence (v20 dry run: "Before I get there, I need you to..." twice).
+SHORT_TASK = dict(zip(TASKS, ("Everything out from under the sink, mate. That's it.", "Water off at the mains before I get there, mate.",
+                              "Dog out the back, mate. That's it.", "Side gate unlocked, mate. That's it.", "Car off the driveway, mate. That's it.")))
+RE_ASK = ("Dave, the plumber! What's the problem?", "It's Dave, the plumber, mate! What's going on at your place?",
+          "Dave here, the plumber! What's up at your place?", "Plumber, mate, Dave! What's the trouble?", "Dave, mate, the plumber! What's wrong at your place?")
 WHICH_BIT = ("Which bit, mate?", "Which one, mate?", "What'd you miss, mate?", "Which bit d'ya want?", "Which part, mate?")
 FRUSTRATED = "frustrated"
 AI = "Yeah, I'm an AI character, mate, for practising phone calls."
@@ -396,6 +401,7 @@ class Dave:
         self._new_job, self._sheets, self._sheet_now, self._sheet_before, self._rest_to_maya = False, 0, False, False, False
         self._told_story_now, self._waits, self._okays, self._yeses, self._bridges = False, 0, 0, 0, 0
         self._number_asks, self._dont_knows, self._covers = 0, 0, False
+        self._fed_ups = self._re_asks = 0
         self._confirmed, self._spoken, self._stalled, self._means = set(), set(), 0, 0   # read back right; his lines said; asked again, nothing new
         self._played, self._was_cut, self.cut_note, self._ack, self._resuming = [], False, "", False, None   # what played of his last reply
 
@@ -807,16 +813,23 @@ class Dave:
         n, feeling = self._louder, FRUSTRATED if self._louder > 1 else None
         point = [l for l in self._last if facts_in(l.text, self.job)]
         facts = [f for f in FACTS if f in facts_in(" ".join(l.text for l in point), self.job)]
-        before = self._pick(FED_UP, (n - 2 - n // 3) % 3, 3) if n > 1 else None
         if n % 3 == 0 and len(facts) > 1:
             self._which = facts
             names = [{"task": "what I need you to do", "address": "my mobile"}.get(f, f"the {f}") for f in facts]
             return [Line(f"{self._pick(WHICH_BIT, n // 3 - 1, 2)} {', '.join(names[:-1]).capitalize()} or {names[-1]}?", None, LOUDER[1],
                          emotion=feeling)]
+        before = None
         if n % 3 == 0 and facts:
             before = {"task": "What I need you to do, mate!", "address": "My mobile, mate!"}.get(facts[0], f"The {facts[0]}, mate!")
-        again = [Line(l.text, l.speed, LOUDER[min(n, 2)], emotion=feeling) for l in point or [l for l in self._last if not l.away]]
-        return ([Line(before, None, LOUDER[min(n, 2)], emotion=feeling)] if before else []) + again
+        elif n > 1:                                             # each one a new one: the same lead-in twice sounds like a recording
+            self._fed_ups += 1
+            before = self._pick(FED_UP, self._fed_ups - 1, 3)
+        lead = [Line(before, None, LOUDER[min(n, 2)], emotion=feeling)] if before else []
+        if not point and not self.problem:                      # nothing said yet but hello: who he is and what's wrong, short (v20 dry run)
+            self._re_asks += 1
+            return lead + [Line(self._pick(RE_ASK, self._re_asks - 1, 2), None, LOUDER[min(n, 2)], emotion=feeling)]
+        again = [Line(SHORT_TASK[self.job.task] if "task" in facts_in(l.text, self.job) else l.text, l.speed, LOUDER[min(n, 2)], emotion=feeling) for l in point or [l for l in self._last if not l.away]]
+        return lead + again
 
     async def _small_talk(self, text):
         """A few sentences from the model, each checked before it's spoken. If none survives, code has one."""
@@ -897,6 +910,7 @@ class Dave:
             self._beat += self._beat < len(self.story) and self.story[self._beat][0] in text
         elif cut and self._repeating:
             self._louder = max(0, self._louder - 1)            # they hadn't finished, so it was one question, not two
+            self._fed_ups -= any(l.text in FED_UP for l in self._lines)      # and that lead-in never went out
         self.cut_note = cut_note(self._played) if text and cut else ""
         if text or not cut:     # he lost his place only if a fact of this reply never got out
             self._lost_place = cut and any(facts_in(l.text, self.job) - facts_in(text, self.job) for l in self._lines)

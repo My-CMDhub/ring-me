@@ -113,7 +113,7 @@ def test_an_exact_question_calms_him_down():
 def test_what_to_his_hello_is_never_met_with_a_question_about_facts():
     d = dave()
     for again in lost(d, 5):
-        assert "Which bit" not in words(again) and "What's going on?" in words(again)
+        assert "Which bit" not in words(again) and "What's" in words(again)      # a short re-ask, not the hello again (v20 dry run)
 
 
 def test_he_is_fed_up_with_the_line_and_never_with_their_english():
