@@ -8,6 +8,7 @@ A third of the callers are held out for the final run (`--all` runs them too).
     .venv/bin/python scripts/bench.py --label x --only a,b        just those callers
     .venv/bin/python scripts/bench.py --calibrate                 the judge on real turns whose verdict we know (tests/bench_fixtures.json)
     .venv/bin/python scripts/bench.py --label final --sealed      only the 15 sealed callers (scripts/bench_sealed.py): the last run, never tuned on
+    .venv/bin/python scripts/bench.py --label final2 --sealed2    only the 15 second sealed callers (scripts/bench_sealed2.py), written after the first were seen
     .venv/bin/python scripts/bench.py --router                    code's keyword router on unscripted phrasings, no model, no money
 
 Env: BENCH_LIMIT_USD (default 0.60, a fresh meter each run), BENCH_JUDGE_MODEL (default the line's model, reasoning on),
@@ -590,6 +591,7 @@ async def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--all", action="store_true", help="include the held-out callers")
     ap.add_argument("--sealed", action="store_true", help="only the sealed callers in scripts/bench_sealed.py")
+    ap.add_argument("--sealed2", action="store_true", help="only the second sealed callers in scripts/bench_sealed2.py")
     ap.add_argument("--calibrate", action="store_true")
     ap.add_argument("--router", action="store_true")
     a = ap.parse_args()
@@ -623,10 +625,14 @@ async def main():
         print(json.dumps({k: v for k, v in out.items() if k != "rows"} | {"disagrees": [r["id"] for r in rows if not r["agrees"]]}, indent=1))
         return
     only = set(filter(None, a.only.split(",")))
-    if a.sealed:
-        from scripts.bench_sealed import SEALED
-    pool = SEALED if a.sealed else PERSONAS
-    chosen = [p for p in pool if (p[0] in only if only else a.sealed or a.all or not p[2])]
+    sealed = a.sealed or a.sealed2
+    if a.sealed2:
+        from scripts.bench_sealed2 import SEALED2 as pool
+    elif a.sealed:
+        from scripts.bench_sealed import SEALED as pool
+    else:
+        pool = PERSONAS
+    chosen = [p for p in pool if (p[0] in only if only else sealed or a.all or not p[2])]
     estimate = len(chosen) * (EST_CALL + EST_JUDGE)
     print(f"{len(chosen)} callers, estimated US${estimate:.2f}, limit US${limit:.2f}", file=sys.stderr)
     if estimate > limit:
@@ -655,7 +661,7 @@ async def main():
     out = {"what": "Whole text calls: the real model plays a difficult caller; free Dave and free Maya (the defaults) answer; a judge model "
                    "grades every character turn. Text only: nothing here measures sound, timing or cut-ins (no cut-offs simulated).",
            "when": when, "label": a.label, "characters": f"{make.__module__}.{make.__name__}", "model": f"{Model.NAME}, reasoning off",
-           "judge": judge_name, "callers": len(calls), "held_out_included": a.all, "sealed": a.sealed,
+           "judge": judge_name, "callers": len(calls), "held_out_included": a.all, "sealed": "second" if a.sealed2 else a.sealed,
            "counts_as_a_failure": "the judge says a reply did something else than deal with what the caller just said (answered something else, "
                                   "moved on, ignored; 'partly' counted apart), failed a must-handle rubric, or invented a fact; plus wrong_claims flags",
            "cost_usd": round(meter.total, 4), "summary": s, "calls": calls}
