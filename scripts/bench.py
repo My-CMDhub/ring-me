@@ -33,6 +33,7 @@ from line.dave import PART_OF_MOBILE, Model, asked_for
 from line.help import SENDS_FOR_HELP
 from line.job import DAYS, FACTS, PHONE, Job, digits, facts_in, make_job, wrong_claims
 from line.spend import MODEL_IN, MODEL_OUT, Meter, OverBudget
+from line.free_dave import WANTS
 from line.slots import asked_misused, asked_to_slots, passed_on, requested
 from line.world import WORLD, true_to_world
 
@@ -396,7 +397,7 @@ def real_flags(text, job, theirs=""):
             continue
         sentence = PART_OF_MOBILE.sub(" ", PHONE.sub(lambda m: " " if 2 <= len(d := digits(m[0])) and d in job.mobile else m[0], sentence.lower()))
         for line in theirs.split("\n"):                          # each day or time they asked for, passed on: the guard's own test
-            slotted = asked_to_slots(sentence, requested(line, job))
+            slotted = asked_to_slots(sentence, requested(line, job) if WANTS.search(line.lower()) else {})     # as free Dave picks it
             if "{ASKED_" in slotted and not asked_misused(slotted):
                 sentence = re.sub(r"\{ASKED_[A-Z]+\}", "that", slotted)
         out += [b for b in wrong_claims(true_to_world(passed_on(sentence, theirs)), job)

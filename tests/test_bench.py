@@ -92,3 +92,9 @@ def test_a_day_they_asked_for_earlier_and_passed_on_now_is_not_a_code_flag():
     theirs = "Can you do Friday instead?\nOkay."
     assert real_flags("I'll pass on your request for Friday, and the office will ring you back.", JOB, theirs) == []
     assert real_flags("Friday's fine, I'll swing by then.", JOB, theirs)
+
+
+def test_a_word_they_asked_the_meaning_of_is_not_a_request():
+    from scripts.bench import real_flags
+    morning = Job("Thursday", "morning", 9, 15, 180, "0491570313", "put the dog out the back")
+    assert real_flags("Arvo means afternoon, mate.", morning, "What is arvo?") == []

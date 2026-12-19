@@ -665,3 +665,19 @@ def test_waiting_for_mayas_call_gets_acknowledged_and_nothing_pushed():
     d = told_day_time("No worries, mate, she'll ring you.")
     said(d, "Okay, I wait Maya call.")
     assert "waiting for Maya" in card(d) and "{PRICE}" not in card(d).split("waiting for Maya")[-1]
+
+
+def test_saying_back_what_they_want_is_fine_but_never_as_a_booking():
+    d = told_day_time()
+    d.request = {"ASKED_DAY": "Friday"}
+    for fine in ("Yeah, {ASKED_DAY} suits you better.", "{ASKED_DAY}, mate.", "Yeah, {ASKED_DAY} instead of {DAY}, mate.",
+                 "I'll leave you to it."):
+        assert d._slot_wrong(fine) == [], fine
+    for bad in ("{ASKED_DAY}'s fine, mate.", "Yeah, {ASKED_DAY} works.", "I'll come {ASKED_DAY}.", "You're booked for {ASKED_DAY}."):
+        assert d._slot_wrong(bad), bad
+
+
+def test_ask_maya_about_friday_never_falls_back_to_the_booked_day():
+    d = told_day_time("Friday's fine, mate.", "Friday works.")
+    words, _ = said(d, "Okay, ask Maya Friday, please.")
+    assert "Wednesday" not in words

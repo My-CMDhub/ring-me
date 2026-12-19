@@ -30,7 +30,7 @@ Never write a day, a clock time, an amount, digits or the task yourself, not eve
 away. A slot is only ever the value itself: never "about {TIME}", "{PRICE} extra", "not {DAY}" or "{DAY} or another day"."""
 
 # A slot bent into something else: a guess, an extra, a "not", another choice beside it.
-MISUSE = re.compile(r"\b(?:about|around|roughly|approx\w*|maybe|probably|not|instead of|other than|plus|minus|after|until|till|under|over|"
+MISUSE = re.compile(r"\b(?:about|around|roughly|approx\w*|maybe|probably|not|plus|minus|after|until|till|under|over|"
                     r"more than|less than|than)\s+\{|"
                     r"\}\s*(?:-?ish\b|extra\b|more\b|less\b|plus\b|per\b|each\b|off\b|instead\b|later\b|earlier\b|on top\b|"
                     r"or\s+(?:so|later|earlier|more|less|thereabouts|another|any|a different|\{|[a-z]+day\b|\d))", re.I)
@@ -96,7 +96,8 @@ def slots_in(text):
 
 # Passing their request on: "I'll pass Saturday on to Maya" names the day they asked for, and books nothing (bench redesign4).
 PASS_ON = re.compile(r"\b(?:note|noted|pass|passing|tell|ask|request|ring you|call you|office|maya|diary|prefer|suit)\b", re.I)
-COMMIT = re.compile(r"\b(?:i'll (?:come|be there|swing|see you|get there|do (?:it|that))|swing by|see you|booked? (?:you|it)|it's on|i can do)\b", re.I)
+COMMIT = re.compile(r"\b(?:i'll (?:come|be there|swing|see you|get there|do (?:it|that))|swing by|see you|book\w*|it's on|i can do|can do|"
+                    r"works?)\b|(?:\bis|'s|\bare) (?:fine|good|ok|okay|sweet|sorted|all good|no worries|no problem)\b", re.I)
 ASKED_FOR = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|\bcheaper\b|\bdiscount\b", re.I)
 
 
@@ -105,6 +106,7 @@ _NUMBER = r"(?:\d{1,2}(?::\d\d)?|one|two|three|four|five|six|seven|eight|nine|te
 DAY_ASKED = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:the )?(weekend)\b", re.I)
 TIME_ASKED = re.compile(rf"\b(?:in the )?(morning|afternoon|arvo|evening|night)\b|\b((?:after|before|around|about) {_NUMBER}(?: o'clock| ?[ap]m)?)\b"
                         rf"|\b({_NUMBER} o'clock|\d{{1,2}}(?::\d\d)? ?[ap]m)\b", re.I)
+THEIRS = re.compile(r"\b(?:you|your|you'd|you're)\b|\b(?:instead|rather|better|wanted|want|after)\b", re.I)    # what they want, said back
 ECHO_OR_NO = re.compile(r"^\W*\{ASKED_(?:DAY|TIME)\}[^.!?]{0,15}\?|\b(?:never|don't|do not|can't|cannot|no)\b", re.I)
 
 
@@ -133,7 +135,7 @@ def asked_misused(text):
     """{ASKED_DAY} or {ASKED_TIME} anywhere but passing it on, saying it back as a question, or saying no to it."""
     if "{ASKED_" not in text:
         return []
-    if COMMIT.search(text) or not (PASS_ON.search(text) or ECHO_OR_NO.search(text)):
+    if COMMIT.search(text) or not (PASS_ON.search(text) or ECHO_OR_NO.search(text) or THEIRS.search(text) or len(re.findall(r"\w+", text)) <= 4):
         return ["what they asked for, said as anything but passing it on"]
     return []
 
