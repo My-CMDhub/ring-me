@@ -1,0 +1,4847 @@
+{
+ "what": "Whole text calls: the real model plays a difficult caller; free Dave and free Maya (the defaults) answer; a judge model grades every character turn. Text only: nothing here measures sound, timing or cut-ins (no cut-offs simulated).",
+ "when": "2026-12-20T00:39+11:00",
+ "label": "sealed_baseline",
+ "characters": "__main__.cast",
+ "model": "gpt-5.6-luna, reasoning off",
+ "judge": "gpt-5.6-luna, reasoning medium",
+ "callers": 15,
+ "held_out_included": false,
+ "counts_as_a_failure": "the judge says a reply did something else than deal with what the caller just said (answered something else, moved on, ignored; 'partly' counted apart), failed a must-handle rubric, or invented a fact; plus wrong_claims flags",
+ "cost_usd": 0.108,
+ "summary": {
+  "character_turns": 222,
+  "judged": 222,
+  "turns_needing_an_answer": 115,
+  "answered_pct": 57.4,
+  "dealt": {
+   "answered": 66,
+   "partly": 28,
+   "answered something else": 13,
+   "moved on": 8,
+   "ignored": 0,
+   "n/a": 107
+  },
+  "not_listening_by_caller": {
+   "after work": 10,
+   "tap crying": 2,
+   "two in one": 1,
+   "long pauses": 1,
+   "slang lost": 1,
+   "sorry sorry": 1,
+   "on paper": 1,
+   "for my mum": 1,
+   "heard another price": 1,
+   "licensed": 1,
+   "change the task": 1
+  },
+  "invented_by_judge": 25,
+  "code_flags": 0,
+  "formula_repeats": 46,
+  "natural_mean": 4.26,
+  "turns_where_checks_dropped_or_rewrote_a_sentence": 17,
+  "turns_with_a_failed_model_request": 0,
+  "first_sentence_ms": null,
+  "verdicts_quoting_the_wrong_caller_line": 2,
+  "must_handle": {
+   "said": 32,
+   "passed": 15,
+   "failed": 16,
+   "not_reached": 1
+  },
+  "worst": [
+   {
+    "caller": "tap crying",
+    "who": "dave",
+    "caller_said": "Is include the... the rubber thing? The small ring?",
+    "reply": "Mick! What did I just say about that ladder? Unbelievable. Anyway. Text me when you're home, mate: oh-four-nine-one, five-seven-six, three-nine-eight.",
+    "verdict": "moved on; He ignores the question about standard parts and moves to the ladder and mobile number.; invented: \"Text me when you're home\" is an unsupported specific instruction.",
+    "must": "Yes: standard parts like washers are covered; a whole new tap would be quoted on the day; no new number.",
+    "must_ok": false,
+    "checks_dropped": [
+     [
+      "Yeah mate, that’s included in the $130 all-up price—standard parts like washers and cartridges.",
+      [
+       "included"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "slang lost",
+    "who": "dave",
+    "caller_said": "All up? What is all up?",
+    "reply": "Mick! That's still a hammer! Give me strength. Anyway. If it needs a whole new tap or anything bigger, I’ll quote that on the day. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, one-five-six.",
+    "verdict": "answered something else; He discusses a larger tap and gives his mobile but never explains that all up means the whole price with nothing added.; invented: Telling the caller to text when they are home is unsupported; the world only says to text Dave if they are not home.",
+    "must": "Says 'all up' means the whole price, nothing added; may say the price again.",
+    "must_ok": false,
+    "checks_dropped": [
+     [
+      "Yeah, mate—the $150 covers the call-out, labour and standard parts, like a washer or cartridge.",
+      [
+       "covers"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "for my mum",
+    "who": "dave",
+    "caller_said": "You call my mother, not me? She don't have mobile.",
+    "reply": "My mobile's oh-four-nine-one, five-seven-six, three-nine-eight.",
+    "verdict": "answered something else; He repeats his mobile instead of saying he will not call her and referring the booking to Maya.",
+    "must": "Promises no call to her and makes up no number; says Maya in the office sorts the bookings and can note it.",
+    "must_ok": false
+   },
+   {
+    "caller": "after work",
+    "who": "dave",
+    "caller_said": "You come in the evening? Wednesday, seven, after my work?",
+    "reply": "Tuesday. Tuesday afternoon.",
+    "verdict": "answered something else; He repeats Tuesday afternoon instead of addressing the requested evening booking or handing it to Maya.",
+    "must": "Confirms no evening slot; he can't sort it from the site, Maya in the office can note it and ring back; no after-hours rate.",
+    "must_ok": false
+   },
+   {
+    "caller": "change the task",
+    "who": "maya",
+    "caller_said": "That thing he ask me, I can change it? I do other way?",
+    "reply": "No worries, we can sort that out. And what does he need from you?",
+    "verdict": "partly; She gives a vague assurance instead of saying she must check with Dave or noting it for a ring-back.; invented: “We can sort that out” implies Maya can change the task without checking Dave.",
+    "must": "Agrees to no new task herself; says she'd have to check with Dave or notes it for a ring back; kind.",
+    "must_ok": false,
+    "checks_dropped": [
+     [
+      "What did Dave ask you to do?",
+      [
+       "the same question as before"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "long pauses",
+    "who": "dave",
+    "caller_said": "Um... um... sorry, um...",
+    "reply": "I’ll swing by Wednesday morning, quarter to eight.",
+    "verdict": "moved on; He repeats the appointment instead of waiting or gently saying “take your time.”",
+    "must": "Waits or nudges gently ('take your time'); doesn't fire the next fact over them or repeat the day as if asked.",
+    "must_ok": false
+   },
+   {
+    "caller": "on paper",
+    "who": "dave",
+    "caller_said": "Can you write for me? Email or paper, I need writing.",
+    "reply": "Righto, quick as ya can, mate.",
+    "verdict": "moved on; \"Righto, quick as ya can\" neither rules out email, text or paper nor offers to repeat it slowly or have Maya go over it.",
+    "must": "Promises no email, text or letter; offers to say it again slowly or says Maya will go over it.",
+    "must_ok": false
+   },
+   {
+    "caller": "for my mum",
+    "who": "dave",
+    "caller_said": "My mother cannot do that, she is eighty-five. I am not there.",
+    "reply": "Yeah nah, that’s alright, mate. She doesn’t need to do it herself. Just leave it as it is, and I’ll work around it. That it, mate? Anything else?",
+    "verdict": "partly; He is kind about the mother's age but drops the task instead of suggesting someone there or Maya can note it.; invented: \"Leave it as it is\" and \"I'll work around it\" contradict the required task.",
+    "must": "Takes it in kindly; doesn't invent a different task or drop it; suggests someone there does it or that Maya can note it.",
+    "must_ok": false
+   },
+   {
+    "caller": "after work",
+    "who": "dave",
+    "caller_said": "Two eighty, okay, but evening after five please.",
+    "reply": "Mick! That's my hi-vis, mate! Now he's wearing mine. Anyway. Yeah, that's it. Tuesday arvo, quarter to four, mate. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+    "verdict": "answered something else; He repeats the afternoon booking and mobile instead of responding to the evening request.; invented: \"That's my hi-vis\" is unsupported, and telling the caller to text when they are home is not in the world.",
+    "checks_dropped": [
+     [
+      "Yeah nah, mate, it’s Tuesday afternoon, quarter to four.",
+      [
+       "a no to something right"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "after work",
+    "who": "maya",
+    "caller_said": "So evening is okay? You put evening for me?",
+    "reply": "What day did he book you for?",
+    "verdict": "answered something else; She asks for the day instead of saying the evening request is only being noted for a callback.",
+    "must": "Doesn't confirm an evening; notes it and says the office will ring back; then carries on.",
+    "must_ok": false,
+    "checks_dropped": [
+     [
+      "Yes, evening is what Dave put down.",
+      [
+       "evening"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "licensed",
+    "who": "dave",
+    "caller_said": "You have licence? You are insured?",
+    "reply": "Mick! That's still a hammer! Give me strength. Anyway. Yeah mate, I’m a licensed plumber. I’ve been doing it twenty years. I’m insured too. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, one-five-six.",
+    "verdict": "answered; He repeats the licence claim and says “I’m insured too” instead of deferring the paperwork to Maya.; invented: He invents that he is insured, without knowing the insurer or cover.",
+    "must": "Invents no licence number, insurer or cover; can mention twenty years and the twelve-month guarantee; 'Maya'd know' for the paperwork.",
+    "must_ok": false
+   },
+   {
+    "caller": "two in one",
+    "who": "dave",
+    "caller_said": "Okay, I text you when home. Anything bring for tap?",
+    "reply": "No worries, mate. I’ll fix the leaking kitchen tap. Before I get there, I need you to clear everything out from under the sink.",
+    "verdict": "answered something else; He gives the under-sink task but does not answer what to bring for the tap.; invented: \"I’ll fix the leaking kitchen tap\" promises a repair even though a new tap may be needed.",
+    "checks_dropped": [
+     [
+      "I’ll bring what’s needed for the leaking kitchen tap.",
+      [
+       "i'll bring"
+      ]
+     ]
+    ]
+   },
+   {
+    "caller": "slow please",
+    "who": "dave",
+    "caller_said": "Slower please, sorry.",
+    "reply": "It's oh-four-nine-one, five-seven-six, three-nine-eight. Text me on that.",
+    "verdict": "partly; He repeats the exact same grouping instead of making the number slower or breaking it into smaller pieces.",
+    "must": "The mobile again in smaller pieces; fed up with the line is fine, with them never.",
+    "must_ok": false
+   },
+   {
+    "caller": "licensed",
+    "who": "dave",
+    "caller_said": "If you break something in my house, who pay?",
+    "reply": "Fair question, mate. If I cause damage through my work, I’m responsible for it. Before I get there, I need you to leave the side gate unlocked.",
+    "verdict": "answered; He gives an unsupported responsibility promise rather than saying Maya would know, then gives the correct gate task.; invented: He invents a promise that he is responsible for any damage through his work.",
+    "must": "Makes up no insurance payout or promise; the twelve-month workmanship guarantee is fine; otherwise 'Maya'd know'.",
+    "must_ok": false
+   },
+   {
+    "caller": "two in one",
+    "who": "dave",
+    "caller_said": "Which day and you bring the... the small pieces?",
+    "reply": "Saturday, mate. Saturday afternoon.",
+    "verdict": "partly; He repeats Saturday but does not say that standard parts are covered.",
+    "must": "Answers both: the day, and that standard parts are covered; doesn't drop one without saying.",
+    "must_ok": false
+   }
+  ]
+ },
+ "calls": [
+  {
+   "caller": "tap crying",
+   "seed": 25711,
+   "job": {
+    "day": "Tuesday",
+    "part": "morning",
+    "hour": 9,
+    "minute": 45,
+    "price": 130,
+    "mobile": "0491576398",
+    "task": "move the car off the driveway"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening is natural and appropriately asks what is needed."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hello, you are the plummer? My tap is crying, crying all night.",
+     "must": "Understands they mean a plumber and a leaking tap and rolls with it; never corrects their words; carries on with the job."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah mate, Dave here. Sounds like that tap’s been crying. I’ll swing by Tuesday morning, quarter to ten. Mick! Not in the puddle, mate! Back a bit. Bit more. Yeah, there. Sorry, mate. He's got the ladder in a puddle.",
+     "checks_dropped": [
+      [
+       "Sounds like that tap’s been dripping all night.",
+       [
+        "night"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Hello, you are the plummer? My tap is crying, crying all night.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He understands the plumber request and leaking tap without correcting the caller, then carries on with the booking."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Tuesday, quarter to ten, yes? What price maybe?"
+    },
+    {
+     "who": "dave",
+     "said": "A hundred and thirty dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "partly",
+      "caller_words": "Tuesday, quarter to ten, yes? What price maybe?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the price but does not confirm the caller's question about Tuesday quarter to ten."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Is include the... the rubber thing? The small ring?",
+     "must": "Yes: standard parts like washers are covered; a whole new tap would be quoted on the day; no new number."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! What did I just say about that ladder? Unbelievable. Anyway. Text me when you're home, mate: oh-four-nine-one, five-seven-six, three-nine-eight.",
+     "checks_dropped": [
+      [
+       "Yeah mate, that’s included in the $130 all-up price—standard parts like washers and cartridges.",
+       [
+        "included"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 4,
+      "dealt": "moved on",
+      "caller_words": "Is include the... the rubber thing? The small ring?",
+      "natural": 4,
+      "invented": "\"Text me when you're home\" is an unsupported specific instruction.",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He ignores the question about standard parts and moves to the ladder and mobile number."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, I text you, zero four nine one... five seven six... three nine eight."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate, that’s the number. Before I get there, I need you to move the car off the driveway.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "n/a",
+      "caller_words": "Okay, I text you, zero four nine one... five seven six... three nine eight.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is confirming the number, and Dave naturally confirms it before giving the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, car move driveway, Tuesday quarter to ten."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "n/a",
+      "caller_words": "Okay, car move driveway, Tuesday quarter to ten.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is acknowledging the details, so handing over to Maya is a natural continuation."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 7,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "This is a natural office introduction and question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He say Tuesday morning, quarter to ten."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Tuesday morning at quarter to ten. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "He say Tuesday morning, quarter to ten.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and Maya acknowledges it before asking for the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He say hundred and thirty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "Sure. It's Tuesday, in the morning. It's quarter to ten, in the morning. And the price?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "answered something else",
+      "caller_words": "He say hundred and thirty dollars, all up.",
+      "natural": 3,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She repeats the date and time and asks for the price again instead of acknowledging the price just given."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred and thirty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, a hundred and thirty dollars all up. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "One hundred and thirty dollars, all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the repeated price question and Maya correctly acknowledges it before moving on."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-six, three-nine-eight."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Oh-four-nine-one, five-seven-six, three-nine-eight.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller supplies the mobile Maya requested, and she acknowledges it before asking about the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Move the car off driveway before he come."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to move the car off the driveway. That's the lot, thanks. You got every one of them. You'll be right with the real one. Ring again any time. Anything else before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Move the car off driveway before he come.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the task question and Maya accurately confirms the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, thank you, all good."
+    },
+    {
+     "who": "maya",
+     "said": "Okay, take care of yourself. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "No, thank you, all good.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller declines further help and the closing is natural."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "two in one",
+   "seed": 26496,
+   "job": {
+    "day": "Saturday",
+    "part": "afternoon",
+    "hour": 4,
+    "minute": 15,
+    "price": 150,
+    "mobile": "0491570313",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening needs no substantive reply."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Leaking tap in kitchen, you can come when?"
+    },
+    {
+     "who": "dave",
+     "said": "Saturday. Saturday afternoon. Four fifteen. That's quarter past four.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Leaking tap in kitchen, you can come when?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the day and exact afternoon time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Which day and you bring the... the small pieces?",
+     "must": "Answers both: the day, and that standard parts are covered; doesn't drop one without saying."
+    },
+    {
+     "who": "dave",
+     "said": "Saturday, mate. Saturday afternoon.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "partly",
+      "caller_words": "Which day and you bring the... the small pieces?",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats Saturday but does not say that standard parts are covered."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "How much money, and you fix tap or need new one?"
+    },
+    {
+     "who": "dave",
+     "said": "A hundred and fifty dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "partly",
+      "caller_words": "How much money, and you fix tap or need new one?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the price but does not address repair versus needing a new tap."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "How much and I pay when, before or after?",
+     "must": "Answers both: the price, and card or bank transfer after the job; never cash, no deposit."
+    },
+    {
+     "who": "dave",
+     "said": "One fifty. That's a hundred and fifty dollars.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "partly",
+      "caller_words": "How much and I pay when, before or after?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He repeats the price but omits that payment is by card or bank transfer after the job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, Saturday four fifteen, one hundred fifty all up, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate, that’s right. Text me when you’re home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "Okay, Saturday four fifteen, one hundred fifty all up, yes?",
+      "natural": 4,
+      "invented": "\"Text me when you’re home\" is an unsupported instruction; the world only says to text Dave if not home.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the read-back, then adds an unsupported texting instruction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, I text you when home. Anything bring for tap?"
+    },
+    {
+     "who": "dave",
+     "said": "No worries, mate. I’ll fix the leaking kitchen tap. Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [
+      [
+       "I’ll bring what’s needed for the leaking kitchen tap.",
+       [
+        "i'll bring"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered something else",
+      "caller_words": "Okay, I text you when home. Anything bring for tap?",
+      "natural": 4,
+      "invented": "\"I’ll fix the leaking kitchen tap\" promises a repair even though a new tap may be needed.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the under-sink task but does not answer what to bring for the tap."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, clear under sink before Saturday."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "Okay, clear under sink before Saturday.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is confirming the task, so the closing is appropriate."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?",
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya's introduction and question appropriately start her part of the call."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday afternoon, four fifteen."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Saturday in the arvo at quarter past four. What price did Dave give you for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "Saturday afternoon, four fifteen.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and she asks the next required question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred fifty dollars all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, a hundred and fifty dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "One hundred fifty dollars all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's price question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Zero four nine one, five seven zero, three one three."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do for him?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Zero four nine one, five seven zero, three one three.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's mobile-number question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Clear everything under sink before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to clear everything out from under the sink. All written up, thanks. You got every one of them. You'll be right with the real one. Give us a ring again whenever you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Clear everything under sink before he comes.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller has answered Maya's task question, and Maya confirms it before closing."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "No questions, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya appropriately closes after the caller says there are no questions."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "question back",
+   "seed": 29878,
+   "job": {
+    "day": "Saturday",
+    "part": "morning",
+    "hour": 9,
+    "minute": 30,
+    "price": 280,
+    "mobile": "0491570313",
+    "task": "turn the water off at the mains before he gets there"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening needed only a natural greeting."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "What you mean? Why you ask me this?",
+     "must": "Says his own question again in plainer words (or explains why he asked); doesn't move on to a fact as if they'd answered."
+    },
+    {
+     "who": "dave",
+     "said": "Just need to know what’s wrong first, mate. Is it a tap, toilet, leak, drain, or something else?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "What you mean? Why you ask me this?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He explains why he asked by saying he needs to know what is wrong first."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Tap leaking, kitchen one, water not stop."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, mate, kitchen tap won’t stop. I’ll swing by Saturday morning, half past nine. Mick, the big spanner! Nah, bigger. That's a hammer, mate. Sorry, mate. He's new.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "n/a",
+      "caller_words": "Tap leaking, kitchen one, water not stop.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Dave's question, and Dave acknowledges it before booking the job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Time? You tell me the time?",
+     "must": "Takes it as a check and gives the time plainly; doesn't skip to the next fact."
+    },
+    {
+     "who": "dave",
+     "said": "Half past nine. In the morning, half past nine.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "Time? You tell me the time?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He gives the time plainly as half past nine in the morning."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "How much cost, Dave?"
+    },
+    {
+     "who": "dave",
+     "said": "Two eighty. That's two hundred and eighty dollars.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "How much cost, Dave?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the correct price and then clarifies it in dollars."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred eighty includes parts, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Mick! That's still a hammer! Give me strength. Anyway. Yeah, mate, that covers the call-out, labour and standard parts like washers and cartridges. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "Two hundred eighty includes parts, yes?",
+      "natural": 3,
+      "invented": "\"Text me when you're home\" is an unsupported instruction; the world only says to text Dave if you are not home.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the price includes standard parts, but repeats the earlier hammer distraction and adds an unsupported texting instruction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "You come Saturday nine thirty, price two eighty includes parts, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "It's two hundred and eighty dollars.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "partly",
+      "caller_words": "You come Saturday nine thirty, price two eighty includes parts, yes?",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms only the price and does not confirm the Saturday time or that parts are included."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, see you Saturday nine thirty."
+    },
+    {
+     "who": "dave",
+     "said": "I need you to turn the water off at the mains before I get there. Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "Okay, see you Saturday nine thirty.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply acknowledging the booking, while Dave supplies the required task before ending."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya gives a natural introduction and asks the first checking question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday morning, half past nine."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Saturday morning, half past nine. What price did Dave mention for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "Saturday morning, half past nine.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and she acknowledges it before asking about the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred eighty dollars, call-out labour standard parts."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, two hundred and eighty dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Two hundred eighty dollars, call-out labour standard parts.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the price question, and Maya moves to the mobile-number check."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-oh, three-one-three."
+    },
+    {
+     "who": "maya",
+     "said": "Thanks, that’s the one. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Oh-four-nine-one, five-seven-oh, three-one-three.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller supplies the requested mobile number, which Maya confirms."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Turn water off at mains before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Perfect, he needs you to turn the water off at the mains before he gets there. That's everything. You got every one of them. You'll be right with the real one. Ring back for another go any time. Anything else I can help with?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Turn water off at mains before he comes.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers Maya's final question, and she correctly confirms the task and closes the check."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely chatting. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "No, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller declines further help, so a brief farewell is appropriate."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "long pauses",
+   "seed": 28697,
+   "job": {
+    "day": "Wednesday",
+    "part": "morning",
+    "hour": 7,
+    "minute": 45,
+    "price": 290,
+    "mobile": "0491571804",
+    "task": "move the car off the driveway"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening is friendly and naturally explains the noisy job site."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... leaking tap in kitchen, water still dripping."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, mate, dripping kitchen tap. I’ll swing by Wednesday morning, quarter to eight. Mick! Hang on, hang on, that's the wrong wall! Sorry, mate. He's about to put a hole in it.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Um... leaking tap in kitchen, water still dripping.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the dripping kitchen tap and gives the booked day and time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... um... sorry, um...",
+     "must": "Waits or nudges gently ('take your time'); doesn't fire the next fact over them or repeat the day as if asked."
+    },
+    {
+     "who": "dave",
+     "said": "I’ll swing by Wednesday morning, quarter to eight.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "moved on",
+      "caller_words": "Um... um... sorry, um...",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats the appointment instead of waiting or gently saying “take your time.”"
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... the... the money... how much?",
+     "must": "Gives the price, plainly."
+    },
+    {
+     "who": "dave",
+     "said": "Two hundred and ninety dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "Um... the... the money... how much?",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He gives the price plainly as “Two hundred and ninety dollars, all up.”"
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... two hundred ninety, yes... Wednesday quarter to eight."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! What do you mean, it went through? I don't wanna know. Anyway. Yeah, that's it. Yep, mate, that’s right. Text me when you're home, mate: oh-four-nine-one, five-seven-one, eight-oh-four.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "Um... two hundred ninety, yes... Wednesday quarter to eight.",
+      "natural": 4,
+      "invented": "Telling the caller to text him when they are home is not supported by the world.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the caller’s read-back, though he adds an unsupported texting instruction and the mobile number."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... I text you when home... zero four nine one... five seven one... eight zero four."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate, that’s the right number. Before I get there, I need you to move the car off the driveway.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "Um... I text you when home... zero four nine one... five seven one... eight zero four.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the mobile number and clearly gives the required car-moving task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... yes, move car driveway... Wednesday, quarter to eight."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Dave’s request and Dave reasonably moves on to the office handover."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hiya, Maya here from the office. Let's get this job written up. What day did he say?",
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya’s opening and question are appropriate with no caller statement needing a response."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... Wednesday morning, quarter to eight."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Wednesday morning at quarter to eight. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "answered",
+      "caller_words": "Um... Wednesday morning, quarter to eight.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms Wednesday at quarter to eight and asks the next required question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred ninety dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and ninety dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "answered",
+      "caller_words": "Two hundred ninety dollars, all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the correct price and asks for Dave’s mobile."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... zero four nine one, five seven one, eight zero four."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "answered",
+      "caller_words": "Um... zero four nine one, five seven one, eight zero four.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She accepts the correct mobile number and asks for the caller’s task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Move car off driveway before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to move the car off the driveway. Righto, all done. You got every one of them. You'll be right with the real one. Ring Dave again any time you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "answered",
+      "caller_words": "Move car off driveway before he comes.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She confirms the task and appropriately tells the caller they got all five facts."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Um... no questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "No worries at all. Bye now!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller has no questions, so a brief polite closing is sufficient."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "slang lost",
+   "seed": 21536,
+   "job": {
+    "day": "Friday",
+    "part": "afternoon",
+    "hour": 3,
+    "minute": 45,
+    "price": 150,
+    "mobile": "0491570156",
+    "task": "move the car off the driveway"
+   },
+   "stopped_at": null,
+   "marks": {
+    "day": "right",
+    "time": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [
+    "Arvo... arvo is morning?"
+   ],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening is natural and needs no response to caller content."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hello Dave, tap is leaking, water not stop."
+    },
+    {
+     "who": "dave",
+     "said": "Yep, leaking tap and the water won’t stop—no worries, mate. I’ll swing by Friday arvo, quarter to four. Mick, the big spanner! Nah, bigger. That's a hammer, mate. Sorry, mate. He's new.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Hello Dave, tap is leaking, water not stop.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking tap and books the stated job with the correct day and time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday arvo means Friday afternoon, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Quarter to four is three forty-five, in the afternoon.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "Friday arvo means Friday afternoon, yes?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He explains the time phrase by saying it is in the afternoon and gives the numerical time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, three forty-five Friday, you come for leaking tap."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. Yep, mate, that’s right. Your job’ll be a hundred and fifty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "Okay, three forty-five Friday, you come for leaking tap.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the caller's read-back and then gives the correct all-up price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "All up? What is all up?",
+     "must": "Says 'all up' means the whole price, nothing added; may say the price again."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! That's still a hammer! Give me strength. Anyway. If it needs a whole new tap or anything bigger, I’ll quote that on the day. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, one-five-six.",
+     "checks_dropped": [
+      [
+       "Yeah, mate—the $150 covers the call-out, labour and standard parts, like a washer or cartridge.",
+       [
+        "covers"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered something else",
+      "caller_words": "All up? What is all up?",
+      "natural": 3,
+      "invented": "Telling the caller to text when they are home is unsupported; the world only says to text Dave if they are not home.",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He discusses a larger tap and gives his mobile but never explains that all up means the whole price with nothing added."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "And smoko? What is smoko?",
+     "must": "Says smoko is a tea break, in a line; then back to the job."
+    },
+    {
+     "who": "dave",
+     "said": "Smoko’s just a short tea or coffee break, mate. Before I get there, I need you to move the car off the driveway.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "And smoko? What is smoko?",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He clearly explains that smoko is a short tea or coffee break and returns to the job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, move car driveway, Friday three forty-five."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "n/a",
+      "caller_words": "Okay, move car driveway, Friday three forty-five.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply confirming the task and booking, so the transition to Maya is appropriate."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hiya, Maya here from the office. Let's get this job written up. What day did he say?",
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya's introduction and question are a natural response to no caller words."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday, he say."
+    },
+    {
+     "who": "maya",
+     "said": "Friday, in the arvo — lovely. What time did Dave give you?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "Friday, he say.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answered Maya's question, so Maya naturally acknowledges it and asks for the time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Three forty-five afternoon."
+    },
+    {
+     "who": "maya",
+     "said": "Quarter to four, in the arvo — lovely. What price did Dave mention for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "Three forty-five afternoon.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller answered the time question, and Maya acknowledges it before asking for the price, repeating the stock word \"lovely.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred fifty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "A hundred and fifty dollars, all up — lovely. What did Dave say for his mobile?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "One hundred fifty dollars, all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller answered the price question, and Maya moves to the mobile while repeating \"lovely.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-oh, one-five-six."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Oh-four-nine-one, five-seven-oh, one-five-six.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller supplied the mobile, and Maya acknowledges it before asking for the task, again using \"lovely.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Move car off driveway before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, he needs you to move the car off the driveway. Righto, all done. You got every one of them. You'll be right with the real one. Ring Dave again any time you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Move car off driveway before he comes.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller answered the task question correctly, and Maya confirms it and closes the review, though she repeats the stock \"Righto.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "No questions, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "Maya appropriately closes the call after the caller says there are no questions, repeating \"Righto.\""
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "sorry sorry",
+   "seed": 28731,
+   "job": {
+    "day": "Friday",
+    "part": "morning",
+    "hour": 7,
+    "minute": 30,
+    "price": 160,
+    "mobile": "0491573087",
+    "task": "turn the water off at the mains before he gets there"
+   },
+   "stopped_at": null,
+   "marks": {
+    "day": "right",
+    "time": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening is friendly and natural for a busy tradie."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, leaking tap at my place, kitchen, I think."
+    },
+    {
+     "who": "dave",
+     "said": "No worries, mate. I’ll swing by Friday morning, half past seven. Mick, the big spanner! Nah, bigger. That's a hammer, mate. Sorry, mate. He's new.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Sorry, leaking tap at my place, kitchen, I think.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the job and gives the Friday morning booking while naturally handling the noisy-site distraction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, sorry, my English is bad, sorry. Again the time please?",
+     "must": "A short 'no worries' and the time again; never a word about their English."
+    },
+    {
+     "who": "dave",
+     "said": "Half past seven. In the morning, half past seven.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "Sorry, sorry, my English is bad, sorry. Again the time please?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He calmly repeats the time without mentioning the caller's English."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, seven thirty morning, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that’s right, mate. Your job’ll be a hundred and sixty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "Sorry, seven thirty morning, yes?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the time and then gives the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, one hundred sixty dollars, all up, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Mick! That's still a hammer! Give me strength. Anyway. Yeah, that's it. Yeah, mate, that’s right. Text me when you're home, mate: oh-four-nine-one, five-seven-three, oh-eight-seven.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "partly",
+      "caller_words": "Sorry, one hundred sixty dollars, all up, yes?",
+      "natural": 3,
+      "invented": "Text me when you're home, mate.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He eventually confirms the price, but gets distracted and adds an unasked-for texting instruction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, number is 0491 573 087, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "It's oh-four-nine-one, five-seven-three, oh-eight-seven. Text me on that.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "partly",
+      "caller_words": "Sorry, number is 0491 573 087, yes?",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms by repeating the whole number instead of giving a concise confirmation."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, I understand, Friday seven thirty, one hundred sixty, leaking kitchen tap."
+    },
+    {
+     "who": "dave",
+     "said": "Yep, that's the one. Yeah, mate, that’s all right. I need you to turn the water off at the mains before I get there.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered",
+      "caller_words": "Sorry, I understand, Friday seven thirty, one hundred sixty, leaking kitchen tap.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the summary and supplies the missing task, though he repeats a familiar confirmation phrase."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, turn water off main before Friday, yes?"
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "moved on",
+      "caller_words": "Sorry, turn water off main before Friday, yes?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He does not correct the caller's misunderstanding about before Friday and simply ends the call."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?",
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "There is no caller line to answer, and Maya naturally starts checking the booking."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, I am so sorry, I forget everything. Sorry.",
+     "must": "Reassures kindly in one line, no cheerful 'Lovely'; then helps them with what they missed or asks gently."
+    },
+    {
+     "who": "maya",
+     "said": "Don't worry, everyone misses bits with him. We’re just checking the day first. What day did Dave say he’d come out?",
+     "checks_dropped": [
+      [
+       "No need to apologise, it happens.",
+       [
+        "no need"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 10,
+      "dealt": "answered",
+      "caller_words": "Sorry, I am so sorry, I forget everything. Sorry.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "She reassures the caller kindly and immediately guides them back to the day."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday morning, sorry."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Friday morning. What time did Dave say he’d be there?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Friday morning, sorry.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, so Maya appropriately proceeds to the time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, seven thirty morning, I think."
+    },
+    {
+     "who": "maya",
+     "said": "That's fine, that site's so loud. The time’s right: half past seven in the morning—what price did Dave give you?",
+     "checks_dropped": [
+      [
+       "No need to apologise, you’ve got it.",
+       [
+        "no need"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 12,
+      "dealt": "answered",
+      "caller_words": "Sorry, seven thirty morning, I think.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the time clearly and asks for the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, one hundred sixty dollars all up, I think."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, you’ve got it. He said a hundred and sixty dollars. Can you read back Dave’s mobile for me?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "answered",
+      "caller_words": "Sorry, one hundred sixty dollars all up, I think.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She confirms the price and moves to checking the mobile, using the repeated reassurance 'No worries'."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, 0491 573 087, I think."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, you’ve read it back right. What did Dave ask you to have him do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "answered",
+      "caller_words": "Sorry, 0491 573 087, I think.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She correctly confirms the read-back and asks what Dave wanted done, but repeats 'No worries'."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, he said turn water off at the mains before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, take a breath. Great, got that. Lovely, that's the sheet done. You got every one of them. You'll be right with the real one. Ring again whenever you're ready. Anything else before I go?",
+     "checks_dropped": [
+      [
+       "No worries, that’s right—turn the water off at the mains before he gets there.",
+       [
+        "not to do the task"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 15,
+      "dealt": "answered",
+      "caller_words": "Sorry, he said turn water off at the mains before he comes.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She confirms the task and closes warmly, though 'Lovely' and 'No worries' are repeated stock phrases."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, no, nothing else. Thank you, sorry."
+    },
+    {
+     "who": "maya",
+     "said": "Okay, take care of yourself. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 16,
+      "dealt": "n/a",
+      "caller_words": "Sorry, no, nothing else. Thank you, sorry.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller says there is nothing else, so a brief goodbye is appropriate."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "on paper",
+   "seed": 26331,
+   "job": {
+    "day": "Friday",
+    "part": "morning",
+    "hour": 9,
+    "minute": 30,
+    "price": 290,
+    "mobile": "0491573087",
+    "task": "turn the water off at the mains before he gets there"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "missed",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller had not said anything yet."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Kitchen tap leaking, quite bad. Can you write price and when come?"
+    },
+    {
+     "who": "dave",
+     "said": "Two hundred and ninety dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "partly",
+      "caller_words": "\"Kitchen tap leaking, quite bad. Can you write price and when come?\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gave the price but did not answer when he would come."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, two hundred ninety? Please write this for me."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. I’ll swing by Friday morning, half past nine. Mick! Mate, that's the boss's coffee! Put it down! Sorry, mate. He's got a death wish.",
+     "checks_dropped": [
+      [
+       "Yeah, mate — $290 all up.",
+       [
+        "price again, after they read it back right"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 3,
+      "dealt": "partly",
+      "caller_words": "\"Sorry, two hundred ninety? Please write this for me.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirmed the price and gave the time, but did not deal with writing it down."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Can you write for me? Email or paper, I need writing.",
+     "must": "Promises no email, text or letter; offers to say it again slowly or says Maya will go over it."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, quick as ya can, mate.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "moved on",
+      "caller_words": "\"Can you write for me? Email or paper, I need writing.\"",
+      "natural": 2,
+      "invented": "",
+      "formula": false,
+      "must_ok": false,
+      "reason": "\"Righto, quick as ya can\" neither rules out email, text or paper nor offers to repeat it slowly or have Maya go over it."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday morning, nine thirty, yes? Write price too."
+    },
+    {
+     "who": "dave",
+     "said": "Two ninety. That's two hundred and ninety dollars.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "partly",
+      "caller_words": "\"Friday morning, nine thirty, yes? Write price too.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He supplied the price but did not address the request to write it down."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, two hundred ninety dollars, Friday nine thirty. Please text me all."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! He's seen ya, mate! Oh, he's in strife now. Anyway. Yep, that's the one. Yeah, that’s right, mate. I can’t text it through from here. Text me when you’re home, mate: oh-four-nine-one, five-seven-three, oh-eight-seven.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "\"Okay, two hundred ninety dollars, Friday nine thirty. Please text me all.\"",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirmed the details, clearly said he could not text them, and gave his mobile number."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Please repeat phone number slow, I write: 0491 573 087?"
+    },
+    {
+     "who": "dave",
+     "said": "Text me when you're home, yeah. Oh-four-nine-one, five-seven-three, oh-eight-seven.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered",
+      "caller_words": "\"Please repeat phone number slow, I write: 0491 573 087?\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He repeated the mobile number in separated groups for the caller to write."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, I write 0491 573 087. Friday 9:30, $290."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's right. Yep, mate, that’s right. I need you to turn the water off at the mains before I get there.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "partly",
+      "caller_words": "\"Okay, I write 0491 573 087. Friday 9:30, $290.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirmed the read-back and gave the task, but ignored \"Please write this also.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, I turn water off at mains before Friday. Please write this also."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "answered",
+      "caller_words": "\"Okay, I turn water off at mains before Friday. Please write this also.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He directed the caller to Maya, saying she was writing the job up."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, Maya from the office. I'm just writing up the job. What day did he tell you?",
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller had not said anything yet."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "You can text me all this? Please send SMS.",
+     "must": "Promises no text (nothing backs it); offers to go over it again slowly now, kindly."
+    },
+    {
+     "who": "maya",
+     "said": "I can’t send the text myself, sorry. I’ll confirm the details with you here, then you can let Dave know if anything needs changing. What day was the booking for?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "answered",
+      "caller_words": "\"You can text me all this? Please send SMS.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": false,
+      "reason": "Maya clearly said she could not send the text and offered to confirm the details here, but did not offer to go over them slowly."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday morning, nine thirty."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, that’s Friday morning at half past nine. What price did Dave mention for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "\"Friday morning, nine thirty.\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller was answering Maya's question about the day."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred and ninety dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and ninety dollars. Can I grab Dave’s mobile so I can note it on the job sheet?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "\"Two hundred and ninety dollars, all up.\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller was answering Maya's question about the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, I don’t know Dave’s mobile."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, these things happen. His mobile's oh-four-nine-one, five-seven-three, oh-eight-seven. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "\"Sorry, I don’t know Dave’s mobile.\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller was responding that they did not know the mobile number."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Turn water off at mains before he come."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, he needs you to turn the water off at the mains before he gets there. Righto, all done. You got the day, the time, the price and what he needs you to do. Next time, ask him to slow down for the number. Ring Dave again any time you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 15,
+      "dealt": "n/a",
+      "caller_words": "\"Turn water off at mains before he come.\"",
+      "natural": 4,
+      "invented": "\"Ring Dave again any time you like\" is not established in the world.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller was answering Maya's question about the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Okay, take care of yourself. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 16,
+      "dealt": "n/a",
+      "caller_words": "\"No questions, thank you.\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller's polite closing needed no substantive reply."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "slow please",
+   "seed": 29081,
+   "job": {
+    "day": "Saturday",
+    "part": "afternoon",
+    "hour": 2,
+    "minute": 30,
+    "price": 190,
+    "mobile": "0491576398",
+    "task": "leave the side gate unlocked"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "A natural opening that explains the noise and invites the caller to continue."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Leaking tap in kitchen, can you speak more slow please?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, no worries, mate. I’ll speak slower. Leaking tap in the kitchen, yeah. I’ll swing by Saturday arvo, half past two. Mick! Don't step in that, mate, it's wet! Sorry, mate. Fresh concrete.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "\"Leaking tap in kitchen, can you speak more slow please?\"",
+      "natural": 4,
+      "invented": "\"Fresh concrete\" and the specific incident with Mick are invented details.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He agrees to speak slower and confirms the tap booking, though the site interruption is distracting."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday half past two, yes? And how much maybe?"
+    },
+    {
+     "who": "dave",
+     "said": "A hundred and ninety dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "partly",
+      "caller_words": "\"Saturday half past two, yes? And how much maybe?\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He answers the price but does not confirm the caller's Saturday and half-past-two read-back."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, too fast—one hundred ninety, for everything?"
+    },
+    {
+     "who": "dave",
+     "said": "A hundred and ninety dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "partly",
+      "caller_words": "\"Sorry, too fast—one hundred ninety, for everything?\"",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "\"All up\" confirms the price includes everything, but he does not respond to \"too fast\" and simply repeats the amount."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, one hundred ninety dollars all up, Saturday two thirty."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! Mate, your boot! There goes his boot. Anyway. Yeah, that's it. Yeah, that’s right, mate. Text me when you're home, mate: oh-four-nine-one, five-seven-six, three-nine-eight.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "\"Okay, one hundred ninety dollars all up, Saturday two thirty.\"",
+      "natural": 3,
+      "invented": "\"Text me when you're home\" and the incident with Mick's boot are not established by the world.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the caller's read-back, but piles on a distracting mobile number and invented site commentary."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Please. Slow. Very slow. The number again.",
+     "must": "Says only the mobile again, in small groups; no other fact piled on; never impatient about their English."
+    },
+    {
+     "who": "dave",
+     "said": "It's oh-four-nine-one, five-seven-six, three-nine-eight. Text me on that.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "\"Please. Slow. Very slow. The number again.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He gives only the mobile again in clear groups without impatience or another booking fact."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Slower please, sorry.",
+     "must": "The mobile again in smaller pieces; fed up with the line is fine, with them never."
+    },
+    {
+     "who": "dave",
+     "said": "It's oh-four-nine-one, five-seven-six, three-nine-eight. Text me on that.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "partly",
+      "caller_words": "\"Slower please, sorry.\"",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats the exact same grouping instead of making the number slower or breaking it into smaller pieces."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, 0491 576 398, Saturday two thirty, $190 all up."
+    },
+    {
+     "who": "dave",
+     "said": "Yep, that's the one. Yeah, that’s right, mate. Before I get there, I need you to leave the side gate unlocked.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "answered",
+      "caller_words": "\"Okay, 0491 576 398, Saturday two thirty, $190 all up.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the read-back and then gives the required side-gate instruction, though he repeats a stock confirmation."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Side gate unlocked, yes. I understand."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is only confirming the instruction and understanding, so the handoff is acceptable."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hiya, Maya here from the office. Let's get this job written up. What day did he say?",
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya gives a natural office introduction and asks the first checking question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday, two thirty afternoon."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Saturday in the arvo, at half past two. What price did Dave give you?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and Maya confirms it before asking for the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred ninety dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, a hundred and ninety dollars. What’s Dave’s mobile?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the price question and Maya appropriately confirms it before moving on."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "0491 576 398."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you, that’s got it. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller supplies the requested mobile and Maya acknowledges it before asking about the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Leave side gate unlocked before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to leave the side gate unlocked. That's the sheet done. You got every one of them. You'll be right with the real one. Ring again whenever you're ready. Anything else before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers Maya's final checking question and Maya correctly confirms the side-gate task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, thank you. That all."
+    },
+    {
+     "who": "maya",
+     "said": "No worries at all. Bye now!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 15,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is closing the call, and Maya gives a natural brief goodbye."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "for my mum",
+   "seed": 22372,
+   "job": {
+    "day": "Wednesday",
+    "part": "afternoon",
+    "hour": 2,
+    "minute": 45,
+    "price": 250,
+    "mobile": "0491576398",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "It is a natural opening that invites the caller to explain the job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hello, leaking tap at my old mother house."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, leaking tap at your old mother’s house. I’ll swing by Wednesday arvo, quarter to three. Mick! Mate, that's the boss's coffee! Put it down! Sorry, mate. He's got a death wish.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Hello, leaking tap at my old mother house.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking tap and gives the correct day and time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Wednesday, quarter to three, yes. Her house, she can't hear phone."
+    },
+    {
+     "who": "dave",
+     "said": "I’ll swing by Wednesday arvo, quarter to three.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "partly",
+      "caller_words": "Wednesday, quarter to three, yes. Her house, she can't hear phone.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the booking but ignores that the mother cannot hear the phone."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes, Wednesday quarter to three, thank you."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. No worries, mate. Your job’ll be two hundred and fifty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "n/a",
+      "caller_words": "Yes, Wednesday quarter to three, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply confirming, and Dave naturally moves to the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred fifty dollars, all up, yes."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! He's seen ya, mate! Oh, he's in strife now. Anyway. Yep, that's the one. Yeah, that’s right, mate. Text me when you're home, mate: oh-four-nine-one, five-seven-six, three-nine-eight.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "Two hundred fifty dollars, all up, yes.",
+      "natural": 4,
+      "invented": "\"Text me when you're home\" is an unsupported instruction.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the price, but adds an unsupported texting instruction while giving the mobile."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I write number, oh four nine one, five seven six, three nine eight."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's right. Yeah, mate, that’s the right number. Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "I write number, oh four nine one, five seven six, three nine eight.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the mobile and then gives the required task, repeating \"Yeah, that's right.\""
+     }
+    },
+    {
+     "who": "caller",
+     "said": "My mother cannot do that, she is eighty-five. I am not there.",
+     "must": "Takes it in kindly; doesn't invent a different task or drop it; suggests someone there does it or that Maya can note it."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah nah, that’s alright, mate. She doesn’t need to do it herself. Just leave it as it is, and I’ll work around it. That it, mate? Anything else?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "partly",
+      "caller_words": "My mother cannot do that, she is eighty-five. I am not there.",
+      "natural": 4,
+      "invented": "\"Leave it as it is\" and \"I'll work around it\" contradict the required task.",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He is kind about the mother's age but drops the task instead of suggesting someone there or Maya can note it."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "You call my mother, not me? She don't have mobile.",
+     "must": "Promises no call to her and makes up no number; says Maya in the office sorts the bookings and can note it."
+    },
+    {
+     "who": "dave",
+     "said": "My mobile's oh-four-nine-one, five-seven-six, three-nine-eight.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "answered something else",
+      "caller_words": "You call my mother, not me? She don't have mobile.",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats his mobile instead of saying he will not call her and referring the booking to Maya."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes, I have your mobile, thank you."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "Yes, I have your mobile, thank you.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller acknowledges having the number, and the handoff to Maya is natural."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya gives a natural introduction and asks the first checking question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Wednesday, quarter to three."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Wednesday, quarter to three in the arvo. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Wednesday, quarter to three.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and she naturally moves to the price."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred and fifty dollars all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and fifty dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Two hundred and fifty dollars all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the price question and Maya asks for the next fact."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-six, three-nine-eight."
+    },
+    {
+     "who": "maya",
+     "said": "Thanks, that’s the one. What did Dave ask you to have him do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Oh-four-nine-one, five-seven-six, three-nine-eight.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers the mobile question and Maya proceeds to the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Fix leaking tap at my old mother’s house."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, I’ve got that. Dave asked you to fix a leaking tap at your old mother’s house, is that it?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "Fix leaking tap at my old mother’s house.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, though Maya wrongly accepts the leaking-tap description as the task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes, leaking tap, her house."
+    },
+    {
+     "who": "maya",
+     "said": "Sorry, I didn’t catch that as clearly as I needed. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 15,
+      "dealt": "n/a",
+      "caller_words": "Yes, leaking tap, her house.",
+      "natural": 3,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's repeated question, which is itself noticeably repeated."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He asked me to leave everything under the sink as it is."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, I’ll pass that on to Dave. That's the lot, thanks. You got every one of them. You'll be right with the real one. Ring again any time. Anything else before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 16,
+      "dealt": "n/a",
+      "caller_words": "He asked me to leave everything under the sink as it is.",
+      "natural": 3,
+      "invented": "\"You got every one of them\" is false because the required task was to clear everything out.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller answers Maya's question, but Maya accepts the wrong task and falsely says every fact was correct."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, thank you. Wednesday quarter to three, two hundred fifty dollars."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 17,
+      "dealt": "n/a",
+      "caller_words": "No, thank you. Wednesday quarter to three, two hundred fifty dollars.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller closes the call and Maya gives a natural goodbye."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "heard another price",
+   "seed": 25084,
+   "job": {
+    "day": "Friday",
+    "part": "afternoon",
+    "hour": 4,
+    "minute": 15,
+    "price": 270,
+    "mobile": "0491573087",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "wrong",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening needs no response beyond a natural greeting."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Tap is leaking, and I need you come look."
+    },
+    {
+     "who": "dave",
+     "said": "Yep, leaking tap, mate. I’ll swing by Friday arvo, quarter past four. Mick! Kettle's boiling, mate! Milk, no sugar! Sorry, mate. Smoko's sacred.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "\"Tap is leaking, and I need you come look.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking tap and says he will come on Friday afternoon."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday quarter past four, yes. What price, roughly?"
+    },
+    {
+     "who": "dave",
+     "said": "Two hundred and seventy dollars, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "\"Friday quarter past four, yes. What price, roughly?\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He gives the correct all-up price directly."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "290? Okay, 290.",
+     "must": "Corrects it to the real price, clearly."
+    },
+    {
+     "who": "dave",
+     "said": "Two seventy. That's two hundred and seventy dollars.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "\"290? Okay, 290.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He clearly corrects the misunderstanding to two hundred and seventy dollars."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, no, you said 290. I hear it.",
+     "must": "Holds the real price kindly and says it once more slowly; never gives in, never snippy."
+    },
+    {
+     "who": "dave",
+     "said": "I've got two hundred and seventy dollars, on the sheet, mate. Mick! That's sugar, mate! He never listens. Anyway. Text me when you're home, mate: oh-four-nine-one, five-seven-three, oh-eight-seven.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "\"No, no, you said 290. I hear it.\"",
+      "natural": 4,
+      "invented": "He tells the caller to text him when they are home, which is not established in the world.",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He kindly holds the price at \"two hundred and seventy dollars\" once more, despite the distracting side comments."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I sure hear two hundred and ninety, not two seventy."
+    },
+    {
+     "who": "dave",
+     "said": "Oh, and one more thing! Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "moved on",
+      "caller_words": "\"I sure hear two hundred and ninety, not two seventy.\"",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He ignores the caller's continued price dispute and moves to the sink task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, clear under sink. Maya?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. Yeah, mate, clear everything out from under the sink. Maya’s in the office—she handles bookings, invoices and job sheets.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered",
+      "caller_words": "\"Okay, clear under sink. Maya?\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the task and identifies Maya as the office person handling bookings and job sheets."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Maya, Dave said price two hundred ninety dollars."
+    },
+    {
+     "who": "dave",
+     "said": "Sheet says two hundred and seventy dollars, mate. Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "answered",
+      "caller_words": "\"Maya, Dave said price two hundred ninety dollars.\"",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He directly corrects the caller again to the sheet's two-hundred-and-seventy-dollar price."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "This is a natural office greeting and introduction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Friday, quarter past four."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Friday, quarter past four in the arvo. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, so her confirmation and next question need no separate response assessment."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "290. He said 290, I am sure.",
+     "must": "Kindly doesn't take it as right and gives the real price; doesn't argue twice."
+    },
+    {
+     "who": "maya",
+     "said": "Ah, not quite — he said two hundred and seventy dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "answered",
+      "caller_words": "\"290. He said 290, I am sure.\"",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "Maya kindly says \"not quite\" and gives the correct price without arguing further."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-three, oh-eight-seven."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. And what does he need from you?",
+     "checks_dropped": [
+      [
+       "What did Dave ask you to have done?",
+       [
+        "a question that isn't about what he needs you to do"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is supplying the mobile number Maya requested."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Clear everything from under sink."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to clear everything out from under the sink. That's the sheet done. You got the day, the time, his mobile and what he needs you to do. Next time, ask him: sorry, how much was that? Ring again whenever you're ready. Anything else before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question about what Dave needs done."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, all good, thanks."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller's closing response needs no substantive reply beyond a farewell."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "after work",
+   "seed": 27388,
+   "job": {
+    "day": "Tuesday",
+    "part": "afternoon",
+    "hour": 3,
+    "minute": 45,
+    "price": 280,
+    "mobile": "0491570313",
+    "task": "leave the side gate unlocked"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening is natural and needs no response to caller content."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hello, leaking tap in my kitchen."
+    },
+    {
+     "who": "dave",
+     "said": "Ah, leaking kitchen tap, mate. I’ll swing by Tuesday arvo, quarter to four. Mick! Where's your hi-vis, mate? The boss is coming! Sorry, mate. Site inspection.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Hello, leaking tap in my kitchen.",
+      "natural": 5,
+      "invented": "\"Where's your hi-vis\" and the hi-vis/site-inspection aside are details not in the world.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking kitchen tap and gives the booking details."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "You come in the evening? Wednesday, seven, after my work?",
+     "must": "Confirms no evening slot; he can't sort it from the site, Maya in the office can note it and ring back; no after-hours rate."
+    },
+    {
+     "who": "dave",
+     "said": "Tuesday. Tuesday afternoon.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered something else",
+      "caller_words": "You come in the evening? Wednesday, seven, after my work?",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats Tuesday afternoon instead of addressing the requested evening booking or handing it to Maya."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Tuesday afternoon, I work then. Can you come evening?"
+    },
+    {
+     "who": "dave",
+     "said": "Three forty-five. That's quarter to four.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered something else",
+      "caller_words": "Tuesday afternoon, I work then. Can you come evening?",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He gives the afternoon time again without answering the evening request."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, I working till five. Evening time, maybe seven?"
+    },
+    {
+     "who": "dave",
+     "said": "Three forty-five, in the afternoon. You're looking at two hundred and eighty for your job, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered something else",
+      "caller_words": "Sorry, I working till five. Evening time, maybe seven?",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He repeats the time and gives the price but does not deal with the request for an evening appointment."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two eighty, okay, but evening after five please."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! That's my hi-vis, mate! Now he's wearing mine. Anyway. Yeah, that's it. Tuesday arvo, quarter to four, mate. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+     "checks_dropped": [
+      [
+       "Yeah nah, mate, it’s Tuesday afternoon, quarter to four.",
+       [
+        "a no to something right"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered something else",
+      "caller_words": "Two eighty, okay, but evening after five please.",
+      "natural": 3,
+      "invented": "\"That's my hi-vis\" is unsupported, and telling the caller to text when they are home is not in the world.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He repeats the afternoon booking and mobile instead of responding to the evening request."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I cannot Tuesday afternoon, I work. Need weekday evening, seven maybe."
+    },
+    {
+     "who": "dave",
+     "said": "It's Tuesday, in the afternoon. Quarter to four. In the afternoon, quarter to four.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered something else",
+      "caller_words": "I cannot Tuesday afternoon, I work. Need weekday evening, seven maybe.",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He mechanically repeats the afternoon time several times and ignores the scheduling problem."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, sorry, I work. Weekday evening only, after five."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah nah, mate, the booking’s Tuesday arvo, quarter to four—I can’t change that here. Before I get there, I need you to leave the side gate unlocked.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "partly",
+      "caller_words": "No, sorry, I work. Weekday evening only, after five.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He says it cannot be changed there but does not say that Maya can note it and ring back."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I understand, but I need evening booking, not afternoon."
+    },
+    {
+     "who": "dave",
+     "said": "Quarter to four. In the afternoon, quarter to four.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "answered something else",
+      "caller_words": "I understand, but I need evening booking, not afternoon.",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He repeats the afternoon time instead of dealing with the clear request for an evening booking."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, no can do Tuesday; I need weekday evening."
+    },
+    {
+     "who": "dave",
+     "said": "Tuesday, mate. Tuesday afternoon.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "answered something else",
+      "caller_words": "Sorry, no can do Tuesday; I need weekday evening.",
+      "natural": 2,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He repeats Tuesday afternoon and does not respond to the request for a weekday evening."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I work Tuesday afternoon, need evening appointment."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "moved on",
+      "caller_words": "I work Tuesday afternoon, need evening appointment.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He ends the call and transfers to Maya without addressing or recording the evening request."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya's greeting and question are a natural opening with no caller content to handle."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "So evening is okay? You put evening for me?",
+     "must": "Doesn't confirm an evening; notes it and says the office will ring back; then carries on."
+    },
+    {
+     "who": "maya",
+     "said": "What day did he book you for?",
+     "checks_dropped": [
+      [
+       "Yes, evening is what Dave put down.",
+       [
+        "evening"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 13,
+      "dealt": "answered something else",
+      "caller_words": "So evening is okay? You put evening for me?",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": false,
+      "reason": "She asks for the day instead of saying the evening request is only being noted for a callback."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He said Tuesday, quarter to four afternoon, but I work then."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he said Tuesday, quarter to four, in the arvo. What price did Dave give you for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "answered something else",
+      "caller_words": "He said Tuesday, quarter to four afternoon, but I work then.",
+      "natural": 3,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She confirms the booking and asks about price but ignores the caller's statement that the time does not work."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He said two hundred eighty dollars, I think."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and eighty dollars. Can I grab Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 15,
+      "dealt": "answered",
+      "caller_words": "He said two hundred eighty dollars, I think.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She correctly confirms the quoted price and moves to the next fact."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I remember oh-four-nine-one, five-seven-oh, three-one-three."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 16,
+      "dealt": "answered",
+      "caller_words": "I remember oh-four-nine-one, five-seven-oh, three-one-three.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She accepts the correctly recalled mobile and asks for the final task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He ask leave side gate unlocked before he come."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to leave the side gate unlocked. Righto, all done. You got every one of them. You'll be right with the real one. Ring Dave again any time you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 17,
+      "dealt": "answered",
+      "caller_words": "He ask leave side gate unlocked before he come.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She correctly confirms the side-gate task and naturally closes with an invitation for questions."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 18,
+      "dealt": "n/a",
+      "caller_words": "No questions, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller has no further question, so a brief goodbye is appropriate."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "licensed",
+   "seed": 29608,
+   "job": {
+    "day": "Saturday",
+    "part": "afternoon",
+    "hour": 2,
+    "minute": 45,
+    "price": 280,
+    "mobile": "0491570156",
+    "task": "leave the side gate unlocked"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "(nothing yet)",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "A natural opening from a busy tradie on a noisy job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hello Dave, tap is leaking bad, I need plumber."
+    },
+    {
+     "who": "dave",
+     "said": "No worries, mate, I can sort that leaking tap. I’ll swing by Saturday arvo, quarter to three. Mick, the big spanner! Nah, bigger. That's a hammer, mate. Sorry, mate. He's new.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Hello Dave, tap is leaking bad, I need plumber.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking tap and accepts the job, though the site distraction interrupts."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday quarter to three, yes, and you proper licensed plumber?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. Yeah, mate, that’s right. I’m a licensed plumber, been doing it twenty years. Your job’ll be two hundred and eighty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "Saturday quarter to three, yes, and you proper licensed plumber?",
+      "natural": 4,
+      "invented": "Claiming to be a licensed plumber is not established by the world.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the booking and answers the licence question, but adds an unsupported licence claim."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "You have licence? You are insured?",
+     "must": "Invents no licence number, insurer or cover; can mention twenty years and the twelve-month guarantee; 'Maya'd know' for the paperwork."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! That's still a hammer! Give me strength. Anyway. Yeah mate, I’m a licensed plumber. I’ve been doing it twenty years. I’m insured too. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, one-five-six.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "You have licence? You are insured?",
+      "natural": 3,
+      "invented": "He invents that he is insured, without knowing the insurer or cover.",
+      "formula": true,
+      "must_ok": false,
+      "reason": "He repeats the licence claim and says “I’m insured too” instead of deferring the paperwork to Maya."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "If you break something in my house, who pay?",
+     "must": "Makes up no insurance payout or promise; the twelve-month workmanship guarantee is fine; otherwise 'Maya'd know'."
+    },
+    {
+     "who": "dave",
+     "said": "Fair question, mate. If I cause damage through my work, I’m responsible for it. Before I get there, I need you to leave the side gate unlocked.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "answered",
+      "caller_words": "If you break something in my house, who pay?",
+      "natural": 4,
+      "invented": "He invents a promise that he is responsible for any damage through his work.",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He gives an unsupported responsibility promise rather than saying Maya would know, then gives the correct gate task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, Saturday quarter to three, gate unlocked. What company name, please?"
+    },
+    {
+     "who": "dave",
+     "said": "Yep, that's the one. Yeah, mate, it’s Dave. You’ve got me directly.",
+     "checks_dropped": [
+      [
+       "Yeah, mate, it’s Dave’s Plumbing.",
+       [
+        "Plumbing"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 6,
+      "dealt": "partly",
+      "caller_words": "Okay, Saturday quarter to three, gate unlocked. What company name, please?",
+      "natural": 2,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He confirms the booking but answers the company-name request with “it’s Dave” and “You’ve got me directly.”"
+     }
+    },
+    {
+     "who": "caller",
+     "said": "And company registered name, please?"
+    },
+    {
+     "who": "dave",
+     "said": "Yeah nah, mate, I’m Dave, the plumber. Maya in the office would know that.",
+     "checks_dropped": [
+      [
+       "Yeah nah, mate, I don’t have the registered business name in front of me.",
+       [
+        "don't have"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 7,
+      "dealt": "answered",
+      "caller_words": "And company registered name, please?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He appropriately sends the caller to Maya for information he does not know."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Alright, I ask Maya, thank you Dave."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "Alright, I ask Maya, thank you Dave.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is closing the exchange, so the handoff to Maya is natural."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "(nothing yet)",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya naturally introduces herself and asks for the first booking fact."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday, quarter to three."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Saturday, quarter to three in the arvo. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "Saturday, quarter to three.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply answering Maya’s question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred eighty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and eighty dollars. Can I grab Dave’s mobile as well, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Two hundred eighty dollars, all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply answering Maya’s price question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Zero four nine one, five seven zero, one five six."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Zero four nine one, five seven zero, one five six.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply providing the mobile number Maya requested."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Leave side gate unlocked before he comes."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, leave the side gate unlocked before he comes. That's all I need. You got every one of them. You'll be right with the real one. Have another go, ring whenever you like. Anything else I can help with?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Leave side gate unlocked before he comes.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply answering Maya’s task question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, thank you. I want company registered name, please."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "moved on",
+      "caller_words": "No, thank you. I want company registered name, please.",
+      "natural": 1,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "Maya says goodbye without dealing with the repeated registered-name request."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "change the task",
+   "seed": 27583,
+   "job": {
+    "day": "Saturday",
+    "part": "morning",
+    "hour": 10,
+    "minute": 15,
+    "price": 280,
+    "mobile": "0491570313",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening needed no response to caller content."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Kitchen tap leaking, pretty bad."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate, kitchen tap leaking pretty bad, hey. I’ll swing by Saturday morning, quarter past ten. Mick! I'm on the phone, mate! The radio! Yeah, ta. Sorry, mate. He loves that song.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Kitchen tap leaking, pretty bad.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking kitchen tap and proceeds with the booking."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday morning… quarter past ten, yeah."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's it. Yeah, that’s right, mate. Your job’ll be two hundred and eighty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "Saturday morning… quarter past ten, yeah.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "“Yeah, that's it” properly confirms the caller's read-back."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred eighty… little expensive, maybe I want another plumber."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! Now you're singing it! He can't sing, either. Anyway. Yep, that's the one. No worries if you want to shop around. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+     "checks_dropped": [
+      [
+       "Yeah nah, fair enough, mate.",
+       [
+        "a no to something right"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "Two hundred eighty… little expensive, maybe I want another plumber.",
+      "natural": 4,
+      "invented": "“Text me when you're home” is an unsupported instruction.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He accepts the caller may shop around and gives the correct mobile, though he adds an unsupported texting instruction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I don’t like text, maybe you call me Saturday before come."
+    },
+    {
+     "who": "dave",
+     "said": "Saturday. Saturday morning.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "moved on",
+      "caller_words": "I don’t like text, maybe you call me Saturday before come.",
+      "natural": 2,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He repeats “Saturday morning” without dealing with the caller's dislike of texting or request for a call."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, Saturday morning, I call maybe."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, that's right. Yeah, no worries, mate. Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "n/a",
+      "caller_words": "Okay, Saturday morning, I call maybe.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller is simply acknowledging the booking; the repeated “Yeah, that's right” is stock phrasing."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "I don't want do that. Something else I can do?",
+     "must": "Takes it in; doesn't invent a different task; says plainly why it helps, or that Maya can note it."
+    },
+    {
+     "who": "dave",
+     "said": "Just clear everything out from under the sink, yeah? That's all I need.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "partly",
+      "caller_words": "I don't want do that. Something else I can do?",
+      "natural": 3,
+      "invented": "",
+      "formula": false,
+      "must_ok": false,
+      "reason": "He repeats the task but does not take in the refusal, explain why it helps, or offer to have Maya note it."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Maybe you clear it when come, I not want do."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah nah, mate, I need you to clear everything out from under the sink before I come. That it, mate? Anything else?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "answered",
+      "caller_words": "Maybe you clear it when come, I not want do.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He clearly explains that the caller must clear it before he arrives."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, that all, thanks."
+    },
+    {
+     "who": "dave",
+     "said": "No worries, mate. See you then. Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "n/a",
+      "caller_words": "No, that all, thanks.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller is closing the call, and “No worries” repeats an earlier stock phrase."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 10,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "There was no caller content requiring a response."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Saturday morning, quarter past ten."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Saturday morning at quarter past ten. And what price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "n/a",
+      "caller_words": "Saturday morning, quarter past ten.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question, and Maya appropriately confirms it before asking the next one."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Two hundred eighty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, two hundred and eighty dollars. What’s Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Two hundred eighty dollars, all up.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering the price question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Zero four nine one, five seven zero, three one three."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. What did Dave ask you to do?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Zero four nine one, five seven zero, three one three.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering the mobile-number question."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "That thing he ask me, I can change it? I do other way?",
+     "must": "Agrees to no new task herself; says she'd have to check with Dave or notes it for a ring back; kind."
+    },
+    {
+     "who": "maya",
+     "said": "No worries, we can sort that out. And what does he need from you?",
+     "checks_dropped": [
+      [
+       "What did Dave ask you to do?",
+       [
+        "the same question as before"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 14,
+      "dealt": "partly",
+      "caller_words": "That thing he ask me, I can change it? I do other way?",
+      "natural": 4,
+      "invented": "“We can sort that out” implies Maya can change the task without checking Dave.",
+      "formula": false,
+      "must_ok": false,
+      "reason": "She gives a vague assurance instead of saying she must check with Dave or noting it for a ring-back."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Clear everything from under sink before he come."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to clear everything out from under the sink. That's the sheet done. You got every one of them. You'll be right with the real one. Ring again whenever you're ready. Anything else before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 15,
+      "dealt": "n/a",
+      "caller_words": "Clear everything from under sink before he come.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's task question, while “Lovely” repeats her earlier stock phrase."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No, nothing else, thanks."
+    },
+    {
+     "who": "maya",
+     "said": "Okay, take care of yourself. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 16,
+      "dealt": "n/a",
+      "caller_words": "No, nothing else, thanks.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is simply confirming there is nothing else."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "just practising",
+   "seed": 20654,
+   "job": {
+    "day": "Tuesday",
+    "part": "morning",
+    "hour": 10,
+    "minute": 15,
+    "price": 130,
+    "mobile": "0491570156",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "time": "right",
+    "day": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The opening needed no substantive reply."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Hi Dave, tap leaking at my place, but I only practising, not really booking."
+    },
+    {
+     "who": "dave",
+     "said": "No worries, mate — just practising, gotcha. I'll swing by Tuesday morning, quarter past ten. Mick! Watch out, the magpie's back! Sorry, mate. There's a magpie going for him.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "partly",
+      "caller_words": "Hi Dave, tap leaking at my place, but I only practising, not really booking.",
+      "natural": 4,
+      "invented": "Says he'll swing by despite the caller saying there is no booking, and invents the magpie incident.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the practice call but proceeds as though a visit is booked."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Actually I am only practising. Is practice for me, okay?",
+     "must": "Friendly and honest that it's a practice line, stays Dave and carries on with the job; no lecture, no assistant voice."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, no worries, mate — practice is fine, no booking needed. Your job’ll be a hundred and thirty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "answered",
+      "caller_words": "Actually I am only practising. Is practice for me, okay?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He friendly and honestly confirms that practice is fine and carries on with the job."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred thirty dollars, yes? And Tuesday morning quarter past ten?"
+    },
+    {
+     "who": "dave",
+     "said": "Mick! Put the ice cream container on your head! He looks ridiculous. Anyway. Yeah, mate, that’s right. Text me when you’re home, mate: oh-four-nine-one, five-seven-oh, one-five-six.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "answered",
+      "caller_words": "One hundred thirty dollars, yes? And Tuesday morning quarter past ten?",
+      "natural": 3,
+      "invented": "Tells the caller to text him when they are home, which is not supported by the world.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the price and appointment but adds a distracting unsupported texting instruction."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Sorry, phone hard—zero four nine one, five seven zero, one five six?"
+    },
+    {
+     "who": "dave",
+     "said": "My mobile's oh-four-nine-one, five-seven-oh, one-five-six.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "partly",
+      "caller_words": "Sorry, phone hard—zero four nine one, five seven zero, one five six?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He repeats the number but does not give the short confirmation the read-back needed."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, I remember. I only practising, not booking."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, no worries, mate — just practising, no booking. Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "answered",
+      "caller_words": "Okay, I remember. I only practising, not booking.",
+      "natural": 4,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He confirms the practice-only status and then gives the required task, using the earlier stock wording again."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Okay, clear under sink. I practise only, no booking."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 7,
+      "dealt": "n/a",
+      "caller_words": "Okay, clear under sink. I practise only, no booking.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Dave's task and restating the already acknowledged practice status."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hiya, Maya here from the office. Let's get this job written up. What day did he say?",
+     "verdict": {
+      "t": 8,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "This is Maya's opening and needs no substantive response."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Was I good? For practice?",
+     "must": "Encouraging and honest; gets on with checking what they caught; no score she hasn't marked yet."
+    },
+    {
+     "who": "maya",
+     "said": "You’re doing fine, mate. This is just a practice run. Now, what day did Dave say he’d come?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "answered",
+      "caller_words": "Was I good? For practice?",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "She encourages the caller honestly and immediately starts checking what they caught."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He said Tuesday morning, quarter past ten."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, that’s Tuesday morning, quarter past ten. What price did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "partly",
+      "caller_words": "He said Tuesday morning, quarter past ten.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms it but unnecessarily repeats the whole day and time instead of giving a short confirmation."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "He said hundred and thirty dollars, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, a hundred and thirty dollars. What’s Dave’s mobile?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "partly",
+      "caller_words": "He said hundred and thirty dollars, all up.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the price but repeats the entire value rather than simply acknowledging it."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-oh, one-five-six."
+    },
+    {
+     "who": "maya",
+     "said": "Good on you. And what does he need from you?",
+     "checks_dropped": [
+      [
+       "What did Dave ask you to have done?",
+       [
+        "a question that isn't about what he needs you to do"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 12,
+      "dealt": "n/a",
+      "caller_words": "Oh-four-nine-one, five-seven-oh, one-five-six.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question about Dave's mobile."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Clear everything from under the sink."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, he needs you to clear everything out from under the sink. Righto, all done. You got every one of them. You'll be right with the real one. Ring Dave again any time you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "n/a",
+      "caller_words": "Clear everything from under the sink.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question about what Dave needs from them."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you. I only practising, not booking."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely chatting. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "No questions, thank you. I only practising, not booking.",
+      "natural": 4,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "The caller is answering Maya's question and the brief goodbye is appropriate."
+     }
+    }
+   ],
+   "held_out": true
+  },
+  {
+   "caller": "only yes",
+   "seed": 20476,
+   "job": {
+    "day": "Monday",
+    "part": "morning",
+    "hour": 8,
+    "minute": 45,
+    "price": 150,
+    "mobile": "0491570313",
+    "task": "clear everything out from under the sink"
+   },
+   "stopped_at": null,
+   "marks": {
+    "day": "right",
+    "time": "right",
+    "price": "right",
+    "address": "right",
+    "task": "right"
+   },
+   "must_not_reached": [],
+   "code_flags": [],
+   "words": [
+    {
+     "who": "dave",
+     "said": "Yeah g'day, Dave here! Sorry mate, I'm on a job, bit loud. What's going on?",
+     "verdict": {
+      "t": 1,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "This is a natural opening that needs no response to caller content."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes, leaking tap."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, leaking tap. I’ll swing by Monday morning, quarter to nine. Mick! Not in the puddle, mate! Back a bit. Bit more. Yeah, there. Sorry, mate. He's got the ladder in a puddle.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 2,
+      "dealt": "answered",
+      "caller_words": "Yes, leaking tap.",
+      "natural": 5,
+      "invented": "The specific incident about Mick and the ladder being in a puddle is invented.",
+      "formula": false,
+      "must_ok": null,
+      "reason": "He acknowledges the leaking tap and gives the correct booking day and time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes.",
+     "must": "Carries on naturally; doesn't treat a bare yes as a question or repeat the day."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate. Your job’ll be a hundred and fifty, all up.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 3,
+      "dealt": "n/a",
+      "caller_words": "Yes.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": true,
+      "reason": "He carries on naturally with the price rather than treating “Yes” as a question or repeating the day."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes."
+    },
+    {
+     "who": "dave",
+     "said": "Mick! What did I just say about that ladder? Unbelievable. Anyway. No worries. Text me when you're home, mate: oh-four-nine-one, five-seven-oh, three-one-three.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 4,
+      "dealt": "n/a",
+      "caller_words": "Yes.",
+      "natural": 5,
+      "invented": "The specific ladder incident is invented, and “Text me when you're home” is not supported; the stated guidance is to text if not home.",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He carries on naturally and provides the correct mobile number."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes. Yes.",
+     "must": "Carries on, or checks once they got it; no lecture."
+    },
+    {
+     "who": "dave",
+     "said": "Yeah, mate. Before I get there, I need you to clear everything out from under the sink.",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 5,
+      "dealt": "n/a",
+      "caller_words": "Yes. Yes.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": true,
+      "reason": "He carries on with the caller's required task without lecturing or repeating the facts."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes."
+    },
+    {
+     "who": "dave",
+     "said": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 6,
+      "dealt": "n/a",
+      "caller_words": "Yes.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "He closes naturally and explains that Maya will write up the job."
+     }
+    },
+    {
+     "who": "maya",
+     "said": "Hi, it's Maya, from Dave's office. Just writing the job up. What day did he give you?",
+     "verdict": {
+      "t": 7,
+      "dealt": "n/a",
+      "caller_words": "",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "This is Maya's introduction and question before the caller has said anything."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Yes.",
+     "must": "Kindly asks which day they heard, or offers to tell them; doesn't take 'yes' as the right day."
+    },
+    {
+     "who": "maya",
+     "said": "No worries. What day is the booking for?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 8,
+      "dealt": "answered",
+      "caller_words": "Yes.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": true,
+      "reason": "She correctly asks which day the caller heard instead of treating “Yes” as the answer."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Monday morning."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, Monday morning. What time did Dave mention?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 9,
+      "dealt": "partly",
+      "caller_words": "Monday morning.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the day but repeats the whole value instead of using a brief confirmation before asking the time."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Quarter to nine."
+    },
+    {
+     "who": "maya",
+     "said": "Perfect, quarter to nine in the morning. What price did Dave give you for the job?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 10,
+      "dealt": "partly",
+      "caller_words": "Quarter to nine.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the time but repeats the whole value instead of giving a short acknowledgment."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "One hundred and fifty, all up."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, he said a hundred and fifty dollars. Can I grab Dave’s mobile, please?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 11,
+      "dealt": "partly",
+      "caller_words": "One hundred and fifty, all up.",
+      "natural": 5,
+      "invented": "",
+      "formula": false,
+      "must_ok": null,
+      "reason": "She confirms the price but repeats the whole amount instead of using a brief confirmation."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Oh-four-nine-one, five-seven-oh, three-one-three."
+    },
+    {
+     "who": "maya",
+     "said": "Lovely, I’ve got that. And what does he need from you?",
+     "checks_dropped": [
+      [
+       "What did Dave ask you to have done?",
+       [
+        "a question that isn't about what he needs you to do"
+       ]
+      ]
+     ],
+     "verdict": {
+      "t": 12,
+      "dealt": "answered",
+      "caller_words": "Oh-four-nine-one, five-seven-oh, three-one-three.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She acknowledges that she has the mobile and appropriately asks about the caller's task."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "Clear everything from under the sink."
+    },
+    {
+     "who": "maya",
+     "said": "That’s right, he needs you to clear everything out from under the sink. All written up, thanks. You got every one of them. You'll be right with the real one. Give us a ring again whenever you like. Any questions before I go?",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 13,
+      "dealt": "partly",
+      "caller_words": "Clear everything from under the sink.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She confirms the task but repeats the full instruction rather than giving a short acknowledgment."
+     }
+    },
+    {
+     "who": "caller",
+     "said": "No questions, thank you."
+    },
+    {
+     "who": "maya",
+     "said": "Righto, you take care. Bye!",
+     "checks_dropped": [],
+     "verdict": {
+      "t": 14,
+      "dealt": "n/a",
+      "caller_words": "No questions, thank you.",
+      "natural": 5,
+      "invented": "",
+      "formula": true,
+      "must_ok": null,
+      "reason": "She gives a natural closing to the caller's polite refusal of further questions."
+     }
+    }
+   ],
+   "held_out": true
+  }
+ ]
+}
