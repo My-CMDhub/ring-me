@@ -7,7 +7,7 @@ bench's job (scripts/bench.py), once the account has credit.
 import asyncio
 
 from line.dave import AI, THATS_IT, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, clean
-from line.free_dave import FreeDave
+from line.free_dave import NOT_QUITE, FreeDave
 from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
 from tests.test_dave import Script, Slots, talk
@@ -461,9 +461,9 @@ def test_still_thinking_or_needing_to_check_gets_no_push():
 
 
 def test_cant_follow_and_what_it_means_get_their_own_lines_on_the_card():
-    d = told_day_time("{TIME} means {CLOCK}.")
-    words, lines = said(d, "You're talking way too fast, I can't follow.")    # code now: the last point again, slowly (round 4)
-    assert "Wednesday" in words and lines[-1].speed == PLAIN_SPEED and len(d.model.asked) == 1
+    d = told_day_time("[heard: pace] Sorry, mate, I'll slow down.", "{TIME} means {CLOCK}.")
+    words, lines = said(d, "You're talking way too fast, I can't follow.")    # the model's header says pace: code repeats, slowly
+    assert "Wednesday" in words and lines[-1].speed == PLAIN_SPEED and "slow down" not in words
     said(d, "I can't follow you, mate.")
     assert "couldn't follow" in card(d)
     said(d, "Wednesday, quarter past seven means?")
@@ -836,3 +836,72 @@ def test_a_long_read_back_of_values_reads_each_value_on_its_own():
     d.said = {"day", "time", "price", "address"}
     right, wrong = d._read_back_of("Tuesday quarter past seven two hundred sixty dollar and number oh four nine one five seven two five four two, all good?")
     assert right == {"day", "time", "price", "address"} and wrong == set()
+
+
+# Round 5: the model says what it heard in a header; code checks the values and acts on it
+
+def test_the_header_is_read_and_never_spoken():
+    from line.slots import parse_heard
+    h = parse_heard("[heard: reads_back, asks_fact | said_day=Tuesday; said_price=260; fact=mobile; part=next]")
+    assert h.present and h.kinds == {"reads_back", "asks_fact"} and h.values == {"said_day": "Tuesday", "said_price": "260", "fact": "mobile", "part": "next"}
+    d = told_day_time("[heard: chat] Ha, flat out, mate.")
+    words, _ = said(d, "Busy day?")
+    assert words == "Ha, flat out, mate." and d.heard_now.kinds == {"chat"}
+
+
+def test_code_judges_the_values_read_back_and_the_models_own_yes_is_dropped():
+    d = told_day_time("[heard: reads_back | said_day=Wednesday; said_time=quarter past seven] Yeah, that's right, mate. Anything else?")
+    _, lines = said(d, "So Wednesday, quarter past seven?")
+    assert lines[0].text in THATS_IT and [l.text for l in lines[1:]] == ["Anything else?"]
+    d = told_day_time("Too easy. It's {PRICE}.", "[heard: reads_back | said_price=two hundred and fifty] Yep, spot on.")
+    said(d, "Okay.")
+    words, lines = said(d, "Two hundred and fifty, yeah?")
+    assert lines[0].text in NOT_QUITE and "two hundred and sixty" in words.lower() and "spot on" not in words.lower()
+
+
+def test_a_right_value_the_model_misjudges_is_still_right_by_code():
+    d = told_day_time("[heard: reads_back | said_day=Wednesday] Nah, mate, it's not.")
+    _, lines = said(d, "Wednesday?")
+    assert lines[0].text in THATS_IT and "not" not in " ".join(l.text for l in lines[1:]).lower()
+
+
+def test_a_goodbye_the_header_hears_ends_his_part_and_one_taken_back_does_not():
+    d = told_day_time("[heard: closing] Righto, take care.")
+    said(d, "Okay then, you take care, mate.")
+    assert d._leaving or d.over
+    d = told_day_time("[heard: closing_reversed, asks_fact | fact=price] It's {PRICE}, mate.")
+    words, _ = said(d, "Bye... oh wait, sorry, how much was it?")
+    assert "two hundred and sixty" in words and not d.over
+
+
+def test_today_urgent_is_a_request_from_the_header_and_maya_hears_it():
+    from line.app import make_cast
+    _, d, m = make_cast(JOB, Slots(JOB, "[heard: request_change | want_day=today] Today? Can't do it from the site, mate. Maya can see what works."), 2, None)
+    d.heard(d.opening()[0].text, False)
+    d.problem, d.said = "leak", {"day", "time"}
+    words, _ = said(d, "Today, please, it's urgent.")
+    assert d.request == {"ASKED_DAY": "today"} and m.request == {"ASKED_DAY": "today"} and "Today?" in words
+
+
+def test_dictation_a_group_at_a_time_from_the_header():
+    d = told_day_time("Too easy. My mobile's {MOBILE}.", "[heard: asks_fact | fact=mobile; part=next] x", "[heard: asks_fact | fact=mobile; part=next] x",
+                      "[heard: reads_back | said_mobile=5] Yep.")
+    said(d, "Okay.")
+    assert said(d, "Okay, first part?")[0] == "Oh, four, nine, one."
+    assert said(d, "Okay, next one?")[0] == "Five, seven, oh."
+    assert said(d, "Five?")[1][0].text in THATS_IT
+
+
+def test_without_a_header_the_old_sensors_still_work():
+    d = told_day_time("Maya'll ring you about {ASKED_DAY}, mate.")
+    said(d, "Can you do Thursday instead?")
+    assert d.request == {"ASKED_DAY": "Thursday"} and not d.heard_now.present
+
+
+def test_maya_stays_for_a_goodbye_taken_back():
+    m = maya()
+    m._ended = True
+    m.marks = dict.fromkeys(FACTS, "right")
+    m.model.replies.append("[heard: closing_reversed, question_not_in_world] Of course, what is it?")
+    words, _ = maya_said(m, "Bye. Oh, sorry, I forgot something.")
+    assert "Bye" not in words and not m.over

@@ -954,6 +954,9 @@ async def sentences(pieces):
     """The model's words as whole sentences, so the first can be spoken while the rest is being written."""
     waiting, shortest = "", 6                                   # a quick "Yeah, no worries." buys time for the rest
     async for piece in pieces:
+        if not isinstance(piece, str):                          # what the model understood (line/slots.py Heard): passed straight on
+            yield piece
+            continue
         waiting += piece
         while m := re.match(rf"(.{{{shortest},}}?[.!?]+[\"”')]*)\s+", waiting, re.S):
             if clean(m[1]):

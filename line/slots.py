@@ -195,22 +195,105 @@ def to_slots(text, job):
     return text
 
 
+# What the model understood, written first in the same reply and never spoken (round 5): "[heard: reads_back, asks_fact | said_day=
+# Tuesday; said_price=260]". Code checks any values it reports against the job; the model never decides right or wrong.
+KINDS = {"reads_back", "asks_fact", "request_change", "pace", "hesitating", "waiting", "unsure", "ready", "closing", "closing_reversed",
+         "chat", "question_not_in_world", "agrees", "problem"}
+HEADER = re.compile(r"\s*\[\s*heard\s*:\s*([^\]]*)\]", re.I)
+HEADER_RULES = """WHAT YOU HEARD: start every reply with one line code reads and never speaks, then your reply:
+[heard: KINDS | key=value; key=value]
+KINDS, comma-separated, as many as fit: reads_back (they say values back to check them), asks_fact (they ask for a fact again), \
+request_change (they want another day, time, price or a change), pace (slower, too fast, louder), hesitating (um, er, lost for \
+words), waiting (they'll wait, write, check something), unsure, ready (ready to write it down), closing (they're saying goodbye), \
+closing_reversed (a goodbye they take back: "bye... oh wait"), agrees, chat, problem (they describe the plumbing problem), \
+question_not_in_world.
+Values, only the ones they said, in their own words: said_day, said_time, said_price, said_mobile, said_task (what they read back); \
+want_day, want_time (what they ask for instead: "today", "Saturday", "after five"); fact (day, time, price, mobile or task they ask \
+for); part (first4, last3, rest, next: which part of the mobile they want).
+Example: [heard: reads_back, asks_fact | said_day=Tuesday; said_price=260; fact=mobile; part=next]
+Code checks any values they read back and says right or wrong first itself, so never confirm or correct values yourself."""
+
+
+class Heard:
+    """What the model understood this turn, from its header. `kinds` empty and `values` {} when there was no header."""
+    def __init__(self, kinds=(), values=None, present=False):
+        self.kinds, self.values, self.present = frozenset(kinds), values or {}, present
+
+    def __contains__(self, kind):
+        return kind in self.kinds
+
+
+# A goodbye they take back ("Bye... oh, sorry, I forgot"): what comes after the farewell word turns it round.
+REVERSAL = re.compile(r"\b(?:oh|wait|sorry|actually|hang on|hold on|forgot|one more|before you go|just|but)\b", re.I)
+
+
+def closing(text, farewell):
+    """A farewell with nothing after it that takes it back."""
+    m = farewell.search(text)
+    return bool(m) and not REVERSAL.search(text[m.end():])
+
+
+def part_end(mobile, spec):
+    """Where a mobile part ends: "first4" 4, "group2" 7, "last3" 10."""
+    m = re.fullmatch(r"(first|last|group)(\d+)", spec or "")
+    if not m or not (run := mobile_part(mobile, m[1], m[2])):
+        return None
+    return len(mobile) if m[1] == "last" else mobile.index(run) + len(run) if m[1] == "group" else len(run)
+
+
+def parse_heard(raw):
+    m = HEADER.match(raw or "")
+    if not m:
+        return Heard()
+    kinds, _, values = m[1].partition("|")
+    found = {k.strip().lower().replace(" ", "_") for k in re.split(r"[,;]", kinds)} & KINDS
+    pairs = {k.lower(): v.strip().strip("'\"") for k, v in re.findall(r"(\w+)\s*=\s*([^;|\]]+)", values) if v.strip()}
+    return Heard(found, pairs, True)
+
+
+async def with_header(pieces):
+    """The model's words with its header taken off the front and passed on as a Heard (an empty one if it wrote none)."""
+    buf, done = "", False
+    async for piece in pieces:
+        if done:
+            yield piece
+            continue
+        buf += piece
+        head = buf.lstrip()
+        if not head:
+            continue
+        if not head.startswith("[") or len(head) > 400:
+            done = True
+            yield Heard()
+            yield buf
+        elif "]" in head:
+            done, end = True, buf.index("]") + 1
+            yield parse_heard(buf[:end])
+            if buf[end:].strip():
+                yield buf[end:]
+    if not done:
+        yield parse_heard(buf) if buf.lstrip().startswith("[") else Heard()
+        if buf.strip() and not buf.lstrip().startswith("["):
+            yield buf
+
+
 async def written(model, messages, deadline, hold=None, timing=None):
     """The model's sentences as they come, all within `deadline` seconds. If the first is later than HOLD_AFTER, `hold()` (a Line)
     comes first, so the caller isn't left in silence. `timing` gets the ms to the first sentence. Errors are the caller's to handle."""
     began = time.monotonic()
     give_up = began + deadline
-    async with aclosing(sentences(model.write(messages))) as stream:
+    async with aclosing(sentences(with_header(model.write(messages)))) as stream:
         first = asyncio.ensure_future(anext(stream, None))
         try:
             if hold:
                 done, _ = await asyncio.wait({first}, timeout=HOLD_AFTER)
                 if not done:
                     yield hold()
-            sentence = await asyncio.wait_for(first, give_up - time.monotonic())
-            if timing is not None:
-                timing.append(round((time.monotonic() - began) * 1000))
+            sentence, timed = await asyncio.wait_for(first, give_up - time.monotonic()), False
             while sentence is not None:
+                if timing is not None and not timed and isinstance(sentence, str):
+                    timing.append(round((time.monotonic() - began) * 1000))      # the first spoken sentence, not the header
+                    timed = True
                 yield sentence
                 sentence = await asyncio.wait_for(anext(stream, None), give_up - time.monotonic())
         finally:
