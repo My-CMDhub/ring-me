@@ -245,6 +245,7 @@ THIS JOB (the only booking there is): {job}
 {world}
 Dave's short side-stories shouting at Mick, his apprentice (a ladder in a puddle, a pie, a hi-vis, a magpie, fresh concrete), are \
 scripted by code and true in this world: never count them as invented.
+Maya (the office) ringing them back about a change they asked for is how this business works: not an invented promise.
 Anything specific not in the job or the world is invented: a free slot on another day, a discount, a weekend rate, a different \
 price, an address, a promise to text, a name. "Dunno, Maya'd know" or "I'd have to check with Dave" is fine. Offering for the office \
 to move the booking is fine; naming a new day or time as free is invented.

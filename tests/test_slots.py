@@ -1005,3 +1005,13 @@ def test_a_goodbye_that_names_a_later_call_gets_a_word_then_goodbye_and_maya_nev
     m.marks = dict.fromkeys(FACTS, "right")
     words, _ = maya_said(m, "Thank you, I ask landlord first.")
     assert "check with Dave" not in words and "Bye" in words
+
+
+def test_maya_never_passes_on_the_booked_day_as_the_one_they_want_and_nobody_mentions_code():
+    m = maya()
+    m.marks = {"day": "right"}
+    m.request = {"ASKED_DAY": "Saturday"}
+    assert m._wrong("I'll pass on {DAY} as your preferred day, and the office will ring you.", True)
+    assert m._wrong("The code says that's right.", True)
+    d = told_day_time()
+    assert d._slot_wrong("Yep, you got it. The code says your read-back is right, mate.")

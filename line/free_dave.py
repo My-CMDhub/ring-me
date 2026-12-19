@@ -59,7 +59,7 @@ YES = re.compile(r"^\W*(?:yeah|yep|yes|yup|sure|righto|ok|okay|no worries|too ea
                  r"|\b(?:i can do (?:that|it)|that's (?:right|it|correct|fine|good)|spot on|sounds good|no (?:problem|dramas))\b")
 FOR_THEM = re.compile(r"\bi'll (?:turn|shut|clear|move|put|leave|unlock|open)\b(?! (?:it|that|this|the booking) (?:with|there|as|at)| you\b)|\bi can do (?:that|it)\b")       # run 4, call 15
 NO = re.compile(r"^\W*(?:yeah,? nah|nah|nope|no)\b(?!\W*(?:no )?(?:worr?(?:y|ies)|dramas?|problems?|rush|stress)\b)")      # call 37: to a right read-back
-CARD = re.compile(r"\bcard\b|\bfor them to\b|\bdue now\b|\b(?:day|time|price|mobile|job):")      # the card's words, said as they are
+CARD = re.compile(r"\bcode\b|\bcard\b|\bfor them to\b|\bdue now\b|\b(?:day|time|price|mobile|job):")      # the card's words, said as they are
 NOT_DAVE = re.compile(r"\b(?:chatgpt|openai|language model|ai assistant|i am (?:real|human))\b|\bi'm real\b(?=\W*(?:$|mate\b|person\b|human\b))")
 # Wanting the booking changed: Dave may say Maya will ring them back about it.
 CHANGE = re.compile(r"\b(?:busy|another|different|other|earlier|later|sooner|cheaper|discount|change|move|weekends?|reschedul\w*|"

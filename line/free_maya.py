@@ -672,6 +672,9 @@ class FreeMaya(Maya):
         bad = unslotted(slotted, self.job) + misused(slotted)
         filled, _, _, wrong_slots = fill(slotted, self.job, "maya", parts=False, asked=dict.fromkeys(self.request, "that"))
         bad += asked_misused(slotted) + promises(slotted)
+        if self.request and "{DAY}" in slotted and re.search(r"\b(?:pass|note|prefer|request|instead|change)", slotted, re.I):
+            bad.append("the booked day passed on as the one they want")     # bench round6a: "I'll pass on Wednesday as your preferred day"
+        bad += re.findall(r"\bcode\b", slotted.lower())          # the card's word, never hers
         if self.request and ALL_SORTED.search(slotted):
             bad.append("all sorted, while their change request is still open")
         sentence = true_to_world(passed_on(filled, self._asked))       # "I'll note that you'd prefer Saturday"                        # "about an hour", "card or bank transfer": the world's
