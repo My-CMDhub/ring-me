@@ -10,7 +10,8 @@ from pathlib import Path
 
 LIMIT = 3.00                        # US dollars, in total, over the life of the file
 # A token in and out, ignoring the cheaper cached rate. OpenAI's pricing page, read 20 Dec 2026. A model not here can't be metered.
-MODEL_PRICES = {"gpt-5.6-luna": (0.20e-6, 1.20e-6), "gpt-6-luna": (0.10e-6, 0.50e-6)}
+MODEL_PRICES = {"gpt-5.6-luna": (0.20e-6, 1.20e-6), "gpt-6-luna": (0.10e-6, 0.50e-6),
+                "gpt-6-sol": (2.00e-6, 10.00e-6)}   # OpenAI pricing page, read 20 Dec 2026
 MODEL_IN, MODEL_OUT = MODEL_PRICES["gpt-5.6-luna"]                  # the default, and the bench judge's
 VOICE = 65e-6                       # Cartesia, a character: the Pro plan's overage rate
 SPEECH = 2 * 0.0077 / 60            # Deepgram Flux, a second: doubled, as the price of opting out of training isn't published
