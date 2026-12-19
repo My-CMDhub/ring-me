@@ -7,7 +7,7 @@ bench's job (scripts/bench.py), once the account has credit.
 import asyncio
 
 from line.dave import AI, THATS_IT, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, clean
-from line.free_dave import NOT_QUITE, FreeDave
+from line.free_dave import ACKS_BEFORE_GOING, NOT_QUITE, FreeDave
 from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
 from tests.test_dave import Script, Slots, talk
@@ -943,3 +943,65 @@ def test_maya_does_not_take_a_request_with_please_as_a_goodbye():
     m.model.replies.append("[heard: closing] I'll pass that on to the office, and they'll ring you.")
     words, _ = maya_said(m, "No, that's all. Please ring me about the price.")
     assert "pass that on" in words
+
+
+# Round 6 (second sealed set on round 5, read by hand: our fallback and guard)
+
+def test_when_every_line_fails_a_question_about_their_booking_gets_the_fact_never_check_with_dave():
+    d = told_day_time("[heard: asks_fact | fact=time] It's half past four, mate.", "Still half past four.")
+    words, _ = said(d, "Is quarter past seven morning or afternoon?")
+    assert "quarter past seven" in words.lower() and "morning" in words.lower() and "Maya" not in words and "Dunno" not in words
+    d = told_day_time("Ooh, it's Friday.", "Friday, mate.")
+    words, _ = said(d, "What day you said?")
+    assert "Wednesday" in words and len(words.split()) > 1
+
+
+def test_maya_after_the_sheet_answers_a_question_about_their_booking_from_code_if_the_model_fails():
+    m = maya("[heard: asks_fact | fact=time] It's half past four.", "Half past four.")
+    m._ended = True
+    m.marks = dict.fromkeys(FACTS, "right")
+    words, _ = maya_said(m, "Is quarter past seven morning or afternoon?")
+    assert "quarter past seven" in words.lower() and "check with Dave" not in words
+
+
+def test_part_of_day_with_the_time_is_said():
+    d = told_day_time("[heard: asks_fact | fact=time] Quarter past seven's in the morning, mate.")
+    words, _ = said(d, "Is quarter past seven morning or afternoon?")
+    assert words == "Quarter past seven's in the morning, mate." and d.checks[-1] == {"rewritten": 0, "dropped": 0}
+
+
+def test_one_yes_then_the_rest_of_their_turn():
+    d = told_day_time("Too easy. It's {PRICE}.", "[heard: reads_back, question_not_in_world | said_price=260] Yep, that's the one. "
+                      "That price is right, mate. You pay by card or bank transfer after the job.")
+    said(d, "Okay.")
+    words, lines = said(d, "Two sixty, yes? And I pay how?")
+    assert lines[0].text in THATS_IT and "price is right" not in words and words.endswith("after the job.")
+
+
+def test_a_second_job_is_never_promised():
+    d = told_day_time()
+    for promise in ("Yeah, I can sort that as well.", "Yeah, both.", "I'll do both, mate.", "Yeah, I can fix that too."):
+        assert d._slot_wrong(promise), promise
+    from line.world import WORLD
+    assert "second job" in WORLD and "quoted on the day" in WORLD
+
+
+def test_spell_it_is_his_mobile_a_digit_at_a_time_and_next_carries_on_from_what_he_gave():
+    d = told_day_time("Too easy. My mobile's {MOBILE_PART:first4}, then the rest.", "[heard: asks_fact | part=next] x",
+                      "[heard: asks_fact | fact=mobile; part=spell] x")
+    d.said |= {"address"}
+    said(d, "Okay, the first bit of your number?")
+    assert said(d, "Okay, next one?")[0] == "Five, seven, oh."           # carries on after the first four, never from the start
+    words, lines = said(d, "Can you spell it?")
+    assert len(lines[-1].pieces) == 10
+
+
+def test_a_goodbye_that_names_a_later_call_gets_a_word_then_goodbye_and_maya_never_checks_with_dave():
+    d = told_day_time("[heard: closing, waiting] x")
+    words, _ = said(d, "Thank you, I wait Maya call today.")
+    assert d.over and words.startswith(ACKS_BEFORE_GOING)
+    m = maya("I'd have to check with Dave.")
+    m._ended = True
+    m.marks = dict.fromkeys(FACTS, "right")
+    words, _ = maya_said(m, "Thank you, I ask landlord first.")
+    assert "check with Dave" not in words and "Bye" in words

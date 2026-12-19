@@ -75,11 +75,16 @@ TIME_LIKE = re.compile(r"(?:(?:after|before|around|about|by|at|early|late|in the
 SAID = {"day": "said_day", "time": "said_time", "price": "said_price", "address": "said_mobile", "task": "said_task"}
 DAY_NAMES = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
 HELD = "a new fact while they're asking for a change or thinking"
+ACKS_BEFORE_GOING = ("No worries, mate.", "Righto, too easy.", "Good stuff, mate.", "Sweet, mate.")
+FACT_NAMED = {"day": "day", "time": "time", "morning": "time", "afternoon": "time", "price": "price", "cost": "price", "mobile": "address",
+              "number": "address", "phone": "address", "task": "task"}
 NOT_QUITE = ("Not quite, mate.", "Nah, not quite.", "Close, mate, but no.", "Nah, mate.")
 # The model's own "yeah, that's right" or "nah" after code's verdict: dropped, the rest of its sentence kept
 VERDICT_LEAD = re.compile(r"^\W*(?:(?:yeah|yep|yes|yup|nah|nope|no|right|righto|correct|spot on|that's (?:right|it|correct|the one)|"
                           r"you(?:'ve)? got it|not quite|close|mate)\b[\s,.!—–-]*)+", re.I)
-JUDGING = re.compile(r"^\W*(?:it's|it is|that's|that is|you're|you are)\s+(?:not|wrong|right|correct|spot on|it)\b", re.I)
+JUDGING = re.compile(r"^\W*(?:it's|it is|that's|that is|you're|you are)\s+(?:not|wrong|right|correct|spot on|it)\b"
+                     r"|^\W*(?:the |that |your )?(?:price|day|time|mobile|number|task|booking)(?:'s| is| are)\s+(?:all )?(?:right|correct|spot on|"
+                     r"wrong|not right|good|the one)\b", re.I)
 AI_AGAIN = re.compile(r"\bAI\b|\b(?:an? )?(?:ai )?character\b|\bpractice (?:line|call)\b|\bnot a real\b", re.I)
 UNSURE = re.compile(r"\b(?:not sure|wait|hang on|hold on|one (?:sec|second|moment)|let me (?:check|think|see|write|find|get|grab)|"
                     r"actually|calendar|diary|i don't know|thinking|maybe|need (?:to )?check|check first)\b")
@@ -295,6 +300,8 @@ class FreeDave(Dave):
         self._open = bool(k & {"asks_fact", "question_not_in_world", "request_change"})
         self._hold = bool(k & {"request_change", "hesitating", "waiting", "unsure"}) and "asks_fact" not in k
         lines = []
+        if "reads_back" not in k:                               # not a read-back, whatever the sensors made of their numbers
+            self._right_now, self._wrong_now, self._wrong_from_them, self._right_from_them = set(), set(), False, False
         theirs = {x.lower() for x in self.request.values()}
         said = {f: v[key] for f, key in SAID.items() if key in v and v[key].lower() not in theirs}   # their own request said back isn't a read-back
         if said and "reads_back" in k and "request_change" not in k:
@@ -306,13 +313,17 @@ class FreeDave(Dave):
                 else [self._yes()] if right else []
             self._fixes += bool(wrong)
             self._verdict = bool(lines)
-        if "closing" in k and "closing_reversed" not in k:
-            return lines + ([Line(self._pick(REST_TO_MAYA))] if unsaid else []) + [self._goodbye()], True
+        if "closing" in k and "closing_reversed" not in k:     # "I wait Maya call today": a word for it, then goodbye
+            ack = [] if lines else [Line(self._pick(ACKS_BEFORE_GOING))]
+            return lines + ack + ([Line(self._pick(REST_TO_MAYA))] if unsaid else []) + [self._goodbye()], True
         point = [l for l in self._last if facts_in(l.text, self.job)]
         if "pace" in k and point and not said:
             self._repeating = True
             return [Line(l.text, PLAIN_SPEED) for l in point], True
-        if "asks_fact" in k and v.get("fact", "").startswith("mobile") and v.get("part") == "next" and "address" in self.said:
+        part, about_mobile = v.get("part", "").lower(), v.get("fact", "").lower().startswith("mobile") or "{MOBILE" in str(self._last)
+        if "asks_fact" in k and about_mobile and part in ("spell", "all", "digits", "slowly", "one by one") and "address" in self.said:
+            return lines + [self._digits()], True                # "spell it": his mobile a digit at a time
+        if "asks_fact" in k and (about_mobile or self._dictated) and part == "next" and "address" in self.said:
             start = next((a for a, b in GROUPS if a >= self._dictated), None)
             if start is not None:                               # dictation, a group at a time: the group after the last one he gave
                 end = next(b for a, b in GROUPS if a == start)
@@ -368,6 +379,10 @@ class FreeDave(Dave):
         exact = None if wrong or self._asked_now or CHANGE.search(asked) else asked_for(asked, self.said, self.job)   # the router, fallback only
         if isinstance(exact, list) and set(exact) <= self.said:
             return [self._plainly(f, PLAIN_SPEED) for f in exact]
+        about = [FACT_NAMED[name] for name in re.findall(r"[a-z]+", self.heard_now.values.get("fact", "").lower()) if name in FACT_NAMED] \
+            or ([f for f in FACTS if f in _mentioned_or_task(asked) & self.said] if self._open and not (self._asked_now or self._hold) else [])
+        if about:                                               # their own booking: the fact, plainly, never "Maya'd know" (sealed set 2)
+            return [self._plainly(f, PLAIN_SPEED) for f in FACTS if f in about]
         if made_something_up and self._open:
             self._dont_knows += 1
             return [Line(self._pick(DONT_KNOW, self._dont_knows - 1))]
@@ -412,6 +427,8 @@ class FreeDave(Dave):
 
     def _as_line(self, sentence):
         filled, facts, parts, _ = fill(sentence, self.job, mobile=self._mobile_words(), asked=self.request)
+        ends = [part_end(self.job.mobile, f"{m[2]}{m[3]}") for m in SLOT.finditer(sentence) if m[1].upper() == "MOBILE_PART" and m[2]]
+        self._dictated = max([self._dictated] + [e for e in ends if e])     # how far into his mobile he's got, for "next one"
         by_digit = "address" in facts and self._mobile_words()
         self._number_asks += "address" in facts and "address" in self.said
         if parts:                                               # "the last three": a digit at a time, room for a "yep" between

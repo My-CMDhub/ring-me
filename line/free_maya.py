@@ -122,6 +122,7 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
 WANTS_CHANGE = re.compile(r"\b(?:move|change|another|instead|no good|doesn't suit|don't suit|prefer|cheaper|earlier|later|"
                           r"reschedul\w*|can't do|cannot)\b")
+THANKS_LATER = re.compile(r"\b(?:thanks?|thank you|cheers)\b[^?]*\bi(?:'ll| will)? (?:wait|ask|check|talk|speak|call|ring)\b")
 STILL_ASKING = re.compile(r"\?|\bplease\b|\b(?:ring|call|text) me\b|\bcan you\b|\bcould you\b")
 ALL_SORTED = re.compile(r"\ball (?:sorted|set|booked|done|good to go)\b|\bsorted, then\b", re.I)
 CHANGE_QUESTION = re.compile(r"\b(?:suit|instead|prefer|rather|work better|another day)\b")
@@ -366,6 +367,7 @@ class FreeMaya(Maya):
             return
         short = len(re.findall(r"[a-z']+", low)) <= 4             # "No, thank you. Saturday morning, please." isn't a goodbye
         if not QUESTION.search(low) and (closing(low, LEAVING) and not WANTS_CHANGE.search(low) or short and closing(low, BYE)
+                                         or THANKS_LATER.search(low)
                                          or DONE_NOW.fullmatch(low)) \
                 or not self._can_stay():
             yield self._bye()
@@ -512,7 +514,7 @@ class FreeMaya(Maya):
     async def _from_model(self, text, must, notes, flustered, result, just):
         self._card_now = self._card(notes, must)
         praise = all(self.marks[f] == "right" for f in just) and not self._complaint
-        self._said_now, turn = [], {"rewritten": 0, "dropped": 0}
+        self._said_now, turn, self.heard_now = [], {"rewritten": 0, "dropped": 0}, Heard()
         self.checks.append(turn)
         history = [{"role": m["role"], "content": to_slots(m["content"], self.job) if m["role"] == "assistant" else m["content"]}
                    for m in self.history[-6:]]
@@ -573,6 +575,15 @@ class FreeMaya(Maya):
                 yield Line(sentence, DIGIT_SPEED if self._one_at_a_time(sentence) else PLAIN_SPEED if "address" in said or again else None)
         except Exception as e:
             log.warning("model failed: %s", type(e).__name__)
+        about = [f for f in FACTS if f in self.marks and (re.search(ABOUT[f], text.lower()) or
+                 f == {"mobile": "address"}.get(self.heard_now.values.get("fact", "").lower(), self.heard_now.values.get("fact", "").lower()))]
+        if not spoken and self._ended and about:                # their own booking: the fact, slowly, never "check with Dave" (sealed set 2)
+            for f in about[:2]:
+                yield Line(tell(self.job, f, slowly=True), PLAIN_SPEED)
+            return
+        if not spoken and self._ended and (BYE.search(text.lower()) or LEAVING.search(text.lower())):
+            yield self._bye()                                   # thanks and a later call: a goodbye, not "I'd have to check"
+            return
         if not spoken and self._ended:                          # nothing true to say: she doesn't know, so she says so
             self._dont_knows += 1
             yield Line(DONT_KNOW[(self._n + self._dont_knows - 1) % len(DONT_KNOW)])

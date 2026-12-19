@@ -110,3 +110,10 @@ def test_the_call_ends_at_the_help_lines_go_as_the_live_call_does():
     call = asyncio.run(one_call("smells gas", "You smell gas.", [], Danger()))
     replies = [w["said"] for w in call["words"] if w["who"] != "caller"]
     assert replies[-1] == GO.text and sum(r == GO.text for r in replies) == 1 and call["stopped_at"] == "the help line's go"
+
+
+def test_the_summary_counts_how_often_the_header_arrived():
+    words = [{"who": "dave", "said": "a", "checks": {}, "header": True, "verdict": {"dealt": "n/a"}},
+             {"who": "dave", "said": "b", "checks": {}, "header": False, "verdict": {"dealt": "n/a"}}, {"who": "dave", "said": "c"}]
+    s = summary([{"caller": "x", "words": words, "code_flags": [], "must_not_reached": []}])
+    assert s["header_arrived"] == {"model_turns": 2, "with_header": 1}

@@ -167,6 +167,8 @@ PROMISE = re.compile(r"\b(?:i'll|i will|i can|we'll|we will|maya'll|maya will|sh
                      r"(?:call|ring|text|phone|email|message|send|visit|pop (?:round|over)|drop by)\b(?!\s+(?:you|ya|maya|the office)\b)"
                      r"|\b(?:i'll|i will|we'll|he'll) (?:text|send|email|message) (?:you|ya)\b"
                      r"|\byou can (?:change|skip|swap|leave out|ignore|forget|do (?:it|that) later|choose)\b"
+                     r"|\bi(?:'ll| will| can| could|'d)? (?:sort|fix|do|look at|handle|take care of|check) (?:that|it|them|those|the \w+)\s+"
+                     r"(?:as well|too|also)\b|\b(?:yeah,? )?both\W*$|\b(?:i'll|i can|i will|we can|we'll) (?:do|fix|sort) both\b"
                      r"|\b(?:the business|we|our insurance|insurance)\s+(?:covers?|deals? with|pays? for|sorts?)\s+(?:it|that|any|the)\b", re.I)
 
 

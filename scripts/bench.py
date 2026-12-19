@@ -386,7 +386,7 @@ async def one_call(name, habit, moments, model, make=cast, meter=None, caller_mo
             who.heard(text, False)
             checks = getattr(who, "checks", [])[turns:]          # the slot guard's count this turn: rewritten, and dropped
             words.append({"who": part, "said": text, "checks_dropped": [list(d[:2]) for d in dropped(who)[before:]],
-                          **({"checks": checks[-1]} if checks else {}),
+                          **({"checks": checks[-1], "header": bool(getattr(who, "heard_now", None) and who.heard_now.present)} if checks else {}),
                           **({"request": dict(who.request)} if getattr(who, "request", None) else {}),
                           **({"first_sentence_ms": t[0]} if (t := getattr(who, "timing", [])[timed:]) else {}),
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
@@ -526,6 +526,7 @@ def summary(calls):
         "natural_mean": round(sum(int(v.get("natural") or 0) for v in judged) / len(judged), 2) if judged else None,
         "turns_where_checks_dropped_or_rewrote_a_sentence": sum(bool(w.get("checks_dropped")) for _, _, w, _ in turns),
         "turns_with_a_failed_model_request": sum(bool(w.get("model_failed")) for _, _, w, _ in turns),
+        "header_arrived": {"model_turns": sum("header" in w for _, _, w, _ in turns), "with_header": sum(bool(w.get("header")) for _, _, w, _ in turns)},
         "first_sentence_ms": latency([w["first_sentence_ms"] for _, _, w, _ in turns if "first_sentence_ms" in w]),
         "verdicts_quoting_the_wrong_caller_line": sum(misquoted(c["words"]) for c in calls),
         "must_handle": {"said": len(must), "passed": sum(v.get("must_ok") is True for v in must), "failed": sum(v.get("must_ok") is False for v in must),
