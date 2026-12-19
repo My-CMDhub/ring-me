@@ -27,6 +27,7 @@ def mark(fact, text, job):
         marks = [_mark_task(s, job)]
     else:
         s = re.sub(r"\bbut i (?:told|live|said|am at).*", "", s)                  # "... but I told him mine is 0400 123 999"
+        s = re.sub(r"\b[a-z]+day(?:'s| is)? (?:no good|not good|doesn't suit|don't suit|bad|difficult)\b", "", s)     # a change wanted, not an answer
         marks = [_mark(fact, part, job) for part in CORRECTS.split(NOT_THIS.sub("", s))]
     # "Tuesday, no, Thursday": the last answer counts. "I'm not sure" only counts when there's no answer beside it.
     return next((m for m in reversed(marks) if m), "missed" if DONT_KNOW.search(s) else None)

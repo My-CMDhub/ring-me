@@ -94,7 +94,7 @@ def slots_in(text):
 def unslotted(text, job):
     """A fact of this job written out instead of as its slot. Wrong values are the character's checks' to catch."""
     rest = true_to_world(SLOT.sub(" ", text))
-    found = facts_in(rest, job) | ({"task"} if says_task(rest, job.task) else set())
+    found = facts_in(rest, job)                                 # the task in their own words ("dog out back") is true, so it may be said
     return [f"{NAME[f]} written without its slot" for f in FACT.values() if f in found]
 
 

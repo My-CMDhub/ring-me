@@ -74,7 +74,7 @@ def test_a_value_written_without_its_slot_is_caught():
     assert unslotted("I'll swing by Wednesday, mate.", JOB) == ["the day written without its slot"]
     assert unslotted("That's two sixty.", JOB) == ["the price written without its slot"]
     assert unslotted("Just turn the water off at the mains, yeah.", JOB) == []      # the world's advice for a burst, not the task
-    assert unslotted("Water off at the mains before I get there.", JOB) == ["the task written without its slot"]
+    assert unslotted("Water off at the mains before I get there.", JOB) == []        # their task in other words is true (round 2)
     assert unslotted("I'll swing by {DAY}, {TIME}. Twenty years I've done this.", JOB) == []
 
 
@@ -481,3 +481,40 @@ def test_maya_stays_for_a_request_after_her_ending():
     m.model.replies.append("I'll note Saturday doesn't suit and the office will ring you back.")
     words, _ = maya_said(m, "No, thank you. Saturday morning, please.")
     assert "Bye" not in words
+
+
+# Round 2, third pass (results/bench_redesign3.json)
+
+def test_what_the_price_covers_in_other_words_is_the_worlds():
+    d = told_day_time()
+    for line in ("The price covers coming out, the labour and standard parts, all up with nothing added.",
+                 "Parts are included. You can reach me on {MOBILE}.", "Anything extra isn't included in that price.",
+                 "Nah, mate, weekend work's the same price as a weekday, no extra weekend rate.", "All up means nothing extra added.",
+                 "No worries, mate, I'll leave that with Maya.", "I'll leave the booking as it is.", "Yep, water off at the mains before I get there, no worries."):
+        assert d._slot_wrong(to_slots(line, JOB)) == [], line
+
+
+def test_when_every_line_fails_an_exact_question_still_gets_its_fact_from_code():
+    d = told_day_time("Thirty bucks.", "Forty bucks.")
+    d.said |= {"price"}
+    words, _ = said(d, "Sorry, how much was it?")
+    assert "price" in facts_in(words, JOB) and "Maya" not in words
+
+
+def test_a_tell_me_request_is_open_so_no_wrap_up_is_added():
+    d = told_day_time("Last three, {MOBILE_PART:last3}.")
+    d.said = set(FACTS)
+    words, _ = said(d, "Tell me only last three digits.")
+    assert "Anything else" not in words
+
+
+def test_the_card_keeps_their_one_task_as_a_slot_while_it_is_unsaid():
+    d = told_day_time("Yeah, no worries.")
+    said(d, "And the other thing, what I have to do?")
+    assert "Their one thing to do is {TASK}" in card(d)
+
+
+def test_maya_does_not_mark_a_day_they_say_is_no_good_as_their_answer():
+    from line.maya import mark
+    assert mark("day", "Can you move it? Thursday no good for me.", JOB) is None
+    assert mark("day", "Thursday.", JOB) == "wrong"

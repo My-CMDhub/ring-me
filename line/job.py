@@ -96,7 +96,7 @@ LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half
                    r"\b(?:real|actual) (?:person|human|bloke|plumber)\b|\bnot an? (?:ai|robot|bot|machine)\b|\bi'm human\b")
 # Things to do, aimed at the caller or sounding as if they are: one asked which valve to shut after he shouted it at a workmate.
 ORDERS = re.compile(r"\b(?:shut|turn|switch) (?:that|the|it|off)\b|\b(?:ring|call) (?:maya|the office)\b|\bgive (?:maya|the office)\b.*\b(?:ring|call)\b|"
-                    r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|"
+                    r"\bmake sure\b|\bdon't forget\b|(?<!i'll )(?<!we'll )\bleave (?:the|your|a)\b|\bneed you to\b|"
                     # "if you need to text me" and "you'll need to ring Maya" ask nothing of them on the job (bench run, 19 Dec)
                     r"(?<!\bif )\byou(?:'ll)? (?:need|have|gotta|got) to\b(?! (?:text|ring|call|get hold of|reach) (?:me|him|maya|the office|us)\b)")
 ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"

@@ -33,11 +33,13 @@ water), tell them to hang up and ring emergency services. A burst pipe or a floo
 clear of the power points, and Dave gets there as soon as he can."
 
 _SMALL_PARTS = r"(?:the |your |any |all |little bits like |things like |stuff like )*" \
-               r"(?:call[- ]?outs?|labou?r|(?:standard|small|basic|little) parts|washers?|cartridges?|seals?|o-rings?)"
+               r"(?:call[- ]?outs?|coming out|labou?r|(?:standard|small|basic|little) (?:parts|bits)|washers?|cartridges?|seals?|o-rings?)"
 TRUE = re.compile("|".join([
     r"\b(?:twenty|20) years\b", r"\b(?:two|2) (?:vans|utes)\b", r"\b(?:second|2nd)[- ]year\b", r"\b(?:twelve|12)[- ]months?\b",
     r"\bsix days(?: a week)?\b", r"\b(?:do|work)(?: on)? saturdays\b",
-    r"\b(?:saturdays?|weekends?)(?:'s| is| are)? (?:the )?same (?:price|as (?:a )?weekdays?)\b|\bno (?:weekend|after-hours) (?:rates?|surcharges?)\b",
+    r"\b(?:saturdays?|weekends?)(?:'s| is| are)? (?:the )?same (?:price|as (?:a )?weekdays?)\b|\bno (?:extra )?(?:weekend|after-hours) (?:rates?|surcharges?)\b",
+    r"\b(?:with )?nothing (?:extra |else )?added\b|\b(?:standard )?(?:parts|bits)(?: are| is)? (?:included|covered)\b"
+    r"|\banything (?:extra|bigger|else)(?: is| isn't| is not| not| gets)? (?:included|covered|quoted)\b|\ball up means\b",
     # The words a caller asks about, explained: "arvo means afternoon" on a morning job isn't a wrong time
     r"\barvo(?:'s| is| means)(?: short for)?(?: the)? afternoon\b", r"\b(?:not|never|no|don't work|closed)(?: on)? sundays?\b",
     # How long the job takes, never when he'll arrive ("there in about an hour") and never a rate ("an hour" alone stays caught)
