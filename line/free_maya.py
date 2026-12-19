@@ -20,7 +20,7 @@ from line.dave import DIRECT_AI, IS_HE_REAL, AFTER_A_QUESTION, DIGIT_SPEED, ONE_
 from line.help import help_for
 from line.job import DAYS, FACTS, MEANING, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, meaning, one_by_one, says_task, short, spoken, wrong_claims
 from line.maya import EVERYTHING, SHORT, Maya, mark
-from line.slots import DOWN_AFTER, RULES, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
+from line.slots import DOWN_AFTER, RULES, passed_on, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -117,6 +117,9 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
         "price": "Next time, ask him: sorry, how much was that?", "day": "Next time, ask him straight out what day he's coming.",
         "task": "Next time, ask him: what do you need me to do?"}
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
+WANTS_CHANGE = re.compile(r"\b(?:move|change|another|instead|no good|doesn't suit|don't suit|prefer|cheaper|earlier|later|"
+                          r"reschedul\w*|can't do|cannot)\b")
+CHANGE_QUESTION = re.compile(r"\b(?:suit|instead|prefer|rather|work better|another day)\b")
 AI_TOO = "Yes, I'm an AI character too, love, for practising phone calls."
 HOLDING = ("Mm, okay.", "Right, let me see.", "Okay, so.", "Mm-hm, one sec.")       # her model's first sentence is slow
 ANYTHING_ELSE = ("Anything else before I go?", "Any questions before I go?", "Anything else I can help with?")
@@ -282,7 +285,8 @@ class FreeMaya(Maya):
             theirs = [m["content"] for m in self.history if m["role"] == "user"]
             earlier = next(((t, r) for t in reversed(theirs) if (said := about(fact, t)) and (r := mark(fact, said, self.job))), None)
             (given, result), self._sorry = earlier or (text, None), not earlier
-        self._may_tell = {fact} if result is None else set()   # no answer: she may say it again, and it's marked missed
+        # No answer, and no change wanted: she may say it again, and it's marked missed
+        self._may_tell = {fact} if result is None and not WANTS_CHANGE.search(low) else set()
         if result is None and not self.marks and BYE.search(low):
             return                                              # that was for Dave
         if LEAVING.search(low):                                 # they're going: what they gave counts, the rest is missed, nothing read out
@@ -621,7 +625,7 @@ class FreeMaya(Maya):
         """Why this sentence can't be spoken, or nothing. It's checked with its slots filled, as the caller would hear it."""
         bad = unslotted(slotted, self.job) + misused(slotted)
         filled, _, _, wrong_slots = fill(slotted, self.job, "maya", parts=False)
-        sentence = true_to_world(filled)                        # "about an hour", "card or bank transfer": the world's
+        sentence = true_to_world(passed_on(filled, self._asked))       # "I'll note that you'd prefer Saturday"                        # "about an hour", "card or bank transfer": the world's
         told = self._tells(sentence)
         s, nxt = sentence.lower().replace("’", "'"), next((f for f in FACTS if f not in self.marks and f not in told), None)
         asking = s.rstrip().endswith("?")                      # "What does he need you to do?" is her question, not an order
@@ -634,7 +638,7 @@ class FreeMaya(Maya):
         bad += PROMISES.findall(s) + SCORE.findall(s) + ([] if praise else PRAISE.findall(s)) + made_up(sentence, self._heard())
         if len(s.split()) >= 4 and not asking and not told and _plain(sentence) in self._said:     # a fact asked for again may be the same
             bad.append("the same words as before")
-        if asking and not self._ended:
+        if asking and not self._ended and not CHANGE_QUESTION.search(s):     # "what day would suit you instead?" may be asked
             if not nxt:
                 bad.append("a question after the last one")
             elif not re.search(ASKS_FOR[nxt], s) or nxt == "task" and re.search(r"\bjob\b", s):

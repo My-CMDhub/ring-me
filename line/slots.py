@@ -91,6 +91,21 @@ def slots_in(text):
     return {FACT.get(m[1].upper(), "address") for m in SLOT.finditer(text)}
 
 
+# Passing their request on: "I'll pass Saturday on to Maya" names the day they asked for, and books nothing (bench redesign4).
+PASS_ON = re.compile(r"\b(?:note|noted|pass|passing|tell|ask|request|ring you|call you|office|maya|diary|prefer|suit)\b", re.I)
+COMMIT = re.compile(r"\b(?:i'll (?:come|be there|swing|see you|get there|do (?:it|that))|swing by|see you|booked? (?:you|it)|it's on|i can do)\b", re.I)
+ASKED_FOR = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|\bcheaper\b|\bdiscount\b", re.I)
+
+
+def passed_on(sentence, theirs):
+    """The sentence with the day or "cheaper" they just asked for taken out, when it only passes their request on."""
+    if not PASS_ON.search(sentence) or COMMIT.search(sentence):
+        return sentence
+    for word in {w.lower() for w in ASKED_FOR.findall(theirs or "")}:
+        sentence = re.sub(rf"\b{word}(?:'s)?\b", "that", sentence, flags=re.I)
+    return sentence
+
+
 def unslotted(text, job):
     """A fact of this job written out instead of as its slot. Wrong values are the character's checks' to catch."""
     rest = true_to_world(SLOT.sub(" ", text))
@@ -106,7 +121,8 @@ def to_slots(text, job):
     """A line that went out, with each value put back as its slot: what the model sees of what was said."""
     v, part = values(job), "arvo" if job.part == "afternoon" else job.part
     forms = {"{MOBILE}": [digit_words(job.mobile), spoken(job.mobile)], "{CLOCK}": [v["CLOCK"], v["CLOCK"].replace(" ", "-")],
-             "{TIME}": [f"{short(job, 'time')}{comma} in the {p}" for comma in ("", ",") for p in (job.part, part)] + [short(job, "time")],
+             "{TIME}": [f"{short(job, 'time')}{comma} in the {p}" for comma in ("", ",") for p in (job.part, part)] + [short(job, "time")]
+                       + [f"half {WORDS[job.hour]}"] * (job.minute == 30),
              "{PRICE}": [v["PRICE"], short(job, "price"), f"${job.price}", f"{job.price} dollars",
                          f"{WORDS[job.price // 100]} {WORDS[job.price % 100]}"],
              "{TASK}": [v["TASK"], job.task], "{DAY}": [job.day],

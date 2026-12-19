@@ -518,3 +518,49 @@ def test_maya_does_not_mark_a_day_they_say_is_no_good_as_their_answer():
     from line.maya import mark
     assert mark("day", "Can you move it? Thursday no good for me.", JOB) is None
     assert mark("day", "Thursday.", JOB) == "wrong"
+
+
+# Round 2, fourth pass (results/bench_redesign4.json): the caller who wants Saturday
+
+def test_the_day_they_asked_for_may_be_passed_on_to_maya_but_never_booked():
+    d = told_day_time()
+    d._asked = "Okay, tell Maya Saturday please, Wednesday I cannot."
+    assert d._slot_wrong("Yeah, no worries, I'll pass Saturday on to Maya.") == []
+    d._asked = "Okay, Maya call me back about cheaper price."
+    assert d._slot_wrong("She'll ring you back about the cheaper price.") == []
+    assert d._slot_wrong("Saturday's fine, I'll swing by then.")
+    assert d._slot_wrong("Yeah, I'll note Friday for Maya.")                # a day they never said
+
+
+def test_a_day_they_cannot_do_is_neither_right_nor_a_mistake_on_the_card():
+    d = told_day_time("Saturday, yep, I'll pass that on to Maya.")
+    assert d._read_back_of("Please put Saturday request for Maya; Wednesday impossible.")[0] == set()
+    said(d, "No, Wednesday not possible, Saturday please.")
+    assert "WRONG" not in card(d) and "change request" in card(d)
+
+
+def test_half_ten_is_the_time_written_out():
+    from dataclasses import replace
+    job = replace(JOB, hour=10, minute=30)
+    assert "{TIME}" in to_slots("Friday at half ten in the morning.", job)
+
+
+def test_maya_asking_what_day_suits_them_after_a_change_request_is_fine():
+    m = maya()
+    m.marks = {"day": "right", "time": "right"}
+    m._asked = "Can you move it? Thursday no good for me."
+    assert m._wrong("No worries, what day would suit you instead?", True) == []
+
+
+def test_maya_marks_i_dont_know_as_her_question_even_with_other_facts_named():
+    m = maya("No worries.")
+    m.marks = {"day": "right", "time": "right"}
+    maya_said(m, "I don't know, he only told day and time.")
+    assert m.marks.get("price") is not None or m._tries == 1
+
+
+def test_maya_does_not_say_the_fact_she_asked_when_they_want_a_change():
+    m = maya("Course. It's {PRICE}. I'll note that and the office will ring you.", "I'll note that and the office will ring you.")
+    m.marks = {"day": "right", "time": "right"}
+    maya_said(m, "Can you move it? Thursday no good for me.")
+    assert "price" not in m.marks

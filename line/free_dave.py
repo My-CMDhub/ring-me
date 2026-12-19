@@ -21,7 +21,7 @@ from line.dave import (AGREES, AI, CHECKING, LOST, asked_for, DIGIT_GAP, REST_TO
                        WAIT, WRAP_UP, Dave, _mentioned_or_task, another_job, bare_what, clean, part_truth)
 from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.job import FACTS, MEANING, PHONE, PROMISES, digits, facts_in, one_by_one, says_task, wrong_claims
-from line.slots import DOWN_AFTER, GROUPS, RULES, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
+from line.slots import DOWN_AFTER, GROUPS, RULES, SLOT_OF, Watched, fill, misused, passed_on, to_slots, unslotted, written
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -45,8 +45,8 @@ code checked), and what's still to tell. When nothing they said is waiting for a
 a fact or two at a time, in passing. If they want it changed (another day, a weekend, earlier, \
 later, cheaper, a second job), answer what they actually asked first, like a tradie would ("Saturdays? Yeah, six days a week, \
 never Sundays"), then that Maya does the diary and she'll ring them: once, in your own words, never the same sentence twice. You can't \
-change it from the site, so never agree to a change, and never name another day, time or price, not even the one they asked for \
-("that day", "earlier", "cheaper" will do). {TASK} is the one thing they have to do: never make up anything else for them to do, \
+change it from the site, so never agree to a change, and never name another day, time or price as a booking: the one they asked \
+for, you only pass on to Maya. {TASK} is the one thing they have to do: never make up anything else for them to do, \
 and never offer to do their part for them. If they ask what a word means (arvo, all up, call-out), explain the word from THE WORLD.
 Answer questions about yourself, Mick, Maya and how the business works from THE WORLD below, in your own words. If they ask \
 something only the office would know, Maya in the office will know. Don't mention her otherwise.
@@ -70,6 +70,7 @@ AI_AGAIN = re.compile(r"\bAI\b|\b(?:an? )?(?:ai )?character\b|\bpractice (?:line
 UNSURE = re.compile(r"\b(?:not sure|wait|hang on|hold on|one (?:sec|second|moment)|let me (?:check|think|see|write|find|get|grab)|"
                     r"actually|calendar|diary|i don't know|thinking|maybe|need (?:to )?check|check first)\b")
 READY = re.compile(r"\b(?:go ahead|go on|ready|(?:got|have|grabbed) (?:a |the |my )?pen|shoot|fire away)\b|^\W*(?:\w+\W+){0,6}go\W*$")
+NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
 TELL_ME = re.compile(r"\W*(?:\w+\W+)?(?:can you |could you |please |just )?(?:tell|say|give|repeat|read|spell)\b")
 SAID_MAYA_RINGS = re.compile(r"\bring (?:you|ya|them) back\b|\bmaya\b[^.!?]*\b(?:ring|call)s? you\b", re.I)
 
@@ -260,7 +261,7 @@ class FreeDave(Dave):
         """Why this sentence can't be said, or nothing. Every check is about meaning the caller would take away."""
         filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False)
         check = re.sub(PART_OF_MOBILE.pattern, " ", filled, flags=re.I) if parts else filled     # "the last three" is a count
-        check = true_to_world(check)                            # "twenty years", "about an hour": the world's, so it can be said
+        check = true_to_world(passed_on(check, self._asked))    # "twenty years", the world's; "I'll pass Saturday on", their request
         s = check.lower().replace("’", "'")
         bad += unslotted(sentence, self.job) + misused(sentence) + wrong_claims(check, self.job)
         if facts and another_job(s, self.problem):
@@ -279,7 +280,7 @@ class FreeDave(Dave):
         Only their last go counts ("0491 570 312. No sorry, 0491 570 313."), and "Wednesday no good" isn't Wednesday read back."""
         last = re.split(r"\b(?:no,? sorry|sorry,? no|i mean|actually)\b", text, flags=re.I)[-1]
         text = last if _mentioned_or_task(last) else text
-        said = " . ".join(c for c in re.split(r"[.;!?]|\bbut\b", text) if not TURNED_AROUND.search(c.lower()))
+        said = " . ".join(c for c in re.split(r"[.;!?]|\bbut\b", text) if not (TURNED_AROUND.search(c.lower()) or NOT_OK.search(c.lower())))
         right = facts_in(said, self.job) & self.said | ({"task"} if "task" in self.said and says_task(said, self.job.task) else set())
         return right, self._wrong_in(text) - right
 
@@ -304,6 +305,10 @@ class FreeDave(Dave):
                                         if said else "nothing yet.")]
         if unsaid:
             card.append("Not told yet: " + ", ".join(SHORT_NAME[f] for f in unsaid) + ".")
+        if wrong and (CHANGE.search(low) or NOT_OK.search(low)):                        # "Saturday please, Wednesday no good": a request, not a slip
+            card.append(f"They want another {' and '.join(SHORT_NAME[f] for f in FACTS if f in wrong)}: that's a change request, not a mistake. "
+                        "Say you'll pass it on (you may name what they asked for); don't keep saying the booked one.")
+            wrong = set()
         if right or wrong:
             card.append("Values they just said, checked against the booking by code (whether they're checking the booking or asking "
                         "about something else, like another day, is yours to judge): " + "; ".join(
