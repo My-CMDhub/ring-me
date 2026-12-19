@@ -101,7 +101,7 @@ STORIES = (
      ("Mick! What did I just say about that ladder?", "Unbelievable. Anyway.")),
     (("Mick! Nah, that's my pie, mate. Yours is in the esky.", "Sorry, mate. Smoko."),
      ("Mick! Did you just eat my pie?", "He's eaten me pie. Anyway.")),
-    (("Mick, the big spanner! Nah, bigger. That's a hammer, mate.", "Sorry, mate. He's new."),
+    (("Mick, the big spanner! Nah, bigger. That's a hammer, mate.", "Sorry, mate. He's still learning."),
      ("Mick! That's still a hammer!", "Give me strength. Anyway.")),
     (("Mick! I'm on the phone, mate! The radio! Yeah, ta.", "Sorry, mate. He loves that song."),
      ("Mick! Now you're singing it!", "He can't sing, either. Anyway.")),

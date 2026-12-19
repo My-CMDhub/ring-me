@@ -63,8 +63,8 @@ def _mark(fact, s, job):
         return None
     full = [d for d in said if len(d) >= 8]
     said = full[-1:] or said                                    # "Dave first said 0491..., but the right one is 0412...": the last counts
-    if job.mobile in said:
-        return "right"
+    if job.mobile in said or job.mobile[1:] in said and not any(len(d) >= 10 for d in said):
+        return "right"                                          # "four nine one…": the leading oh dropped, as people do
     return "half" if any(_one_off(d, job.mobile) or len(d) < 8 and d in job.mobile for d in said) else "wrong"
 
 

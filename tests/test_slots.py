@@ -10,7 +10,7 @@ from line.dave import AI, THATS_IT, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPE
 from line.free_dave import FreeDave
 from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
-from tests.test_dave import Script, talk
+from tests.test_dave import Script, Slots, talk
 from tests.test_first_real_call import JOB, LEAK
 
 VALUES = ("Wednesday", "quarter past seven", "two hundred and sixty", "oh-four-nine-one", "water off")
@@ -536,7 +536,7 @@ def test_a_day_they_cannot_do_is_neither_right_nor_a_mistake_on_the_card():
     d = told_day_time("Saturday, yep, I'll pass that on to Maya.")
     assert d._read_back_of("Please put Saturday request for Maya; Wednesday impossible.")[0] == set()
     said(d, "No, Wednesday not possible, Saturday please.")
-    assert "WRONG" not in card(d) and "change request" in card(d)
+    assert "WRONG" not in card(d) and "They've asked for {ASKED_DAY}" in card(d)       # a request, kept as its slot (round 3)
 
 
 def test_half_ten_is_the_time_written_out():
@@ -594,3 +594,74 @@ def test_maya_gives_the_rest_of_the_mobile_if_the_model_only_says_the_start_was_
     m.model.replies.append("Yep, you've got the start right.")
     words, _ = maya_said(m, "I got the start, oh four nine one. The rest?")
     assert "five, seven, oh, three, one, three" in words
+
+
+# Round 3: rebooking to a named day (held-out run, 20 Dec), and leftovers
+
+def test_what_they_ask_for_is_picked_out_of_their_words():
+    from line.slots import requested
+    assert requested("Okay, Maya ring me for Thursday morning change.", JOB) == {"ASKED_DAY": "Thursday", "ASKED_TIME": "morning"}
+    assert requested("Can you come Sunday?", JOB) == {"ASKED_DAY": "Sunday"}
+    assert requested("Or after five, after my work?", JOB) == {"ASKED_TIME": "after five"}
+    assert requested("So Wednesday at quarter past seven?", JOB) == {}            # the booking's own: nothing asked for
+
+
+def test_sunday_is_answered_never_sundays_and_passed_on():
+    d = told_day_time("Sunday? Nah, never Sundays, mate. Maya can see what else works.")
+    words, _ = said(d, "Can you come Sunday?")
+    assert words == "Sunday? Nah, never Sundays, mate. Maya can see what else works." and d.checks[-1] == {"rewritten": 0, "dropped": 0}
+    assert "{ASKED_DAY}" in card(d) and "never Sundays" in card(d)
+
+
+def test_the_booked_day_is_never_passed_on_as_the_one_they_asked_for():
+    d = told_day_time("Maya'll ring you about the {DAY} change.", "Maya'll ring you about {ASKED_DAY} {ASKED_TIME}, mate.")
+    words, _ = said(d, "Okay, Maya ring me for Thursday morning change.")
+    assert words == "Maya'll ring you about Thursday morning, mate."
+
+
+def test_what_they_asked_for_is_never_said_as_a_booking():
+    d = told_day_time()
+    d.request = {"ASKED_DAY": "Thursday"}
+    assert d._slot_wrong("Yeah, I'll swing by {ASKED_DAY}.")
+    assert d._slot_wrong("I'll pass {ASKED_DAY} on to Maya.") == []
+
+
+def test_the_same_pass_it_on_sentence_is_not_said_twice():
+    d = told_day_time("I'll pass that on to Maya, she'll ring you.", "Yeah, mate. I'll pass that on to Maya, she'll ring you.")
+    said(d, "Can you do Thursday instead?")
+    words, _ = said(d, "And Maya call me for Thursday morning?")
+    assert words == "Yeah, mate."
+
+
+def test_maya_hears_daves_open_request_and_passes_it_on_in_her_goodbye():
+    from line.app import make_cast
+    _, d, m = make_cast(JOB, Slots(JOB, "I'll pass {ASKED_DAY} {ASKED_TIME} on to Maya, mate."), 2, None)
+    d.heard(d.opening()[0].text, False)
+    d.said = {"day", "time"}
+    said(d, "Okay, Maya ring me for Thursday morning change.")
+    assert m.request == {"ASKED_DAY": "Thursday", "ASKED_TIME": "morning"}
+    m.marks = dict.fromkeys(FACTS, "right")
+    assert "pass Thursday morning on to the office" in m._goodbye().text
+    m._ended = True
+    assert m._wrong("That's all sorted, then.", True)
+
+
+def test_mick_is_never_new_he_is_in_his_second_year():
+    from line.dave import STORIES
+    assert not any("new" in line.lower().split("he's ")[-1][:4] for story in STORIES for half in story for line in half if "He's" in line)
+
+
+def test_a_read_back_without_the_leading_oh_counts_and_dave_says_the_oh():
+    d = told_day_time("Too easy. My mobile's {MOBILE}.")
+    said(d, "Okay.")
+    d.model.replies.append("Good stuff.")
+    words, lines = said(d, "Four nine one, five seven oh, three one three.")
+    assert lines[0].text == "Oh-four-nine-one, yep."
+    from line.maya import mark
+    assert mark("address", "Four nine one, five seven oh, three one three.", JOB) == "right"
+
+
+def test_waiting_for_mayas_call_gets_acknowledged_and_nothing_pushed():
+    d = told_day_time("No worries, mate, she'll ring you.")
+    said(d, "Okay, I wait Maya call.")
+    assert "waiting for Maya" in card(d) and "{PRICE}" not in card(d).split("waiting for Maya")[-1]

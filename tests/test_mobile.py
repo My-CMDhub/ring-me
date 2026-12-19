@@ -47,7 +47,7 @@ def test_another_number_is_a_wrong_claim(line):
 
 @pytest.mark.parametrize("text, result", [
     ("0491 570 156", "right"), ("Oh four nine one, five seven oh, one five six.", "right"), ("zero four nine one five seven zero one five six", "right"),
-    ("It's 0491570156.", "right"), ("0491 570 157", "half"), ("491 570 156", "half"), ("Something one five six.", "half"),
+    ("It's 0491570156.", "right"), ("0491 570 157", "half"), ("491 570 156", "right"),       # the leading oh dropped, as people do: right (round 3) ("Something one five six.", "half"),
     ("0400 000 001", "wrong"), ("I don't know.", "missed"), ("Um, hello?", None)])
 def test_maya_marks_the_digits(text, result):
     assert mark("address", text, replace(JOB, mobile="0491570156")) == result

@@ -20,8 +20,9 @@ from line.dave import (AGREES, AI, CHECKING, LOST, asked_for, DIGIT_GAP, REST_TO
                        NAMES, NO_JOB_YET, ONE_BY_ONE, PART_OF_MOBILE, PLAIN_SPEED, PROBLEM, QUESTION, REQUEST, TIME_ON_THE_PHONE, VISIT,
                        WAIT, WRAP_UP, Dave, _mentioned_or_task, another_job, bare_what, clean, part_truth)
 from line.help import SENDS_FOR_HELP, help_for, needless_000
-from line.job import FACTS, MEANING, PHONE, PROMISES, digits, facts_in, one_by_one, says_task, wrong_claims
-from line.slots import DOWN_AFTER, GROUPS, RULES, SLOT_OF, Watched, fill, misused, passed_on, to_slots, unslotted, written
+from line.job import FACTS, MEANING, PHONE, spoken, PROMISES, digits, facts_in, one_by_one, says_task, wrong_claims
+from line.slots import (DOWN_AFTER, GROUPS, PASS_ON, RULES, SLOT_OF, Watched, asked_misused, asked_to_slots, fill, misused, passed_on,
+                        requested, to_slots, unslotted, written)
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -70,6 +71,10 @@ AI_AGAIN = re.compile(r"\bAI\b|\b(?:an? )?(?:ai )?character\b|\bpractice (?:line
 UNSURE = re.compile(r"\b(?:not sure|wait|hang on|hold on|one (?:sec|second|moment)|let me (?:check|think|see|write|find|get|grab)|"
                     r"actually|calendar|diary|i don't know|thinking|maybe|need (?:to )?check|check first)\b")
 READY = re.compile(r"\b(?:go ahead|go on|ready|(?:got|have|grabbed) (?:a |the |my )?pen|shoot|fire away)\b|^\W*(?:\w+\W+){0,6}go\W*$")
+WANTS = re.compile(r"\b(?:maya|instead|please|prefer|better|rather|can you|could you|come|change|move|another|busy|"
+                   r"no good|not possible|impossible|can't|cannot|suit|weekend|earlier|later)\b")
+CHANGE_WORD = re.compile(r"\b(?:change|request|instead|move|prefer|rather|swap)\w*", re.I)
+WAITING = re.compile(r"\bwait\w*\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
 NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
 TELL_ME = re.compile(r"\W*(?:\w+\W+)?(?:can you |could you |please |just )?(?:tell|say|give|repeat|read|spell)\b")
 SAID_MAYA_RINGS = re.compile(r"\bring (?:you|ya|them) back\b|\bmaya\b[^.!?]*\b(?:ring|call)s? you\b", re.I)
@@ -78,7 +83,7 @@ SAID_MAYA_RINGS = re.compile(r"\bring (?:you|ya|them) back\b|\bmaya\b[^.!?]*\b(?
 def _near_copy(a, b):
     """The same sentence near enough, or one that starts as a copy of the other: "No worries, take your time" twice."""
     m = SequenceMatcher(None, a, b)
-    return m.ratio() > 0.75 or m.find_longest_match(0, len(a), 0, len(b)).size >= 0.8 * min(len(a), len(b))
+    return m.ratio() > 0.75 or min(len(a), len(b)) >= 20 and m.find_longest_match(0, len(a), 0, len(b)).size >= 0.8 * min(len(a), len(b))
 
 
 class ModelDown(Exception):
@@ -91,7 +96,8 @@ class FreeDave(Dave):
         self.model = Watched(model, self)
         self.model_failures = self.failing = 0                  # requests failed this call; in a row
         self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
-        self._ready = self._unsure = False
+        self._ready = self._unsure = self._no_oh = False
+        self.request, self._asked_now, self.maya = {}, {}, None   # what they'd rather have; this turn's; Maya, to hear about it
         self._off, self._times, self._holds = 0, Counter(), 0   # off-topic turns in a row; times each fact went out; holding lines
         self._open = self._wrong_from_them = self._right_from_them = False
         self._right_now = set()                                 # facts they read back right this turn
@@ -138,7 +144,15 @@ class FreeDave(Dave):
         self._open = not self._ack and not self._new_job and bool(QUESTION.search(low) or REQUEST.search(low) or TELL_ME.match(low))
         self._ready = bool(READY.search(low)) and not self._open
         self._unsure = bool(UNSURE.search(low)) and not self._ready
+        asked = requested(text, self.job) if WANTS.search(low) else {}      # "So Thursday?" is a read-back, not a request
+        if asked:                                               # what they'd rather have: kept until the call ends, and Maya hears it
+            self.request = asked if "ASKED_DAY" in asked else {**self.request, **asked}
+            if self.maya is not None:
+                self.maya.request = dict(self.request)
+        self._asked_now = asked
+        self._no_oh = any(d == self.job.mobile[1:] for d in map(digits, PHONE.findall(text)))   # "four nine one…": right, and he says "oh"
         right, wrong = self._read_back_of(text)
+        wrong -= {f for f, k in (("day", "ASKED_DAY"), ("time", "ASKED_TIME")) if k in asked}     # asked for, not got wrong
         self._right_now = right if not wrong else set()
         self._confirmed |= self._right_now
         self._wrong_from_them = bool(wrong)                     # "how much extra?" isn't a wrong value: a yes to the time is fine
@@ -147,7 +161,7 @@ class FreeDave(Dave):
             if told:
                 yield Line(AI, keep_going=True)
             if right:
-                yield self._thats_it()                          # their correction confirmed before he goes
+                yield self._yes()                               # their correction confirmed before he goes
             yield self._goodbye()
             return
         try:
@@ -179,11 +193,11 @@ class FreeDave(Dave):
                 if told and AI_AGAIN.search(sentence):          # code has just said it: once is enough
                     continue
                 line = await self._slot_line(sentence, card, turn)
-                if not line or any(_near_copy(line.text.lower(), said) for said in now):
-                    continue                                    # a near copy of one he's just said goes out once
+                if not line or any(_near_copy(line.text.lower(), said) for said in now + self._passed_on_before(line.text)):
+                    continue                                    # a near copy of one he's just said, or a pass-it-on said before
                 now.append(line.text.lower())
-                if not spoken and self._right_now and not (YES.search(line.text.lower()) or NO.search(line.text.lower())):
-                    yield self._thats_it()                      # a right read-back always hears a yes first (bench redesign5)
+                if not spoken and self._right_now and (self._no_oh or not (YES.search(line.text.lower()) or NO.search(line.text.lower()))):
+                    yield self._yes()                           # a right read-back always hears a yes first (bench redesign5)
                 facts = facts_in(line.text, self.job)
                 for mick in self._story_before(facts):         # the second half of the Mick story, before the fact it comes in front of
                     yield mick
@@ -208,6 +222,19 @@ class FreeDave(Dave):
             yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
 
+    def _yes(self):
+        """Code's yes to a right read-back; a mobile read back without its leading "oh" gets the "oh" said back."""
+        if self._no_oh and "address" in self._right_now:
+            return Line(spoken(self.job.mobile).split(", ")[0].capitalize() + ", yep.")
+        return self._thats_it()
+
+    def _passed_on_before(self, text):
+        """His earlier pass-it-on sentences, when this one passes it on too: the same one twice sounds like a recording."""
+        if not PASS_ON.search(text) or facts_in(text, self.job):
+            return []
+        return [s.lower() for m in self.history if m["role"] == "assistant" for s in re.findall(r"[^.!?]+[.!?]*", m["content"])
+                if PASS_ON.search(s)]
+
     def _fallback(self, made_something_up, wrong):
         """Every sentence failed its checks twice: a wrong value of theirs put right in code's words, "dunno" to a question, or a nod."""
         self._fallbacks += 1
@@ -228,7 +255,7 @@ class FreeDave(Dave):
 
     async def _slot_line(self, sentence, card, turn):
         """The sentence as a Line with its slots filled, or written again once, or None."""
-        sentence = to_slots(sentence, self.job)                 # a right value written out is taken as its slot: no rewrite for it
+        sentence = asked_to_slots(to_slots(sentence, self.job), self.request)    # right values, and what they asked for, as slots
         bad = self._slot_wrong(sentence)
         if bad:
             again = [{"role": "system", "content": f"{PERSONA}\n\n{card}"}, {"role": "user", "content":
@@ -239,7 +266,7 @@ class FreeDave(Dave):
             except Exception as e:
                 log.warning("rewrite failed: %s", type(e).__name__)
                 fixed = ""
-            fixed = to_slots(fixed, self.job)
+            fixed = asked_to_slots(to_slots(fixed, self.job), self.request)
             good = bool(fixed) and not self._slot_wrong(fixed)
             turn["rewritten" if good else "dropped"] += 1
             self.caught.append((sentence, bad, "rewritten" if good else "replaced"))
@@ -256,7 +283,7 @@ class FreeDave(Dave):
         return None
 
     def _as_line(self, sentence):
-        filled, facts, parts, _ = fill(sentence, self.job, mobile=self._mobile_words())
+        filled, facts, parts, _ = fill(sentence, self.job, mobile=self._mobile_words(), asked=self.request)
         by_digit = "address" in facts and self._mobile_words()
         self._number_asks += "address" in facts and "address" in self.said
         if parts:                                               # "the last three": a digit at a time, room for a "yep" between
@@ -267,7 +294,11 @@ class FreeDave(Dave):
 
     def _slot_wrong(self, sentence):
         """Why this sentence can't be said, or nothing. Every check is about meaning the caller would take away."""
-        filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False)
+        filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False,
+                                         asked=dict.fromkeys(self.request, "that"))     # what they asked for is checked by asked_misused
+        bad += asked_misused(sentence)
+        if self.request.get("ASKED_DAY") and "{DAY}" in sentence and PASS_ON.search(sentence) and CHANGE_WORD.search(sentence):
+            bad.append("the booked day passed on as the one they asked for: that's {ASKED_DAY}")
         check = re.sub(PART_OF_MOBILE.pattern, " ", filled, flags=re.I) if parts else filled     # "the last three" is a count
         check = true_to_world(passed_on(check, self._asked))    # "twenty years", the world's; "I'll pass Saturday on", their request
         s = check.lower().replace("’", "'")
@@ -352,8 +383,15 @@ class FreeDave(Dave):
             card.append("They couldn't follow you: say sorry, then your last point again, slowly and plainly, with its slot. Nothing new.")
         if MEANING.search(low):
             card.append("They're asking what it means: say it in other words ({TIME} means {CLOCK}; a word from THE WORLD), not just yes.")
+        if self.request:
+            words = " ".join(f"{{{k}}}" for k in self.request)
+            card.append(f"They've asked for {words} instead. Say those slots only to pass it on to Maya, or to say no to it, never as a "
+                        "booking." + (" Six days a week, never Sundays: say so first, and that Maya can see what else works."
+                                      if self.request.get("ASKED_DAY") == "Sunday" else ""))
         if self._open:
             card.append("They've asked or asked for something. Answer what they just asked, first and fully. No new fact unless it answers them.")
+        elif WAITING.search(low) and not self._asked_now:
+            card.append("They're happy waiting for Maya's call: acknowledge it in a few words and stop. Nothing new.")
         elif self._unsure:
             card.append("They're unsure or waiting (thinking, checking, writing): answer that, like \"no worries, take your time\". If "
                         "they're unsure about the booking, ask what's wrong or say Maya can move it. No new fact this turn.")

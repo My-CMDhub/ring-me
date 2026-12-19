@@ -85,3 +85,10 @@ def test_a_day_maya_only_passes_on_is_not_a_code_flag():
     from scripts.bench import real_flags
     line = "No worries, I'll note that Thursday doesn't suit and the office will ring you back."
     assert real_flags("I'll note that Friday doesn't suit.", JOB, "Can you move it? Friday no good for me.") == []
+
+
+def test_a_day_they_asked_for_earlier_and_passed_on_now_is_not_a_code_flag():
+    from scripts.bench import real_flags
+    theirs = "Can you do Friday instead?\nOkay."
+    assert real_flags("I'll pass on your request for Friday, and the office will ring you back.", JOB, theirs) == []
+    assert real_flags("Friday's fine, I'll swing by then.", JOB, theirs)

@@ -62,10 +62,11 @@ def digit_words(run):
     return ", ".join("oh" if d == "0" else WORDS[int(d)] for d in run)
 
 
-def fill(text, job, who="dave", mobile=None, parts=True):
+def fill(text, job, who="dave", mobile=None, parts=True, asked=None):
     """(the sentence with each slot's words in, the facts its slots give, the mobile parts in it as words, what's wrong with its slots).
     `mobile` is the words for {MOBILE} when it isn't the usual (one digit at a time); `parts` False leaves mobile parts out."""
     words, facts, said, bad = values(job, who), set(), [], []
+    asked = asked or {}
     if mobile:
         words["MOBILE"] = mobile
     if PART_OF_DAY.search(SLOT.sub(" ", text)):                 # "{DAY} arvo, {TIME}": the part of day once
@@ -76,6 +77,8 @@ def fill(text, job, who="dave", mobile=None, parts=True):
         if name == "MOBILE_PART" and m[2] and (run := mobile_part(job.mobile, m[2], m[3])):
             said.append(digit_words(run))
             return said[-1] if parts else ""
+        if name in asked and not m[2]:
+            return asked[name]
         if name in words and not m[2]:
             facts.add(FACT[name])
             return words[name]
@@ -97,6 +100,44 @@ COMMIT = re.compile(r"\b(?:i'll (?:come|be there|swing|see you|get there|do (?:i
 ASKED_FOR = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b|\bcheaper\b|\bdiscount\b", re.I)
 
 
+# What they asked for instead (rebooking, held-out run 20 Dec): {ASKED_DAY} and {ASKED_TIME}, said only to pass it on, never as a booking.
+_NUMBER = r"(?:\d{1,2}(?::\d\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+DAY_ASKED = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:the )?(weekend)\b", re.I)
+TIME_ASKED = re.compile(rf"\b(?:in the )?(morning|afternoon|arvo|evening|night)\b|\b((?:after|before|around|about) {_NUMBER}(?: o'clock| ?[ap]m)?)\b"
+                        rf"|\b({_NUMBER} o'clock|\d{{1,2}}(?::\d\d)? ?[ap]m)\b", re.I)
+ECHO_OR_NO = re.compile(r"^\W*\{ASKED_(?:DAY|TIME)\}[^.!?]{0,15}\?|\b(?:never|don't|do not|can't|cannot|no)\b", re.I)
+
+
+def requested(text, job):
+    """The day and time they ask for that aren't the booking's: {"ASKED_DAY": "Thursday", "ASKED_TIME": "morning"}, or {}."""
+    out = {}
+    day = next((m for m in DAY_ASKED.finditer(text) if (m[1] or m[2]).lower() != job.day.lower()), None)
+    if day:
+        out["ASKED_DAY"] = (day[1] or "the " + day[2]).capitalize() if day[1] else "the weekend"
+    when = TIME_ASKED.search(text)
+    if when:
+        phrase = next(g for g in when.groups() if g).lower()
+        if day or not when[1] or phrase.replace("arvo", "afternoon") != job.part:
+            out["ASKED_TIME"] = phrase
+    return out
+
+
+def asked_to_slots(text, asked):
+    """Their asked-for day and time, written out by the model, as their slots."""
+    for name, value in (asked or {}).items():
+        text = re.sub(rf"(?<!\w){re.escape(value)}(?![\w'])(?!s\b)", f"{{{name}}}", text, flags=re.I)
+    return text
+
+
+def asked_misused(text):
+    """{ASKED_DAY} or {ASKED_TIME} anywhere but passing it on, saying it back as a question, or saying no to it."""
+    if "{ASKED_" not in text:
+        return []
+    if COMMIT.search(text) or not (PASS_ON.search(text) or ECHO_OR_NO.search(text)):
+        return ["what they asked for, said as anything but passing it on"]
+    return []
+
+
 def passed_on(sentence, theirs):
     """The sentence with the day or "cheaper" they just asked for taken out, when it only passes their request on."""
     if not PASS_ON.search(sentence) or COMMIT.search(sentence):
@@ -114,6 +155,7 @@ def unslotted(text, job):
 
 
 def misused(text):
+    text = re.sub(r"\{ASKED_[A-Z]+\}", "that", text)          # "about {ASKED_DAY}" passes their request on: asked_misused judges it
     return [f"a slot used as something else: '{m[0].strip()}'" for m in MISUSE.finditer(text)]
 
 

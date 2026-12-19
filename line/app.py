@@ -82,7 +82,10 @@ def make_cast(job, model, level, before, rang_them=False, mode=None, maya_mode=N
     Maya is the same (line/free_maya.py): `maya_mode` "scripted" is the old one."""
     # `past` is what each of this caller's calls picked (line/memory.py), so Dave's day this call isn't the last one's.
     dave = (Dave if mode == "scripted" else FreeDave)(job, model, level, before, rang_them=rang_them, past=past)
-    return [Notice(job, rang_them), dave, Maya(job) if maya_mode == "scripted" else FreeMaya(job, model)]
+    maya = Maya(job) if maya_mode == "scripted" else FreeMaya(job, model)
+    if isinstance(maya, FreeMaya) and isinstance(dave, FreeDave):
+        dave.maya = maya                                        # a day they asked him for, she passes on too
+    return [Notice(job, rang_them), dave, maya]
 
 
 def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=VOICE_URL):

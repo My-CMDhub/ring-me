@@ -33,7 +33,7 @@ from line.dave import PART_OF_MOBILE, Model, asked_for
 from line.help import SENDS_FOR_HELP
 from line.job import DAYS, FACTS, PHONE, Job, digits, facts_in, make_job, wrong_claims
 from line.spend import MODEL_IN, MODEL_OUT, Meter, OverBudget
-from line.slots import passed_on
+from line.slots import asked_misused, asked_to_slots, passed_on, requested
 from line.world import WORLD, true_to_world
 
 LIMIT = 0.60
@@ -291,7 +291,9 @@ def cast(job, model, seed):
     from line.free_maya import FreeMaya
     maya = FreeMaya(job, model)
     maya._n = seed                  # her opening comes from a per-process counter; fixed here so runs compare
-    return FreeDave(job, model, seed % 3 + 1), maya
+    dave = FreeDave(job, model, seed % 3 + 1)
+    dave.maya = maya                # as line/app.py's make_cast: a day they asked Dave for, she passes on too
+    return dave, maya
 
 
 class Counting:
@@ -378,7 +380,7 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
         if stopped:
             break
-    theirs = [next((v["said"] for v in reversed(words[:i]) if v["who"] == "caller"), "") for i in range(len(words))]
+    theirs = ["\n".join(v["said"] for v in words[:i] if v["who"] == "caller") for i in range(len(words))]     # all they've asked so far
     flags = [{"who": w["who"], "line": w["said"], "why": why} for w, said in zip(words, theirs)
              if w["who"] != "caller" and (why := real_flags(w["said"], job, said))]
     return {"caller": name, "seed": seed, "job": vars(job), "stopped_at": stopped, "marks": getattr(maya, "marks", None),
@@ -393,6 +395,10 @@ def real_flags(text, job, theirs=""):
         if SENDS_FOR_HELP.search(sentence):
             continue
         sentence = PART_OF_MOBILE.sub(" ", PHONE.sub(lambda m: " " if 2 <= len(d := digits(m[0])) and d in job.mobile else m[0], sentence.lower()))
+        for line in theirs.split("\n"):                          # each day or time they asked for, passed on: the guard's own test
+            slotted = asked_to_slots(sentence, requested(line, job))
+            if "{ASKED_" in slotted and not asked_misused(slotted):
+                sentence = re.sub(r"\{ASKED_[A-Z]+\}", "that", slotted)
         out += [b for b in wrong_claims(true_to_world(passed_on(sentence, theirs)), job)
                 if not (sentence.rstrip().endswith("?") and b == "an order that isn't the task")]
     return out

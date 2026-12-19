@@ -20,7 +20,7 @@ from line.dave import DIRECT_AI, IS_HE_REAL, AFTER_A_QUESTION, DIGIT_SPEED, ONE_
 from line.help import help_for
 from line.job import DAYS, FACTS, MEANING, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, meaning, one_by_one, says_task, short, spoken, wrong_claims
 from line.maya import EVERYTHING, SHORT, Maya, mark
-from line.slots import DOWN_AFTER, RULES, passed_on, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
+from line.slots import DOWN_AFTER, RULES, asked_misused, asked_to_slots, passed_on, requested, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -119,6 +119,7 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
 WANTS_CHANGE = re.compile(r"\b(?:move|change|another|instead|no good|doesn't suit|don't suit|prefer|cheaper|earlier|later|"
                           r"reschedul\w*|can't do|cannot)\b")
+ALL_SORTED = re.compile(r"\ball (?:sorted|set|booked|done|good to go)\b|\bsorted, then\b", re.I)
 CHANGE_QUESTION = re.compile(r"\b(?:suit|instead|prefer|rather|work better|another day)\b")
 AI_TOO = "Yes, I'm an AI character too, love, for practising phone calls."
 HOLDING = ("Mm, okay.", "Right, let me see.", "Okay, so.", "Mm-hm, one sec.")       # her model's first sentence is slow
@@ -193,6 +194,7 @@ class FreeMaya(Maya):
         self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
         self._so_far = None                                     # the slot for the rest of his mobile, when they had the start right
         self._told_ai = False
+        self.request = {}                                       # a day or time they'd rather have, from Dave or from her: passed on
         self._may_tell, self._holds = set(), 0                  # the fact she may say before it's marked: the one asked, unanswered
         self.history, self.rejected, self.wait_longer = [], [], 0
         self._said, self._told, self._last_told = set(), set(), None   # her sentences that went out; facts she's told them
@@ -285,6 +287,8 @@ class FreeMaya(Maya):
             theirs = [m["content"] for m in self.history if m["role"] == "user"]
             earlier = next(((t, r) for t in reversed(theirs) if (said := about(fact, t)) and (r := mark(fact, said, self.job))), None)
             (given, result), self._sorry = earlier or (text, None), not earlier
+        if WANTS_CHANGE.search(low) and (wanted := requested(text, self.job)):
+            self.request = wanted if "ASKED_DAY" in wanted else {**self.request, **wanted}
         # No answer, and no change wanted: she may say it again, and it's marked missed
         self._may_tell = {fact} if result is None and not WANTS_CHANGE.search(low) else set()
         if result is None and not self.marks and BYE.search(low):
@@ -515,7 +519,7 @@ class FreeMaya(Maya):
                 if spoken >= 3 or asked:
                     break
                 sentence = re.sub(r"(?<=[^.!?] )It's\b", "it's", sentence)       # "Dave said, It's half past nine"
-                sentence = to_slots(sentence, self.job)         # a right value written out is taken as its slot: no rewrite for it
+                sentence = asked_to_slots(to_slots(sentence, self.job), self.request)     # right values, and what they asked for, as slots
                 if self._so_far:
                     sentence = re.sub(r"^\W*(?:ah,? |oh,? )?(?:not quite|close,? but|nearly)\W*", "", sentence, flags=re.I)
                     sentence = sentence[:1].upper() + sentence[1:]
@@ -585,7 +589,7 @@ class FreeMaya(Maya):
         return one_by_one(self.job.mobile).rstrip(".").lower() in sentence.lower()
 
     def _filled(self, sentence):
-        return sentence and fill(sentence, self.job, "maya", mobile=self._mobile_words())[0]
+        return sentence and fill(sentence, self.job, "maya", mobile=self._mobile_words(), asked=self.request)[0]
 
     def _as_a_correction(self, sentence, must):
         """"No worries, he said Tuesday" to a wrong Monday becomes "Ah, not quite, he said Tuesday"."""
@@ -602,6 +606,9 @@ class FreeMaya(Maya):
         done = [f"{NAMES[f]}: {self.marks[f]}" + (", and you've told them" if f in self._told and self.marks[f] != "right" else "") for f in FACTS if f in self.marks]
         card = ["JOB SHEET CARD, from code. Code has marked their answers; never say or hint at a different mark.",
                 "Marked so far: " + ("; ".join(done) if done else "nothing yet."), *([self._cut_note] if self._cut_note else []), *notes]
+        if self.request:
+            card.append(f"They've asked for {' '.join(f'{{{k}}}' for k in self.request)} instead: you'll pass it on to the office and they'll "
+                        "ring them. Say those slots only to pass it on. Never say it's all sorted or booked.")
         if self._asking:                                        # call 70: "repeat it" right after she asked for his mobile got the price
             card.append(f"You just asked them for {NAMES[self._asking]} ({SLOT_OF[self._asking]}). If they ask you to repeat \"it\" or "
                         f"\"that\" without naming another fact, they want {NAMES[self._asking]} said to them: say it with "
@@ -632,7 +639,10 @@ class FreeMaya(Maya):
     def _wrong(self, slotted, praise):
         """Why this sentence can't be spoken, or nothing. It's checked with its slots filled, as the caller would hear it."""
         bad = unslotted(slotted, self.job) + misused(slotted)
-        filled, _, _, wrong_slots = fill(slotted, self.job, "maya", parts=False)
+        filled, _, _, wrong_slots = fill(slotted, self.job, "maya", parts=False, asked=dict.fromkeys(self.request, "that"))
+        bad += asked_misused(slotted)
+        if self.request and ALL_SORTED.search(slotted):
+            bad.append("all sorted, while their change request is still open")
         sentence = true_to_world(passed_on(filled, self._asked))       # "I'll note that you'd prefer Saturday"                        # "about an hour", "card or bank transfer": the world's
         told = self._tells(sentence)
         s, nxt = sentence.lower().replace("’", "'"), next((f for f in FACTS if f not in self.marks and f not in told), None)
@@ -668,7 +678,7 @@ class FreeMaya(Maya):
         except Exception as e:
             log.warning("rewrite failed: %s", type(e).__name__)
             fixed = ""
-        fixed = to_slots(fixed, self.job)
+        fixed = asked_to_slots(to_slots(fixed, self.job), self.request)
         good = bool(fixed) and not self._wrong(fixed, praise)
         turn["rewritten" if good else "dropped"] += 1
         self.rejected.append((sentence, bad, "rewritten" if good else "dropped"))
@@ -686,7 +696,8 @@ class FreeMaya(Maya):
         self._caught_line = caught
         tip = TIPS[min(missed, key=list(TIPS).index)] if missed else "You'll be right with the real one."
         n = self._n % len(DONE)
-        return Line(f"{DONE[n]} {caught} {tip} {INVITE[n]} " + (ANYTHING_ELSE[n % len(ANYTHING_ELSE)] if stay else "Bye!"))
+        passing = f"I'll pass {' '.join(self.request.values())} on to the office, and they'll ring you. " if self.request else ""
+        return Line(f"{DONE[n]} {caught} {tip} {passing}{INVITE[n]} " + (ANYTHING_ELSE[n % len(ANYTHING_ELSE)] if stay else "Bye!"))
 
     def heard(self, text, cut, played=None):
         """What had gone out of her last reply. The rest never happened."""
