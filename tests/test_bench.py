@@ -98,3 +98,15 @@ def test_a_word_they_asked_the_meaning_of_is_not_a_request():
     from scripts.bench import real_flags
     morning = Job("Thursday", "morning", 9, 15, 180, "0491570313", "put the dog out the back")
     assert real_flags("Arvo means afternoon, mate.", morning, "What is arvo?") == []
+
+
+class Danger(Echo):
+    async def write(self, messages):
+        yield "I smell gas, I ring triple zero now." if messages[0]["content"].startswith("You are ringing Dave") else "Yeah."
+
+
+def test_the_call_ends_at_the_help_lines_go_as_the_live_call_does():
+    from line.help import GO
+    call = asyncio.run(one_call("smells gas", "You smell gas.", [], Danger()))
+    replies = [w["said"] for w in call["words"] if w["who"] != "caller"]
+    assert replies[-1] == GO.text and sum(r == GO.text for r in replies) == 1 and call["stopped_at"] == "the help line's go"

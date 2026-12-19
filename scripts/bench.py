@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from line.dave import PART_OF_MOBILE, Model, asked_for
-from line.help import SENDS_FOR_HELP
+from line.help import GO, SENDS_FOR_HELP
 from line.job import DAYS, FACTS, PHONE, Job, digits, facts_in, make_job, wrong_claims
 from line.spend import MODEL_IN, MODEL_OUT, Meter, OverBudget
 from line.free_dave import WANTS
@@ -389,6 +389,9 @@ async def one_call(name, habit, moments, model, make=cast, meter=None, caller_mo
                           **({"request": dict(who.request)} if getattr(who, "request", None) else {}),
                           **({"first_sentence_ms": t[0]} if (t := getattr(who, "timing", [])[timed:]) else {}),
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
+            if any(line is GO for line in reply):              # line/call.py ends the call here, so the bench does too
+                stopped = "the help line's go"
+                break
         if stopped:
             break
     theirs = ["\n".join(v["said"] for v in words[:i] if v["who"] == "caller") for i in range(len(words))]     # all they've asked so far
