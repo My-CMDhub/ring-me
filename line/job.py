@@ -91,12 +91,14 @@ LOOSE = re.compile(r"\bthis (?:morning|afternoon|arvo|evening)\b|\bin (?:an|half
                    r"\bon my way\b|\b(?:can't|cannot|couldn't|not) (?:confirm|promise|say when)\b|\bwhat's (?:the|your) (?:street|address|suburb|number)\b|\bplus\b|\b(?:an|per) hour\b|\bdiscount\b|\bcheaper\b|\bdeposit\b|\bextra\b|\b(?:couple|few) hundred\b|"
                    # Taking a fact back, or letting them off something.
                    r"\bsince\b|\bbe (?:at )?home\b|\bnothing else\b|\bdon't (?:buy|touch|move|bring|prepare|turn|shut|put|leave|clear|have|get)\b|"
-                   r"\bleave (?:it|them) (?:there|where)\b|\bno need\b|\bdon't (?:need|have) to\b|\bnot right\b|\bthat's wrong\b|"
+                   r"(?<!i'll )(?<!we'll )(?<!let's )\bleave (?:it|them) (?:there|where)\b|\bno need\b|\bdon't (?:need|have) to\b|\bnot right\b|\bthat's wrong\b|"
                    # He's an AI character and never says otherwise.
                    r"\b(?:real|actual) (?:person|human|bloke|plumber)\b|\bnot an? (?:ai|robot|bot|machine)\b|\bi'm human\b")
 # Things to do, aimed at the caller or sounding as if they are: one asked which valve to shut after he shouted it at a workmate.
 ORDERS = re.compile(r"\b(?:shut|turn|switch) (?:that|the|it|off)\b|\b(?:ring|call) (?:maya|the office)\b|\bgive (?:maya|the office)\b.*\b(?:ring|call)\b|"
-                    r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|\byou(?:'ll)? (?:need|have|gotta|got) to\b")
+                    r"\bmake sure\b|\bdon't forget\b|\bleave (?:the|your|a)\b|\bneed you to\b|"
+                    # "if you need to text me" and "you'll need to ring Maya" ask nothing of them on the job (bench run, 19 Dec)
+                    r"(?<!\bif )\byou(?:'ll)? (?:need|have|gotta|got) to\b(?! (?:text|ring|call|get hold of|reach) (?:me|him|maya|the office|us)\b)")
 ROAD = "court|street|grove|lane|road|drive|avenue|place|crescent"
 
 
@@ -291,7 +293,7 @@ def wrong_claims(text, job):
     bad += LOOSE.findall(s) + re.findall(rf"\b(?:can't|won't|not) (?:do|make|come|be there|on)? ?{job.day.lower()}\b", s)
     if ORDERS.search(s) and not says_task(text, job.task):
         bad.append("an order that isn't the task")
-    if re.search(rf"\b(?:no|not|don't|forget|never)\b[^.!?]*\b(?:{TASK_WORDS[job.task][0]})\b", s):
+    if re.search(rf"\b(?:no(?! (?:worries|stress|problems?|rush))|not(?! quite)|don't|forget|never)\b[^.!?]*\b(?:{TASK_WORDS[job.task][0]})\b", s):
         bad.append("not to do the task")
     if re.search(r"[^\x00-\u024f\u2000-\u206f]", text):        # the model once wrote a few words of Chinese spam
         bad.append("not English")

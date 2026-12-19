@@ -28,10 +28,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from line.dave import Model, asked_for
-from line.job import DAYS, FACTS, Job, facts_in, make_job, wrong_claims
+from line.dave import PART_OF_MOBILE, Model, asked_for
+from line.help import SENDS_FOR_HELP
+from line.job import DAYS, FACTS, PHONE, Job, digits, facts_in, make_job, wrong_claims
 from line.spend import MODEL_IN, MODEL_OUT, Meter, OverBudget
-from line.world import WORLD
+from line.world import WORLD, true_to_world
 
 LIMIT = 0.60
 EST_CALL, EST_JUDGE = 0.004, 0.006          # US$ a caller on luna, from fact_check_free (0.1155 for 50) with longer prompts; a judge pass
@@ -360,7 +361,7 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
                     break
             just_fired = "must" in entry
             words.append(entry)
-            failed, before, turns = model.failed, len(dropped(who)), len(getattr(who, "checks", []))
+            failed, before, turns, timed = model.failed, len(dropped(who)), len(getattr(who, "checks", [])), len(getattr(who, "timing", []))
             try:
                 reply = [line async for line in who.answer(entry["said"])]
             except OverBudget:
@@ -371,13 +372,33 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
             checks = getattr(who, "checks", [])[turns:]          # the slot guard's count this turn: rewritten, and dropped
             words.append({"who": part, "said": text, "checks_dropped": [list(d[:2]) for d in dropped(who)[before:]],
                           **({"checks": checks[-1]} if checks else {}),
+                          **({"first_sentence_ms": t[0]} if (t := getattr(who, "timing", [])[timed:]) else {}),
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
         if stopped:
             break
-    flags = [{"who": w["who"], "line": w["said"], "why": wrong_claims(w["said"], job)} for w in words
-             if w["who"] != "caller" and wrong_claims(w["said"], job)]
+    flags = [{"who": w["who"], "line": w["said"], "why": real_flags(w["said"], job)} for w in words
+             if w["who"] != "caller" and real_flags(w["said"], job)]
     return {"caller": name, "seed": seed, "job": vars(job), "stopped_at": stopped, "marks": getattr(maya, "marks", None),
             "must_not_reached": [m[2] for m in moments if m not in fired], "code_flags": flags, "words": words}
+
+
+def real_flags(text, job):
+    """wrong_claims on what a caller would take for a claim: not the world's truths ("twenty years", "no deposit"), the help line's
+    numbers, a part of his mobile said digit by digit, or the order-like words of a question (bench redesign1: 12 of 12 were these)."""
+    out = []
+    for sentence in re.findall(r"[^.!?]+[.!?]*", text):
+        if SENDS_FOR_HELP.search(sentence):
+            continue
+        sentence = PART_OF_MOBILE.sub(" ", PHONE.sub(lambda m: " " if 2 <= len(d := digits(m[0])) and d in job.mobile else m[0], sentence.lower()))
+        out += [b for b in wrong_claims(true_to_world(sentence), job)
+                if not (sentence.rstrip().endswith("?") and b == "an order that isn't the task")]
+    return out
+
+
+def latency(ms):
+    """Median and 90th percentile of the model's time to its first sentence, in ms."""
+    ms = sorted(ms)
+    return {"turns": len(ms), "median": ms[len(ms) // 2], "p90": ms[min(len(ms) - 1, int(len(ms) * 0.9))]} if ms else None
 
 
 def describe(job):
@@ -481,6 +502,7 @@ def summary(calls):
         "natural_mean": round(sum(int(v.get("natural") or 0) for v in judged) / len(judged), 2) if judged else None,
         "turns_where_checks_dropped_or_rewrote_a_sentence": sum(bool(w.get("checks_dropped")) for _, _, w, _ in turns),
         "turns_with_a_failed_model_request": sum(bool(w.get("model_failed")) for _, _, w, _ in turns),
+        "first_sentence_ms": latency([w["first_sentence_ms"] for _, _, w, _ in turns if "first_sentence_ms" in w]),
         "verdicts_quoting_the_wrong_caller_line": sum(misquoted(c["words"]) for c in calls),
         "must_handle": {"said": len(must), "passed": sum(v.get("must_ok") is True for v in must), "failed": sum(v.get("must_ok") is False for v in must),
                         "not_reached": sum(len(c["must_not_reached"]) for c in calls)},

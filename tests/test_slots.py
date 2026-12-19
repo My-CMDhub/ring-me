@@ -8,7 +8,7 @@ import asyncio
 
 from line.dave import AI, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, clean
 from line.free_dave import FreeDave
-from line.job import facts_in
+from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
 from tests.test_dave import Script, talk
 from tests.test_first_real_call import JOB, LEAK
@@ -295,3 +295,189 @@ def test_maya_with_the_model_down_repeats_the_fact_she_asked_not_the_last_she_to
     m.failing = 2
     words, _ = maya_said(m, "Can you repeat it again?")
     assert "Five-seven-oh" in words and "sixty" not in words and m.marks["address"] == "missed"
+
+
+# Round 2 (results/bench_redesign1.json): the 96 turns with a dropped or rewritten sentence, and the turns that didn't listen
+
+def test_a_right_value_written_out_is_taken_as_its_slot_not_rewritten():
+    d = told_day_time("Quarter past seven Wednesday, yes.")
+    words, _ = said(d, "So when is it again?")
+    assert words == "Quarter past seven in the morning Wednesday, yes." or "quarter past seven" in words.lower()
+    assert d.checks[-1] == {"rewritten": 0, "dropped": 0}
+    m = maya("Lovely, Wednesday.")
+    words, _ = maya_said(m, "Wednesday.")
+    assert words.startswith("Lovely, Wednesday.") and m.checks[-1] == {"rewritten": 0, "dropped": 0}
+
+
+def test_a_wrong_value_written_out_is_still_caught():
+    d = told_day_time("Thursday, mate.", "Nah, {DAY}.")
+    words, _ = said(d, "So Thursday?")
+    assert "Thursday" not in words and d.checks[-1]["rewritten"] == 1
+
+
+def test_texting_him_and_getting_hold_of_him_are_not_orders():
+    d = told_day_time()
+    for line in ("I'm on {MOBILE} if you need to text me.", "My mobile's {MOBILE} if you need to get hold of me."):
+        assert d._slot_wrong(line) == [], line
+    assert d._slot_wrong("I need you to make sure the tap's accessible.")          # a made-up task is still out
+
+
+def test_maya_asking_what_dave_asked_them_to_do_is_her_task_question():
+    m = maya()
+    m.marks = {"day": "right", "time": "right", "price": "right", "address": "right"}
+    assert m._wrong("What did Dave ask you to have done?", True) == []
+
+
+def test_extra_or_cheaper_in_their_words_does_not_stop_a_yes_to_a_right_time():
+    d = told_day_time("Yep, that's the booked time, mate. Maya would know about weekends.")
+    words, _ = said(d, "Wednesday quarter past seven okay. How much weekend extra, roughly?")
+    assert words.startswith("Yep, that's the booked time") and d.checks[-1] == {"rewritten": 0, "dropped": 0}
+
+
+def test_the_booked_day_said_as_no_good_is_not_a_right_read_back():
+    d = told_day_time()
+    assert d._read_back_of("Okay, but Wednesday no good; need another day.")[0] == set()
+    assert d._read_back_of("So Wednesday, quarter past seven?")[0] == {"day", "time"}
+
+
+def test_dave_may_say_maya_will_ring_back_whatever_they_said():
+    d = told_day_time("Maya'll ring you back about that, mate.")
+    words, _ = said(d, "I'm busy then.")
+    assert words == "Maya'll ring you back about that, mate."
+
+
+def test_the_days_he_works_are_the_worlds_and_can_be_said():
+    d = told_day_time()
+    for line in ("Yeah nah, we work six days, never Sundays.", "Yeah, I do Saturdays, mate, never Sundays.", "Arvo means afternoon, mate.",
+                 "Good, turn it off at the mains or meter now."):
+        assert d._slot_wrong(line) == [], line
+
+
+def test_the_model_saying_it_is_an_ai_again_after_codes_line_is_left_out_without_a_rewrite():
+    d = told_day_time("I'm an AI character playing Dave for practice, mate. Anyway, how's the tap?")
+    words, lines = said(d, "Are you a real person?")
+    assert lines[0].text == AI and words.count("AI") == 1 and words.endswith("how's the tap?")
+    assert d.checks[-1] == {"rewritten": 0, "dropped": 0}
+
+
+def test_saying_bye_before_the_facts_gets_no_new_fact_and_maya_for_the_rest():
+    d = told_day_time()
+    words, _ = said(d, "Sorry I need to go now, bye.")
+    assert not facts_in(words, JOB) and "Maya" in words
+
+
+def test_a_corrected_mobile_read_back_gets_a_yes_before_he_goes():
+    d = told_day_time()
+    d.said = {"day", "time", "price", "address", "task"}
+    words, _ = said(d, "So 0491 570 312. No sorry, 0491 570 313.")
+    assert words.split("!")[0].split(".")[0] in ("Yeah, that's it", "Yep, that's the one", "Yeah, that's right", "Yep, you got it", "Yeah, spot on")
+
+
+def test_unsure_or_waiting_gets_no_push_and_ready_to_write_gets_the_next_fact():
+    d = knows_the_job("No worries, take your time.", "Righto, here goes. {DAY}, {TIME}.", "x")
+    said(d, "Okay that day is fine. Actually no, wait, I'm not sure.")
+    assert "unsure or waiting" in card(d) and "when it fits" not in card(d)
+    said(d, "Okay I have pen. Go.")
+    assert "ready" in card(d) and "{DAY}" in card(d)
+
+
+def test_once_he_has_said_maya_will_ring_the_card_says_not_again():
+    d = told_day_time("Maya'll ring you back about another day, mate.", "Yeah, Saturdays are fine for us, never Sundays.")
+    said(d, "Can you do me another day?")
+    said(d, "Do you do Saturday?")
+    assert "already told them Maya will ring" in card(d)
+
+
+def test_maya_card_names_what_she_just_asked_for():
+    m = maya_at_the_mobile()
+    m.model.replies.append("Course, it's {MOBILE}.")
+    maya_said(m, "No. Can you repeat it again?")
+    assert "You just asked them for his mobile" in card(m) and "{MOBILE}" in card(m)
+
+
+def test_maya_takes_a_right_start_of_the_mobile_as_right_so_far_and_gives_the_rest():
+    m = maya_at_the_mobile()
+    m.model.replies.append("Ah, not quite, the rest is {MOBILE_PART:last6}. What did he ask you to do?")
+    words, _ = maya_said(m, "I got the start, oh four nine one. The rest?")
+    assert "right so far" in card(m) and "{MOBILE_PART:last6}" in card(m)
+    assert not words.startswith("Ah, not quite") and "five, seven, oh, three, one, three" in words
+
+
+def test_the_model_time_to_its_first_sentence_is_kept_per_turn():
+    d = told_day_time("Yeah, no worries.")
+    said(d, "Okay, great.")
+    assert len(d.timing) == 2 and all(isinstance(ms, int) and ms >= 0 for ms in d.timing)
+
+
+# Round 2, second pass (results/bench_redesign2.json)
+
+def test_a_bare_yes_to_a_wrong_day_is_caught_but_answering_their_request_is_not():
+    d = told_day_time()
+    d._wrong_from_them = True
+    assert "a yes to something wrong" in d._slot_wrong("Yeah, that's right, mate.")
+    assert d._slot_wrong("Yeah, I do Saturdays, never Sundays.") == []
+
+
+def test_saying_the_day_back_after_a_right_read_back_is_fine_but_never_the_mobile():
+    d = told_day_time()
+    d.said |= {"address"}
+    d._right_now = {"day", "time", "address"}
+    assert d._slot_wrong("Yep, {DAY} at {TIME}.") == []
+    assert d._slot_wrong("Yep, {MOBILE}.")
+
+
+def test_more_of_the_worlds_truths_and_idioms_get_through():
+    d = told_day_time()
+    for line in ("That price covers the call-out, labour and standard parts, all up.",
+                 "It's {PRICE} all up, call-out, labour and standard parts included.",
+                 "Nah, that {PRICE} doesn't include a whole new tap.", "Yeah nah, we don't take cash, mate, card or bank transfer.",
+                 "I'll leave it with the office.", "Usually about an hour, but I can't promise the finish time.",
+                 "{DAY} at seven-fifteen in the morning."):
+        assert d._slot_wrong(to_slots(line, JOB)) == [], line
+    d._right_from_them = True
+    assert d._slot_wrong("Yeah nah, no rush, mate.") == []
+    m = maya()
+    m.marks = {"day": "right", "time": "right", "price": "right", "address": "right", "task": "wrong"}
+    assert m._wrong("Ah, not quite, he said {TASK}.", False) == []
+
+
+def test_when_every_line_fails_a_request_gets_a_nod_not_the_booked_day_again():
+    d = told_day_time("Saturday's no good, mate.", "Still Saturday's no good.")
+    words, _ = said(d, "Okay, I wait Maya call Saturday change.")
+    assert "Wednesday" not in words
+
+
+def test_a_near_copy_of_a_sentence_in_the_same_reply_is_said_once():
+    d = told_day_time("Yeah nah, I can't change the price from site, mate. Yeah nah, I can't change the price from the site, mate.")
+    words, _ = said(d, "Could you do it cheaper?")
+    assert words.count("change the price") == 1
+
+
+def test_still_thinking_or_needing_to_check_gets_no_push():
+    for text in ("I'm still thinking.", "Tuesday morning maybe, but I need check first."):
+        d = told_day_time("No worries, take your time.")
+        said(d, text)
+        assert "unsure or waiting" in card(d), text
+
+
+def test_cant_follow_and_what_it_means_get_their_own_lines_on_the_card():
+    d = told_day_time("Sorry, mate. {DAY}, {TIME}.", "{TIME} means {CLOCK}.")
+    said(d, "You're talking way too fast, I can't follow.")
+    assert "couldn't follow" in card(d)
+    said(d, "Wednesday, quarter past seven means?")
+    assert "what it means" in card(d) and "{CLOCK}" in card(d)
+
+
+def test_maya_says_she_is_an_ai_in_codes_words_too():
+    m = maya("Anyway, what day did Dave give you?")
+    words, lines = maya_said(m, "Are you also AI?")
+    assert "AI character" in lines[0].text
+
+
+def test_maya_stays_for_a_request_after_her_ending():
+    m = maya()
+    m._ended = True
+    m.marks = dict.fromkeys(FACTS, "right")
+    m.model.replies.append("I'll note Saturday doesn't suit and the office will ring you back.")
+    words, _ = maya_said(m, "No, thank you. Saturday morning, please.")
+    assert "Bye" not in words

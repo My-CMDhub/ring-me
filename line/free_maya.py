@@ -16,7 +16,7 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from line.call import CHECK_IN, CLOSING, HOLD_ON, Line
-from line.dave import AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note
+from line.dave import DIRECT_AI, IS_HE_REAL, AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note
 from line.help import help_for
 from line.job import DAYS, FACTS, MEANING, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, meaning, one_by_one, says_task, short, spoken, wrong_claims
 from line.maya import EVERYTHING, SHORT, Maya, mark
@@ -67,7 +67,7 @@ CLAUSE = re.compile(r"[.!?;]+(?=\s|$)|,?\s*\band (?=(?:the |his |it's |its )?(?:
 # Her question has to be about the fact she's asking for.
 ASKS_FOR = {"day": r"\bday\b|\bwhen\b", "time": r"\btime\b|\bwhen\b", "price": r"\b(?:price|cost|much|charge)\b",
             "address": r"\b(?:his|dave's)(?: \w+)? (?:mobile|number|phone)\b|\b(?:mobile|number|phone)\b[^?]*\bdave\b",
-            "task": r"\b(?:do|need|needs|asked?)\b"}
+            "task": r"\b(?:do|done|need|needs|ask|asks|asked)\b"}
 NAMED = {"day": r"\bday\b", "time": r"\btime\b", "price": r"\b(?:price|cost)\b", "address": r"\b(?:number|mobile|phone)\b",
          "task": r"\b(?:task|what (?:he|i) need)"}
 REPEAT = re.compile(ONE_BY_ONE.pattern + r"|\b(?:say|tell|read|give|repeat)\b[^.?!]{0,40}\b(?:again|slowly|slower|once more|one more time)\b|\brepeat\b|"
@@ -117,6 +117,7 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
         "price": "Next time, ask him: sorry, how much was that?", "day": "Next time, ask him straight out what day he's coming.",
         "task": "Next time, ask him: what do you need me to do?"}
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
+AI_TOO = "Yes, I'm an AI character too, love, for practising phone calls."
 HOLDING = ("Mm, okay.", "Right, let me see.", "Okay, so.", "Mm-hm, one sec.")       # her model's first sentence is slow
 ANYTHING_ELSE = ("Anything else before I go?", "Any questions before I go?", "Anything else I can help with?")
 BYES = ("Righto, you take care. Bye!", "No worries at all. Bye now!", "Lovely chatting. Bye!", "Okay, take care of yourself. Bye!")
@@ -186,7 +187,9 @@ class FreeMaya(Maya):
         super().__init__(job)
         self.model, self._clock, self._n = Watched(model, self), clock, next(_calls)
         self.model_failures = self.failing = 0                  # requests failed this call; in a row
-        self.checks = []                                        # each model turn: sentences rewritten, and dropped (scripts/bench.py)
+        self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
+        self._so_far = None                                     # the slot for the rest of his mobile, when they had the start right
+        self._told_ai = False
         self._may_tell, self._holds = set(), 0                  # the fact she may say before it's marked: the one asked, unanswered
         self.history, self.rejected, self.wait_longer = [], [], 0
         self._said, self._told, self._last_told = set(), set(), None   # her sentences that went out; facts she's told them
@@ -241,11 +244,15 @@ class FreeMaya(Maya):
     async def _answer(self, text):
         self._asked, self._before = text, (dict(self.marks), dict(self.answers), self._tries)
         self._may_tell = set()
+        self._so_far = None
         self._help = help_for(text, self._help)
         if self._help:
             yield self._help
             return
         fact, low = self._next(), text.lower().replace("’", "'")
+        if IS_HE_REAL.search(low) and (not self._told_ai or DIRECT_AI.search(low)):     # in code's words, as Dave's is
+            self._told_ai = True
+            yield Line(AI_TOO, keep_going=True)
         self._asking = fact
         if fact and self._left() < CLOSING:
             yield self._last_words(fact, about(fact, clauses(low), alone=True))
@@ -305,6 +312,13 @@ class FreeMaya(Maya):
             self.marks[fact], self.answers[fact], self._tries = result, given, 0
             just.append(fact)
             must += [fact] if result != "right" else []
+        self._so_far = None
+        run = max((digits(p) for p in PHONE.findall(about(fact, parts, alone=True))), key=len, default="") if fact == "address" else ""
+        if result == "half" and 3 <= len(run) < len(self.job.mobile) and self.job.mobile.startswith(run):
+            self._so_far = f"{{MOBILE_PART:last{len(self.job.mobile) - len(run)}}}"     # "I got the start, oh four nine one. The rest?"
+            must.remove(fact)
+            notes.append(f"What they have of his mobile is right so far: say so warmly, then give them the rest with {self._so_far}. "
+                         "Never 'not quite': nothing they said was wrong.")
         just += early
         right = [NAMES[f] for f in just if self.marks[f] == "right"]
         self._right_now = {f for f in just if self.marks[f] == "right"}
@@ -335,7 +349,8 @@ class FreeMaya(Maya):
         if self._complaint and self._can_stay():               # heard and passed on: that's the answer
             yield self._passed_on()[0]
             return
-        if not QUESTION.search(low) and (BYE.search(low) or LEAVING.search(low) or DONE_NOW.fullmatch(low)) \
+        short = len(re.findall(r"[a-z']+", low)) <= 4             # "No, thank you. Saturday morning, please." isn't a goodbye
+        if not QUESTION.search(low) and (short and (BYE.search(low) or LEAVING.search(low)) or DONE_NOW.fullmatch(low)) \
                 or not self._can_stay():
             yield self._bye()
             return
@@ -489,13 +504,17 @@ class FreeMaya(Maya):
                   {"role": "user", "content": text}]
         spoken, told, asked, calmed = 0, set(), False, False
         try:
-            async for sentence in written(self.model, prompt, MODEL_WAIT, hold=self._holding):
+            async for sentence in written(self.model, prompt, MODEL_WAIT, hold=self._holding, timing=self.timing):
                 if isinstance(sentence, Line):
                     yield sentence
                     continue
                 if spoken >= 3 or asked:
                     break
                 sentence = re.sub(r"(?<=[^.!?] )It's\b", "it's", sentence)       # "Dave said, It's half past nine"
+                sentence = to_slots(sentence, self.job)         # a right value written out is taken as its slot: no rewrite for it
+                if self._so_far:
+                    sentence = re.sub(r"^\W*(?:ah,? |oh,? )?(?:not quite|close,? but|nearly)\W*", "", sentence, flags=re.I)
+                    sentence = sentence[:1].upper() + sentence[1:]
                 sentence = self._filled(await self._checked(sentence, praise, turn))
                 sentence = self._as_a_correction(sentence, must)
                 calm = sentence and (CALM_START.match(sentence) or CALM.search(sentence.lower()) and not sentence.endswith("?") and not self._tells(sentence))
@@ -571,6 +590,10 @@ class FreeMaya(Maya):
         done = [f"{NAMES[f]}: {self.marks[f]}" + (", and you've told them" if f in self._told and self.marks[f] != "right" else "") for f in FACTS if f in self.marks]
         card = ["JOB SHEET CARD, from code. Code has marked their answers; never say or hint at a different mark.",
                 "Marked so far: " + ("; ".join(done) if done else "nothing yet."), *([self._cut_note] if self._cut_note else []), *notes]
+        if self._asking:                                        # call 70: "repeat it" right after she asked for his mobile got the price
+            card.append(f"You just asked them for {NAMES[self._asking]} ({SLOT_OF[self._asking]}). If they ask you to repeat \"it\" or "
+                        f"\"that\" without naming another fact, they want {NAMES[self._asking]} said to them: say it with "
+                        f"{SLOT_OF[self._asking]}. Don't ask them for it again.")
         card += [f"Their answer for {NAMES[f]} wasn't right. Put it right kindly, in your own sentence, with its slot: he said {SLOT_OF[f]}"
                  + (". Start like a correction (\"Ah, not quite\", \"Close, but\"), never \"No worries\"." if self.marks[f] in ("wrong", "half") else "")
                  for f in must]
@@ -633,6 +656,7 @@ class FreeMaya(Maya):
         except Exception as e:
             log.warning("rewrite failed: %s", type(e).__name__)
             fixed = ""
+        fixed = to_slots(fixed, self.job)
         good = bool(fixed) and not self._wrong(fixed, praise)
         turn["rewritten" if good else "dropped"] += 1
         self.rejected.append((sentence, bad, "rewritten" if good else "dropped"))

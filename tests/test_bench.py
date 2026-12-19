@@ -69,3 +69,13 @@ def test_each_reply_is_shown_with_the_caller_line_it_answers_and_slips_are_count
     words[2]["verdict"] = {"caller_words": "I usually this weekend"}       # graded against the next line
     words[4]["verdict"] = {"caller_words": "I usually this weekend"}
     assert misquoted(words) == 1
+
+
+def test_code_flags_leave_out_the_worlds_truths_the_help_line_and_parts_of_his_mobile():
+    from scripts.bench import real_flags
+    for fine in ("Been plumbing for twenty years, mate.", "There's no deposit for a small job.",
+                 "Stop there. I'm an AI on a practice line, and I can't send help. If this is real, hang up and ring nine one one, or triple zero in Australia.",
+                 "The rest of my mobile is three, one, three.", "The last three are three, one, three.", "What do you need you to do?",
+                 "Righto, turn the water off at the mains or meter straight away, and keep clear of the power points."):
+        assert real_flags(fine, JOB) == [], fine
+    assert real_flags("It's a hundred and ninety dollars.", JOB)

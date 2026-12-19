@@ -121,6 +121,7 @@ def test_card_words_and_made_up_promises_are_never_spoken(line):
 
 
 def test_a_right_read_back_gets_codes_short_yes_without_the_values_again():         # call 67: the values again read as a formula
-    d = free("Yep, Wednesday, quarter past seven, two sixty, spot on.", "Yep, you got it.", said={"day", "time", "price"}, problem=LEAK)
-    reply = say(d, "Okay, Wednesday at 7:15 am for $260 all up.")
+    d = free("Yep, oh-four-nine-one, five-seven-oh, three-one-three, spot on.", "Yep, you got it.", said={"day", "time", "price", "address"},
+             problem=LEAK)                                      # the mobile is the one never said back (the day may be, round 2)
+    reply = say(d, "Okay, 0491 570 313.")
     assert reply == "Yep, you got it." and "short yes, without the value again" in d.model.asked[0][-2]["content"]

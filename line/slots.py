@@ -105,20 +105,23 @@ def misused(text):
 def to_slots(text, job):
     """A line that went out, with each value put back as its slot: what the model sees of what was said."""
     v, part = values(job), "arvo" if job.part == "afternoon" else job.part
-    forms = {"{MOBILE}": [digit_words(job.mobile), spoken(job.mobile)], "{CLOCK}": [v["CLOCK"]],
+    forms = {"{MOBILE}": [digit_words(job.mobile), spoken(job.mobile)], "{CLOCK}": [v["CLOCK"], v["CLOCK"].replace(" ", "-")],
              "{TIME}": [f"{short(job, 'time')}{comma} in the {p}" for comma in ("", ",") for p in (job.part, part)] + [short(job, "time")],
-             "{PRICE}": [v["PRICE"], short(job, "price")], "{TASK}": [v["TASK"], job.task], "{DAY}": [job.day],
+             "{PRICE}": [v["PRICE"], short(job, "price"), f"${job.price}", f"{job.price} dollars",
+                         f"{WORDS[job.price // 100]} {WORDS[job.price % 100]}"],
+             "{TASK}": [v["TASK"], job.task], "{DAY}": [job.day],
              **{f"{{MOBILE_PART:group{k}}}": [group] for k, group in enumerate(spoken(job.mobile).split(", "), 1)}}
     for slot, ways in forms.items():
         for way in sorted(ways, key=len, reverse=True):
-            text = re.sub(re.escape(way), slot, text, flags=re.I)
+            text = re.sub(rf"(?<![\w$]){re.escape(way)}(?![\w-])", slot, text, flags=re.I)
     return text
 
 
-async def written(model, messages, deadline, hold=None):
+async def written(model, messages, deadline, hold=None, timing=None):
     """The model's sentences as they come, all within `deadline` seconds. If the first is later than HOLD_AFTER, `hold()` (a Line)
-    comes first, so the caller isn't left in silence. Errors are the caller's to handle."""
-    give_up = time.monotonic() + deadline
+    comes first, so the caller isn't left in silence. `timing` gets the ms to the first sentence. Errors are the caller's to handle."""
+    began = time.monotonic()
+    give_up = began + deadline
     async with aclosing(sentences(model.write(messages))) as stream:
         first = asyncio.ensure_future(anext(stream, None))
         try:
@@ -127,6 +130,8 @@ async def written(model, messages, deadline, hold=None):
                 if not done:
                     yield hold()
             sentence = await asyncio.wait_for(first, give_up - time.monotonic())
+            if timing is not None:
+                timing.append(round((time.monotonic() - began) * 1000))
             while sentence is not None:
                 yield sentence
                 sentence = await asyncio.wait_for(anext(stream, None), give_up - time.monotonic())
