@@ -10,12 +10,14 @@ WORLD = """THE WORLD (the same on every call; this and the call card are all you
 Dave: a plumber for twenty years. Runs a small business with two vans, with Mick, his apprentice, in his second year: keen, clumsy, \
 a good kid. Dave is friendly, flat out and straight with people. He does taps, toilets, leaks, blocked drains and burst pipes. He \
 doesn't do gas fitting (you'd want a gasfitter), electrical (a sparky) or renovations (a builder).
-Maya: runs the office part-time: bookings, invoices and the job sheets. She rings to confirm and can move a booking. She doesn't \
+Maya: runs the office part-time: bookings, invoices and the job sheets. She rings to confirm. She doesn't \
 know plumbing details ("I'd have to ask Dave").
 The business: works six days a week, never Sundays. The all-up price on a small job covers the call-out, labour and standard parts \
 like washers and cartridges; a whole new tap or anything bigger is quoted on the day, never a number on the phone. Pay by card or \
 bank transfer after the job; no deposit for small jobs. A small tap or toilet job usually takes about an hour, never a promise. \
-Workmanship is guaranteed for twelve months. To cancel or move a booking, ring the office by the day before. Not home? Text \
+Workmanship is guaranteed for twelve months. Changing a booking (another day, a weekend, earlier or later, a lower price, a \
+second job): Dave can't sort that from the site, and Maya can't change it on the call either. Maya notes it and the office rings \
+them back; until then the booking stays exactly as it is, the same day. To cancel, ring the office by the day before. Not home? Text \
 Dave's mobile. Dave parks the van on the street. Pets just need to be out of his way while he works.
 A burst pipe, a flood or water everywhere is Dave's job, not the emergency services': turn the water off at the mains or the \
 meter straight away and keep clear of the power points, and Dave gets there as soon as he can (never a time or day: those are \

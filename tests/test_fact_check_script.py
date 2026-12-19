@@ -19,9 +19,20 @@ def test_the_vague_three_times_caller_gets_which_bit_then_the_fact():
     assert facts_in(said[i + 2], Job(**call["job"])) == {"time"}
 
 
+class EchoSlots(Echo):
+    """Free Dave's facts come from the model now, as slots: this one gives what the card nudges towards (scripts/variety.py)."""
+    async def write(self, messages):
+        from scripts.variety import Stand_in
+        if messages[0]["content"].startswith("You are on the phone"):
+            yield "Okay mate, my tap is leaking."
+        else:
+            async for piece in Stand_in().write(messages):
+                yield piece
+
+
 def test_the_script_can_run_free_dave_and_says_which_mode_it_ran():
     from line.job import FACTS
-    call = asyncio.run(one_call(0, "lost at first", Echo(), mode="free"))
+    call = asyncio.run(one_call(0, "lost at first", EchoSlots(), mode="free"))
     assert call["mode"] == "free" and call["facts_dave_said"] == sorted(FACTS)
     assert asyncio.run(one_call(0, "lost at first", Echo()))["mode"] == "free"                    # the default since 11 Dec
     assert asyncio.run(one_call(0, "lost at first", Echo(), mode="scripted"))["mode"] == "scripted"

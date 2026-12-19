@@ -11,7 +11,7 @@ from line.job import FACTS, MOBILES, facts_in, make_job
 from line.memory import Memory
 from line.mixer import SITES, Leveller, site_noise
 from scripts.variety import repeats, seven_calls
-from tests.test_dave import Script, talk
+from tests.test_dave import Script, Slots, talk
 from tests.test_free_dave import DAY_TIME, LEAK, free
 from tests.test_first_real_call import JOB
 
@@ -104,7 +104,7 @@ def test_moods_noise_and_speed_change_from_call_to_call_but_stay_in_the_level():
 @pytest.mark.parametrize("mode", ["free", "scripted"])
 def test_the_mood_reaches_the_model_on_a_turn_or_two_not_every_line(mode):
     replies = ["Ah, tap leak, bugger."] + ["Yeah, righto."] * 9
-    d = make_cast(JOB, Script(*replies), 2, None, past=[{"mood": 1}], mode=mode)[1]
+    d = make_cast(JOB, (Script if mode == "scripted" else Slots)(*([] if mode == "scripted" else [JOB]), *replies), 2, None, past=[{"mood": 1}], mode=mode)[1]
     d.heard(d.opening()[0].text, False)
     for text in ["My tap is leaking."] + ["Do you like your job?"] * 9:
         talk(d, text)
@@ -134,7 +134,8 @@ def test_two_calls_at_once_keep_their_own_story_mood_and_facts():
 
     jobs = [make_job(1), make_job(2)]
     pasts = [[{"story": 0, "mood": 1, "site": 0}], [{"story": 1, "mood": 2, "site": 1}, {"story": 2, "mood": 3, "site": 2}]]
-    daves = [make_cast(job, Slow(*["Ah, bugger."] * 12), 2, None, past=past)[1] for job, past in zip(jobs, pasts)]
+    replies = ["Ah, bugger. Swing by {DAY}, {TIME}.", "Too easy. It's {PRICE}, all up.", "Text me on {MOBILE}."] + ["Ah, bugger."] * 9
+    daves = [make_cast(job, Slow(*replies), 2, None, past=past)[1] for job, past in zip(jobs, pasts)]
     for d in daves:
         d.heard(d.opening()[0].text, False)
 

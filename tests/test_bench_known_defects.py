@@ -1,8 +1,7 @@
-"""Defects the bench work found in code's routing, 19 Dec. No model: a stub that answers "Model." stands in for a working one.
-Strict xfail: each turns into a failure the day it's fixed, so this file is updated then. line/ is not changed from here."""
+"""Call 70's defects, found by the bench work on 19 Dec as code's routing. They were strict xfails until the slot design (line/slots.py):
+now the model reads the turn, so code can't answer "another day" with the same day, or "repeat it" with the price.
+The models here are stubs: "Model." stands in for a working one, and Repeats for one that says the fact it was asked for again."""
 import asyncio
-
-import pytest
 
 from line.free_dave import FreeDave
 from line.free_maya import FreeMaya
@@ -14,6 +13,20 @@ JOB = Job("Thursday", "afternoon", 3, 15, 180, "0491570313", "put the dog out th
 class Alive:
     async def write(self, messages):
         yield "Model."
+
+
+class Repeats:
+    """A model that says his mobile again when the caller asks for it, and otherwise just nods."""
+    def __init__(self):
+        self.times = 0
+
+    async def write(self, messages):
+        asked = messages[-1]["content"].lower()
+        if "repeat" in asked or "phone number" in asked:
+            self.times += 1
+            yield ("Course, his mobile's {MOBILE}.", "Sure, it's {MOBILE}.")[self.times % 2]
+        else:
+            yield "Model."
 
 
 def said(who, text):
@@ -33,30 +46,26 @@ def dave_after_the_day():
     return d
 
 
-@pytest.mark.xfail(strict=True, reason="asked_for reads 'another day' as asking the day: code says 'Thursday. Thursday afternoon.' (call 70)")
 def test_another_day_is_not_answered_with_the_same_day():
     assert "Thursday" not in said(dave_after_the_day(), "Can you do me another day? I'm busy on that day.")
 
 
-@pytest.mark.xfail(strict=True, reason="'Do you work Saturday?' routes to the day: code says the booked day again (bench router probe)")
 def test_do_you_work_saturday_is_not_answered_with_the_booked_day():
     assert "Thursday" not in said(dave_after_the_day(), "Do you work Saturday?")
 
 
 def maya_at_the_mobile():
-    m = FreeMaya(JOB, Alive())
+    m = FreeMaya(JOB, Repeats())
     m.heard(" ".join(line.text for line in m.opening()), False)
     for text in ("Thursday.", "Quarter past three.", "I don't know."):
         said(m, text)
     return m
 
 
-@pytest.mark.xfail(strict=True, reason="Maya, having just asked for his mobile, repeats the PRICE to 'Can you repeat it again?' (call 70)")
 def test_maya_repeats_the_mobile_she_just_asked_about():
     assert facts_in(said(maya_at_the_mobile(), "No. Can you repeat it again?"), JOB) == {"address"}
 
 
-@pytest.mark.xfail(strict=True, reason="'No. His phone number.' isn't read as a request: she asks for it again (call 70)")
 def test_his_phone_number_gets_his_phone_number():
     m = maya_at_the_mobile()
     said(m, "No. Can you repeat it again?")

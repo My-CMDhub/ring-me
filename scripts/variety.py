@@ -3,13 +3,14 @@
     .venv/bin/python scripts/variety.py        writes results/variety.json ("before" is the same run on the code of 7450a9d, kept as it was)
 
 Memory is on, so each call is the caller's next one (a day apart, so the daily limit doesn't stop them). A stand-in model gives the
-fact the card says is due and a line of chat, so only code's own words can repeat: the model's chat is left out of the count, and so
+facts the card nudges towards, as slots, and a line of chat, so only code's own words can repeat: the model's chat is left out of the count, and so
 are the fixed safety words (the AI line). The caller's lines change from call to call, and each call reaches the temper steps,
 "which bit", the sheet line, a "hang on", a check-in, a model failure, a cut-in, the wrap-up check and goodbye.
 It says nothing about what the real model writes: only a run with it, or a real call, can show that.
 """
 import asyncio
 import json
+import re
 import sys
 import tempfile
 from collections import defaultdict
@@ -35,8 +36,12 @@ CHATTY = ("Do you like your job?", "Is it hot there today?", "How long have you 
           "Are you working on a house?", "What are you building?")
 
 
+SAYS = {"{DAY}": "Swing by {DAY}.", "{TIME}": "It's {TIME}.", "{PRICE}": "It's {PRICE}, all up.", "{MOBILE}": "Text me on {MOBILE}.",
+        "{TASK}": "I need you to {TASK}."}
+
+
 class Stand_in:
-    """Says the card's due fact in the card's words, after a line of chat. `fail` makes the next request fail, as when credit ran out."""
+    """Gives the facts the card nudges towards, as slots, after a line of chat. `fail` makes the next request fail, as when credit ran out."""
     def __init__(self):
         self.fail = False
 
@@ -44,8 +49,9 @@ class Stand_in:
         if self.fail:
             self.fail = False
             raise RuntimeError("down")
-        card = next((m["content"] for m in messages if m["role"] == "system" and "Say it like" in m["content"]), "")
-        due = card.split("Say it like: '")[1].split("\n")[0].rstrip("'") if "Say it like: '" in card else ""
+        card = next((m["content"] for m in reversed(messages) if m["role"] == "system"), "")
+        nudge = re.search(r"(?:give them(?: the next bit:)?|with) ((?:\{[A-Z]+\}(?: and )?)+)\.", card)
+        due = " ".join(SAYS[s] for s in re.findall(r"\{[A-Z]+\}", nudge[1])) if nudge else ""
         yield f"{CHAT} {due}".strip()
 
 

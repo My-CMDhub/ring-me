@@ -28,6 +28,24 @@ class Script:
             yield reply[i:i + 7]
 
 
+class Slots(Script):
+    """A model that keeps the slot rule (line/slots.py): each right value in its replies goes out as its slot, as a model following the
+    rule would write it. Wrong values stay as written. What a real model writes is the bench's to measure, not this."""
+    def __init__(self, job, *replies):
+        super().__init__(*replies)
+        self.job = job
+
+    async def write(self, messages):
+        from line.slots import to_slots
+        self.asked.append(messages)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        reply = to_slots(reply, self.job)
+        for i in range(0, len(reply), 7):
+            yield reply[i:i + 7]
+
+
 def talk(dave, text, cut=None):
     """One turn. Returns the lines he said. `cut` is how much of it the caller let him say."""
     async def go():
@@ -367,6 +385,22 @@ def test_the_model_is_luna_with_reasoning_off_and_is_charged_what_it_used(tmp_pa
     assert asyncio.run(read(m)) == "Yeah mate"
     assert sent[0]["model"] == "gpt-5.6-luna" and sent[0]["reasoning_effort"] == "none"
     assert m.meter.total == pytest.approx(500 * 0.2e-6 + 20 * 1.2e-6)
+
+
+def test_the_model_reports_failing_after_three_failed_requests_in_a_row_and_ok_once_one_works(tmp_path, caplog):
+    replies = [httpx.Response(429, json={"error": {"message": "no credit", "code": "insufficient_quota"}})] * 3 + [stream("ok")]
+
+    def handler(request):
+        return replies.pop(0)
+    m = model(tmp_path, handler)
+    assert m.health == "ok"
+    for n in range(3):
+        with pytest.raises(Exception):
+            asyncio.run(read(m))
+        assert m.health == ("failing" if n == 2 else "ok")
+    assert "the model is failing" in caplog.text
+    asyncio.run(read(m))
+    assert m.health == "ok"
 
 
 def test_a_failed_request_is_not_quietly_repeated(tmp_path):

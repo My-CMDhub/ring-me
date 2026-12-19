@@ -336,17 +336,12 @@
  "after": {
   "free": {
    "calls": 7,
-   "code_made_lines": 107,
-   "distinct": 82,
-   "recur_across_calls": 22,
+   "code_made_lines": 84,
+   "distinct": 69,
+   "recur_across_calls": 13,
    "recur_in_calls_running": 0,
    "most_calls_one_line_is_in": 3,
    "lines": {
-    "What's the problem, mate?": [
-     0,
-     3,
-     6
-    ],
     "Which bit, mate? The day or the time?": [
      0,
      5
@@ -356,29 +351,17 @@
      3,
      6
     ],
-    "Righto, quick as ya can, mate.": [
-     0,
-     5
-    ],
     "You still there, mate?": [
      0,
      5
     ],
-    "Yeah, righto.": [
-     0,
-     4
-    ],
-    "Sorry mate, you dropped out on me. Say that again?": [
+    "Oh, and one more thing!": [
      0,
      3,
      6
     ],
     "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!": [
      0,
-     4
-    ],
-    "What's the trouble, mate?": [
-     1,
      4
     ],
     "What'd you miss, mate? The day or the time?": [
@@ -389,23 +372,11 @@
      1,
      4
     ],
-    "Righto, I'll wait. Be quick, yeah?": [
-     1,
-     6
-    ],
     "Mate? You there?": [
      1,
      6
     ],
-    "Yeah, I hear ya.": [
-     1,
-     5
-    ],
-    "That's all I need.": [
-     1,
-     4
-    ],
-    "You cut out there, mate. Say again?": [
+    "Oh, and another thing!": [
      1,
      4
     ],
@@ -413,19 +384,11 @@
      1,
      5
     ],
-    "So what's up, mate?": [
-     2,
-     5
-    ],
     "Yeah, yeah, hang on a sec.": [
      2,
      5
     ],
-    "Yeah, true.": [
-     2,
-     6
-    ],
-    "Lost you for a sec, mate. What was that?": [
+    "Oh yeah, and one last thing!": [
      2,
      5
     ],

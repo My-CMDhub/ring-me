@@ -12,7 +12,7 @@ from line.free_dave import FreeDave
 from line.free_maya import FreeMaya
 from line.job import FACTS, Job, digits, facts_in, make_job, not_small_talk
 from line.world import WORLD
-from tests.test_dave import Script
+from tests.test_dave import Script, Slots
 
 TAP = Job(day="Tuesday", part="afternoon", hour=3, minute=15, price=150, mobile="0491570156", task="clear everything out from under the sink")
 JOBS = [TAP] + [make_job(seed) for seed in range(12)]
@@ -35,13 +35,13 @@ MADE_UP = [
 
 
 def dave_after_a_question(job):
-    d = FreeDave(job, Script(), 2)
+    d = FreeDave(job, Slots(job), 2)
     d.problem, d._may_pass_to_maya, d.said = "my tap's leaking", True, set(FACTS)
     return d
 
 
 def maya_after_the_sheet(job):
-    m = FreeMaya(job, Script())
+    m = FreeMaya(job, Slots(job))
     m.marks = {f: "right" for f in FACTS}
     return m
 
@@ -75,9 +75,9 @@ def test_the_world_holds_no_fact_of_any_job():
 
 
 def test_both_models_get_the_same_world_and_the_same_boundary_in_every_call():
+    from line.free_dave import PERSONA as DAVE
     from line.free_maya import PERSONA as MAYA
-    prompts = {FreeDave(job, Script(), 2)._prompt("hi")[0]["content"] for job in JOBS[:3]}
-    assert len(prompts) == 1 and WORLD in prompts.pop() and WORLD in MAYA     # nothing in them moves with the job
+    assert WORLD in DAVE and WORLD in MAYA                    # constants: nothing in them moves with the job
     assert "Maya'd know" in WORLD and "check with Dave" in WORLD and "Never make up" in WORLD
 
 
@@ -104,7 +104,7 @@ def words(lines):
 
 
 def test_call_35_all_up_for_what_is_what_the_price_covers_not_the_task():
-    d = FreeDave(TAP, Script("Ah, bugger. I'll swing by Tuesday arvo, quarter past three.",
+    d = FreeDave(TAP, Slots(TAP, "Ah, bugger. I'll swing by Tuesday arvo, quarter past three.",
                              "Righto. A hundred and fifty dollars, all up.",
                              "That covers the call-out, labour and standard parts like washers."), 2)
     d.heard(d.opening()[0].text, False)
@@ -116,7 +116,7 @@ def test_call_35_all_up_for_what_is_what_the_price_covers_not_the_task():
 
 
 def test_unknown_gets_daves_boundary_line_when_the_model_makes_something_up():
-    d = FreeDave(TAP, Script("We use Reece taps, mate.", "Mostly Reece ones, mate."), 2)
+    d = FreeDave(TAP, Slots(TAP, "We use Reece taps, mate.", "Mostly Reece ones, mate."), 2)
     d.problem, d.said = "my tap's leaking", set(FACTS)
     said = words(talk(d, "What brand of taps do you use?"))
     assert "Reece" not in said and ("Maya" in said or "Dunno" in said)
@@ -125,7 +125,7 @@ def test_unknown_gets_daves_boundary_line_when_the_model_makes_something_up():
 # The mobile, one digit at a time
 
 def test_call_35_the_third_ask_for_the_number_slowly_is_read_one_digit_at_a_time():
-    d = FreeDave(TAP, Script(), 2)
+    d = FreeDave(TAP, Slots(TAP), 2)
     d.problem, d.said = "my tap's leaking", {"day", "time", "price", "address"}
     lines = []
     for text in ("Can you say the number slowly?", "Sorry, the number again slowly please?",
@@ -138,11 +138,11 @@ def test_call_35_the_third_ask_for_the_number_slowly_is_read_one_digit_at_a_time
 
 
 def test_call_35_one_by_one_gets_the_digits_at_once_from_dave_and_maya():
-    d = FreeDave(TAP, Script(), 2)
+    d = FreeDave(TAP, Slots(TAP, "Righto, {MOBILE}."), 2)
     d.problem, d.said = "my tap's leaking", {"day", "time", "price", "address"}
     said = talk(d, "each digit one by one very slowly, please")
     assert any(l.speed == DIGIT_SPEED and "four, nine, one, five" in l.text for l in said)
-    m = FreeMaya(TAP, Script())
+    m = FreeMaya(TAP, Slots(TAP, "Course. His mobile's {MOBILE}."))
     m.heard(m.opening()[0].text, False)
     m.marks = {"day": "right", "time": "right", "price": "right"}
     said = talk(m, "Can you tell me his number each digit one by one very slowly, please")
@@ -150,7 +150,7 @@ def test_call_35_one_by_one_gets_the_digits_at_once_from_dave_and_maya():
 
 
 def test_maya_reads_it_one_digit_at_a_time_the_third_time():
-    m = FreeMaya(TAP, Script())
+    m = FreeMaya(TAP, Slots(TAP, "Sure. His mobile's {MOBILE}.", "Course. It's {MOBILE}.", "Yep, nice and slow. {MOBILE}."))
     m.heard(m.opening()[0].text, False)
     m.marks = {"day": "right", "time": "right", "price": "right"}
     speeds = [[l.speed for l in talk(m, "Can you say the mobile number again slowly?") if TAP.mobile in digits(l.text) or "oh-four" in l.text.lower() or "four, nine" in l.text]
@@ -161,7 +161,7 @@ def test_maya_reads_it_one_digit_at_a_time_the_third_time():
 # Maya: a correction sounds like one, and she stays for questions after the sheet
 
 def test_call_35_a_correction_never_starts_no_worries():
-    m = FreeMaya(TAP, Script("No worries, he said Tuesday, in the arvo. And what time did he give you?"))
+    m = FreeMaya(TAP, Slots(TAP, "No worries, he said Tuesday, in the arvo. And what time did he give you?"))
     m.heard(m.opening()[0].text, False)
     said = words(talk(m, "He said Monday"))
     assert m.marks["day"] == "wrong"
@@ -169,7 +169,7 @@ def test_call_35_a_correction_never_starts_no_worries():
 
 
 def done_but_the_task(*replies):
-    m = FreeMaya(TAP, Script("Lovely.", "Lovely.", "Lovely.", "Lovely.", *replies))
+    m = FreeMaya(TAP, Slots(TAP, "Lovely.", "Lovely.", "Lovely.", "Lovely.", *replies))
     m.heard(m.opening()[0].text, False)
     for a in ("Tuesday.", "Quarter past three.", "A hundred and fifty.", "0491 570 156."):
         talk(m, a)
@@ -220,7 +220,8 @@ def test_unknown_after_the_sheet_gets_her_boundary_line_when_the_model_makes_som
 # Dave: job first, for a returning caller too
 
 def test_call_35_a_returning_caller_asking_about_last_time_is_still_asked_whats_wrong():
-    d = FreeDave(TAP, Script("Ah, dripping tap, bugger. I'll swing by Tuesday arvo, quarter past three."), 2,
+    d = FreeDave(TAP, Slots(TAP, "We'll get to that. What's wrong at your place this time, mate?",
+                            "Ah, dripping tap, bugger. I'll swing by Tuesday arvo, quarter past three."), 2,
                  before={"day": "right", "time": "wrong", "price": "wrong", "address": "right", "task": "right"})
     d.heard(d.opening()[0].text, False)
     said = words(talk(d, "Can you tell me the price and both things I got wrong?"))
@@ -230,7 +231,7 @@ def test_call_35_a_returning_caller_asking_about_last_time_is_still_asked_whats_
 
 
 def test_a_world_question_in_the_middle_of_the_sheet_is_answered_and_not_marked():
-    m = FreeMaya(TAP, Script("Tuesday, lovely. And the time?", "Usually about an hour, love. So what time did he say?"))
+    m = FreeMaya(TAP, Slots(TAP, "Tuesday, lovely. And the time?", "Usually about an hour, love. So what time did he say?"))
     m.heard(m.opening()[0].text, False)
     talk(m, "Tuesday.")
     said = words(talk(m, "How much time will the job take?"))
@@ -243,7 +244,7 @@ RUN = make_job(20261213)                                        # Wednesday morn
 
 
 def dave_told_everything(*replies):
-    d = FreeDave(RUN, Script(*replies), 2)
+    d = FreeDave(RUN, Slots(RUN, *replies), 2)
     d.heard(d.opening()[0].text, False)
     d.problem, d.said = "my tap's leaking", set(FACTS)
     return d
@@ -260,8 +261,9 @@ def test_run_what_the_price_is_for_goes_to_the_model_and_never_repeats_the_last_
 
 
 def test_run_a_wrong_price_with_for_what_gets_the_right_price_once_then_what_it_covers():
-    d = dave_told_everything("That covers the call-out, labour and standard parts like washers.")
+    d = dave_told_everything("Nah, {PRICE}, mate. That covers the call-out, labour and standard parts like washers.")
     said = words(talk(d, "A hundred and something all up for what?"))
+    assert "price WRONG (it's {PRICE})" in d.model.asked[-1][-2]["content"] and "time WRONG" not in d.model.asked[-1][-2]["content"]
     assert "two hundred and fifty" in said.lower() and "half past nine" not in said and "car" not in said
 
 
@@ -283,7 +285,7 @@ def test_run_dave_checks_then_goes_on_the_second_remark_that_is_no_question():
 
 
 def maya_on_the_mobile(*replies):
-    m = FreeMaya(RUN, Script(*replies))
+    m = FreeMaya(RUN, Slots(RUN, *replies))
     m.heard(m.opening()[0].text, False)
     m.marks = {"day": "right", "time": "right", "price": "right"}
     return m
@@ -303,7 +305,7 @@ def card(m):
 
 
 def test_run_one_digit_at_a_time_is_only_the_mobile_and_never_the_time():
-    m = maya_on_the_mobile()
+    m = maya_on_the_mobile("Sure, it's {MOBILE}.")
     lines = talk(m, "Can you tell me the number one digit at a time?")
     assert not any("half past nine" in l.text for l in lines)
     assert any(l.speed == DIGIT_SPEED and RUN.mobile in digits(l.text) for l in lines)
@@ -328,7 +330,7 @@ def test_run_the_ending_invites_questions_and_she_does_not_hang_up():
 # Real-model run on f44f300 (13 Dec): the price put right, then Mick and the mobile, and never what the price covers
 
 def dave_before_the_mobile(*replies):
-    d = FreeDave(RUN, Script(*replies), 2)
+    d = FreeDave(RUN, Slots(RUN, *replies), 2)
     d.heard(d.opening()[0].text, False)
     d.problem, d.said, d._beat = "my tap's leaking", {"day", "time", "price"}, 1     # Mick's second half is due before the mobile
     d._quiet = 2                                                # and the mobile is overdue, as in the run
@@ -341,8 +343,6 @@ def dave_before_the_mobile(*replies):
 def test_run_a_wrong_price_for_what_gets_the_price_then_what_it_covers_before_mick_or_the_mobile(model):
     d = dave_before_the_mobile(model)
     said = [l.text for l in talk(d, "A hundred and something all up for what?")]
-    assert "two hundred and fifty" in said[0].lower()
-    covers = next(i for i, l in enumerate(said) if "covers the call-out" in l)
-    assert not any("Mick" in l or "address" in facts_in(l, RUN) for l in said[:covers])
-    assert "They asked what the price covers" in d.model.asked[0][-2]["content"]
-    assert sum("price" in facts_in(l, RUN) for l in said) == 1
+    assert "price WRONG (it's {PRICE})" in d.model.asked[0][-2]["content"]
+    assert sum("price" in facts_in(l, RUN) for l in said) == (model.startswith("Two"))     # the model's to say: code adds no fact
+    assert not any("Mick" in l or "address" in facts_in(l, RUN) for l in said)

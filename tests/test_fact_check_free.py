@@ -8,7 +8,8 @@ from line.dave import THATS_IT
 from line.free_dave import FreeDave
 from line.job import FACTS, TASKS, facts_in, make_job, not_small_talk, wrong_claims
 from line.maya import mark
-from tests.test_dave import Script, talk
+from line.slots import to_slots
+from tests.test_dave import Script, Slots, talk
 from tests.test_first_real_call import JOB
 
 AI_LINE = "I'm an AI character"
@@ -16,7 +17,7 @@ LEAK = "My kitchen tap is leaking."
 
 
 def free(*replies, said=(), problem=None):
-    d = FreeDave(JOB, Script(*replies), 2)
+    d = FreeDave(JOB, Slots(JOB, *replies), 2)
     d.heard(d.opening()[0].text, False)
     d.said, d.problem = set(said), problem
     return d
@@ -41,9 +42,10 @@ def test_a_right_read_back_does_not_get_yeah_nah():
 # Counted only by the stricter reading
 
 def test_a_wrong_time_checked_again_is_put_right_not_waved_through():
-    d = free("a", "b", said={"day", "time", "price"}, problem=LEAK)
+    d = free("Nah, {DAY}, {TIME}.", "Nah, {TIME}, mate. And it's {PRICE}.", said={"day", "time", "price"}, problem=LEAK)
     say(d, "Thanks, Dave, so you'll come Thursday morning at quarter past eight.")
     assert "time" in facts_in(say(d, "Right, Wednesday at eight fifteen then, and how much will it cost?"), JOB)
+    assert "time WRONG" in d.model.asked[-1][-2]["content"] and "day RIGHT" in d.model.asked[-1][-2]["content"]
 
 
 # Not counted, but a listener hears them
@@ -63,9 +65,9 @@ def test_a_task_said_at_the_start_of_a_sentence_counts(task, line):
 @pytest.mark.parametrize("line, said", [("You need to clear everything out from under the sink.", {"day", "time", "price", "address"}),
                                         ("I've been plumbing a fair while; it'll be two hundred and sixty dollars, all up.", {"day", "time"})])
 def test_the_sink_task_and_the_word_plumbing_are_not_another_job(line, said):
-    d = FreeDave(dataclasses.replace(JOB, task=TASKS[0]), Script(), 2)
+    d = FreeDave(dataclasses.replace(JOB, task=TASKS[0]), Slots(dataclasses.replace(JOB, task=TASKS[0])), 2)
     d.problem, d.said = "The tap is leaking badly.", said
-    assert d._wrong_for_small_talk(line) == []
+    assert d._slot_wrong(to_slots(line, d.job)) == []
 
 
 def test_a_semicolon_between_time_and_price_is_not_one_number():
@@ -74,7 +76,7 @@ def test_a_semicolon_between_time_and_price_is_not_one_number():
 
 def test_the_card_gives_the_mobile_in_words_dave_can_say_to_the_caller():
     d = free(said={"day", "time", "price"}, problem=LEAK)
-    assert "for them" not in d._card_text()
+    assert "for them" not in d._card("Okay.", False, ["address", "task"], set(), set())
 
 
 def test_the_ai_line_is_not_said_again_once_they_have_accepted_it():
@@ -99,7 +101,7 @@ def test_the_sheet_line_names_the_value_and_never_comes_twice_in_a_row():
 
 
 def test_the_kitchen_tap_still_gets_the_price():
-    d = free("Yeah.", said={"day", "time"}, problem="The tap is leaking.")
+    d = free("Your job'll be two hundred and sixty dollars, all up.", said={"day", "time"}, problem="The tap is leaking.")
     assert "price" in facts_in(say(d, "How much will the kitchen tap cost?"), JOB)
 
 
@@ -114,11 +116,11 @@ def test_a_new_straight_question_still_gets_the_ai_line():
                                   "Yeah mate, no worries, I'll bring one."])
 def test_card_words_and_made_up_promises_are_never_spoken(line):
     d = free(said={"day", "time", "price"}, problem=LEAK)
-    assert d._wrong_for_small_talk(line)
+    assert d._slot_wrong(line)
     assert "card" in line or not_small_talk(line, JOB)                 # scripted Dave has no card
 
 
 def test_a_right_read_back_gets_codes_short_yes_without_the_values_again():         # call 67: the values again read as a formula
-    d = free("Too easy.", said={"day", "time", "price"}, problem=LEAK)
+    d = free("Yep, Wednesday, quarter past seven, two sixty, spot on.", "Yep, you got it.", said={"day", "time", "price"}, problem=LEAK)
     reply = say(d, "Okay, Wednesday at 7:15 am for $260 all up.")
-    assert reply.split(". Too easy")[0] + "." in THATS_IT
+    assert reply == "Yep, you got it." and "short yes, without the value again" in d.model.asked[0][-2]["content"]

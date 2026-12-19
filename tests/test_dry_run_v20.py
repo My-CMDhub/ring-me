@@ -43,6 +43,8 @@ def test_every_wording_of_his_mobile_says_it_once(n):
 @pytest.mark.parametrize("cls", [Dave, FreeDave])
 def test_your_number_gets_it_once(cls):
     d = dave(cls, said=("day", "time", "price", "address"))
+    if cls is FreeDave:                                         # the model's turn now: its slot is said once, whatever it writes
+        d.model.replies.insert(0, "Yeah, it's {MOBILE}. Text me on {MOBILE}.")
     assert text(answer(d, "Your number?")).lower().count(NUMBER) == 1
 
 

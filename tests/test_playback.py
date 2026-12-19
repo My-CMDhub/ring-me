@@ -12,9 +12,10 @@ from line.call import Line, Played, wants_the_floor
 from line.dave import DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, Dave, paced
 from line.free_dave import FreeDave
 from line.free_maya import FreeMaya
+from line.slots import to_slots
 from line.job import FACTS, facts_in, one_by_one, rough, spoken
 from tests.test_call import TALKING, Actor, Scene
-from tests.test_dave import Script, talk
+from tests.test_dave import Script, Slots, talk
 from tests.test_first_real_call import JOB, LEAK
 from tests.test_mixer import level
 
@@ -47,7 +48,7 @@ def words(lines):
 
 
 def dave_knows_the_job(cls=Dave, *replies):
-    d = cls(JOB, Script(*replies), 2)
+    d = cls(JOB, Script(*replies) if cls is Dave else Slots(JOB, *replies), 2)
     d.heard(d.opening()[0].text, False)
     d.problem, d.said = LEAK, {"day", "time", "price"}
     return d
@@ -79,7 +80,7 @@ def test_his_first_mention_stays_quick_and_in_passing_and_the_repeat_is_grouped(
 
 
 def test_maya_always_says_his_mobile_in_groups():
-    m = FreeMaya(JOB, Script())
+    m = FreeMaya(JOB, Slots(JOB, "Sure, his mobile's {MOBILE}."))
     m.marks = {"day": "right", "time": "right", "price": "right"}
     lines = answer(m, "Sorry, what was his number again?")
     mobile = [l for l in lines if GROUPS[2] in l.text.lower()]
@@ -247,7 +248,7 @@ def test_free_daves_card_says_where_he_was_cut_and_what_they_missed():
     d, price = price_cut_after(3, FreeDave, "Righto. Your job'll be two hundred and sixty, all up.", "Ha, yeah, mate.")
     answer(d, "I was saying, my neighbour has a dog.")
     card = d.model.asked[-1][-2]["content"]
-    heard, unheard = " ".join(price.text.split()[:3]), " ".join(price.text.split()[3:])
+    heard, unheard = (to_slots(t, JOB) for t in (" ".join(price.text.split()[:3]), " ".join(price.text.split()[3:])))
     assert f"You were cut off after: '" in card and f"{heard}'." in card and f"They did not hear: '{unheard}'." in card
 
 
@@ -259,7 +260,7 @@ def test_free_daves_card_has_no_cut_line_after_a_reply_that_played_in_full():
 
 
 def test_free_mayas_card_says_where_she_was_cut():
-    m = FreeMaya(JOB, Script("Lovely. And what time did he say?", "Sure, love. What time?"))
+    m = FreeMaya(JOB, Slots(JOB, "Lovely. And what time did he say?", "Sure, love. What time?"))
     m.heard(m.opening()[0].text, False)
     answer(m, "Wednesday.", cut=1)
     answer(m, "Sorry, I talked over you.")
@@ -279,11 +280,11 @@ def test_uh_huh_after_a_fact_is_not_a_what_and_he_moves_on():
 
 @pytest.mark.parametrize("ack", ["Mm-hm.", "Uh huh.", "Hmm.", "Ah, okay.", "Cool."])
 def test_free_dave_takes_a_listening_noise_like_okay_a_short_word_and_the_next_thing(ack):
-    d = dave_knows_the_job(FreeDave, "Yeah, righto.")
+    d = dave_knows_the_job(FreeDave, "Righto. Your job'll be {PRICE}, all up.")
     d.said = {"day", "time"}
     said = words(answer(d, ack))
     assert "price" in facts_in(said, JOB) and len(said.split()) < 25
-    assert "listening" in d.model.asked[-1][-2]["content"]
+    assert "listening" in d.model.asked[-1][-2]["content"] and "{PRICE}" in d.model.asked[-1][-2]["content"]
 
 
 def test_is_that_the_last_one_is_not_a_request_to_say_it_again():

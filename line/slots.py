@@ -1,0 +1,155 @@
+"""Facts only as slots (Dhruv's design, 19 Dec; plan/REDESIGN.md). The model writes the whole reply and puts each fact in as a slot:
+{DAY}, {TIME}, {PRICE}, {MOBILE}, {MOBILE_PART:last3}, {TASK}. Code fills each with the exact words, so a value can't be wrong.
+A value written without its slot, a slot that doesn't exist, or a slot bent into something else ("{PRICE} extra") is caught here,
+and the character's own checks (free_dave.py, free_maya.py) do the rest.
+"""
+import asyncio
+import re
+import time
+from contextlib import aclosing
+
+from line.dave import sentences
+from line.job import WORDS, facts_in, says_task, short, spoken
+from line.world import true_to_world
+
+SLOT = re.compile(r"\{\s*([A-Za-z_]+)\s*(?::\s*([a-z]+)\s*(\d+)\s*)?\}")
+FACT = {"DAY": "day", "TIME": "time", "CLOCK": "time", "PRICE": "price", "MOBILE": "address", "TASK": "task"}
+SLOT_OF = {fact: f"{{{name}}}" for name, fact in FACT.items() if name != "CLOCK"}
+NAME = {"day": "the day", "time": "the time", "price": "the price", "address": "the mobile", "task": "the task"}
+GROUPS = ((0, 4), (4, 7), (7, 10))                              # how a mobile is said: oh-four-nine-one, five-seven-oh, three-one-three
+DOWN_AFTER = 2                  # model requests failed in a row before a character stops trying it first (it still tries, to see it's back)
+HOLD_AFTER = 1.2                # seconds: a model's first sentence later than this gets a short holding line from code first
+
+RULES = """FACTS ONLY AS SLOTS. You don't know the booking's values and never write them. Write a slot and code puts the exact words in:
+{DAY} the day. {TIME} the time, with morning or afternoon. {CLOCK} the same time the way a digital clock says it ("seven \
+forty-five"), for "what does that mean?" or "in digits". {PRICE} the price, all up, in dollars. {MOBILE} Dave's whole mobile.
+{MOBILE_PART:first4}, {MOBILE_PART:last3}, {MOBILE_PART:group2}: part of his mobile, the first or last 1 to 9 digits, or group 1, \
+2 or 3 (it's said in three groups: four digits, three, three). {TASK} what the caller has to do, worded to follow "you to" \
+("I need you to {TASK}", "he needs you to {TASK}").
+Never write a day, a clock time, an amount, digits or the task yourself, not even one the caller said: a line with one is thrown \
+away. A slot is only ever the value itself: never "about {TIME}", "{PRICE} extra", "not {DAY}" or "{DAY} or another day"."""
+
+# A slot bent into something else: a guess, an extra, a "not", another choice beside it.
+MISUSE = re.compile(r"\b(?:about|around|roughly|approx\w*|maybe|probably|not|instead of|other than|plus|minus|after|until|till|under|over|"
+                    r"more than|less than|than)\s+\{|"
+                    r"\}\s*(?:-?ish\b|extra\b|more\b|less\b|plus\b|per\b|each\b|off\b|instead\b|later\b|earlier\b|on top\b|"
+                    r"or\s+(?:so|later|earlier|more|less|thereabouts|another|any|a different|\{|[a-z]+day\b|\d))", re.I)
+
+
+PART_OF_DAY = re.compile(r"\b(?:morning|afternoon|arvo)\b", re.I)
+
+
+def values(job, who="dave"):
+    """Each slot's words. Dave's task is "before I get there", Maya's "before he gets there"; her time is said as she says it."""
+    task = job.task.replace("he gets", "I get") if who == "dave" else job.task
+    part = "arvo" if job.part == "afternoon" else job.part
+    return {"DAY": job.day, "TIME": f"{short(job, 'time')}{',' * (who != 'dave')} in the {part}", "PRICE": f"{short(job, 'price')} dollars",
+            "MOBILE": spoken(job.mobile), "TASK": task, "CLOCK": f"{WORDS[job.hour]} {WORDS.get(job.minute, 'forty-five')}"}
+
+
+def mobile_part(mobile, kind, n):
+    n = int(n)
+    if kind == "first" and 0 < n < len(mobile):
+        return mobile[:n]
+    if kind == "last" and 0 < n < len(mobile):
+        return mobile[-n:]
+    if kind == "group" and 1 <= n <= len(GROUPS):
+        return mobile[slice(*GROUPS[n - 1])]
+    return None
+
+
+def digit_words(run):
+    return ", ".join("oh" if d == "0" else WORDS[int(d)] for d in run)
+
+
+def fill(text, job, who="dave", mobile=None, parts=True):
+    """(the sentence with each slot's words in, the facts its slots give, the mobile parts in it as words, what's wrong with its slots).
+    `mobile` is the words for {MOBILE} when it isn't the usual (one digit at a time); `parts` False leaves mobile parts out."""
+    words, facts, said, bad = values(job, who), set(), [], []
+    if mobile:
+        words["MOBILE"] = mobile
+    if PART_OF_DAY.search(SLOT.sub(" ", text)):                 # "{DAY} arvo, {TIME}": the part of day once
+        words["TIME"] = short(job, "time")
+
+    def put(m):
+        name = m[1].upper()
+        if name == "MOBILE_PART" and m[2] and (run := mobile_part(job.mobile, m[2], m[3])):
+            said.append(digit_words(run))
+            return said[-1] if parts else ""
+        if name in words and not m[2]:
+            facts.add(FACT[name])
+            return words[name]
+        bad.append(f"no such slot: {m[0]}")
+        return ""
+    filled = SLOT.sub(put, text)
+    if re.search(r"[{}]", filled):
+        bad.append("a broken slot")
+    return re.sub(r"(^|[.!?] )([a-z])", lambda m: m[1] + m[2].upper(), filled), facts, said, bad
+
+
+def slots_in(text):
+    return {FACT.get(m[1].upper(), "address") for m in SLOT.finditer(text)}
+
+
+def unslotted(text, job):
+    """A fact of this job written out instead of as its slot. Wrong values are the character's checks' to catch."""
+    rest = true_to_world(SLOT.sub(" ", text))
+    found = facts_in(rest, job) | ({"task"} if says_task(rest, job.task) else set())
+    return [f"{NAME[f]} written without its slot" for f in FACT.values() if f in found]
+
+
+def misused(text):
+    return [f"a slot used as something else: '{m[0].strip()}'" for m in MISUSE.finditer(text)]
+
+
+def to_slots(text, job):
+    """A line that went out, with each value put back as its slot: what the model sees of what was said."""
+    v, part = values(job), "arvo" if job.part == "afternoon" else job.part
+    forms = {"{MOBILE}": [digit_words(job.mobile), spoken(job.mobile)], "{CLOCK}": [v["CLOCK"]],
+             "{TIME}": [f"{short(job, 'time')}{comma} in the {p}" for comma in ("", ",") for p in (job.part, part)] + [short(job, "time")],
+             "{PRICE}": [v["PRICE"], short(job, "price")], "{TASK}": [v["TASK"], job.task], "{DAY}": [job.day],
+             **{f"{{MOBILE_PART:group{k}}}": [group] for k, group in enumerate(spoken(job.mobile).split(", "), 1)}}
+    for slot, ways in forms.items():
+        for way in sorted(ways, key=len, reverse=True):
+            text = re.sub(re.escape(way), slot, text, flags=re.I)
+    return text
+
+
+async def written(model, messages, deadline, hold=None):
+    """The model's sentences as they come, all within `deadline` seconds. If the first is later than HOLD_AFTER, `hold()` (a Line)
+    comes first, so the caller isn't left in silence. Errors are the caller's to handle."""
+    give_up = time.monotonic() + deadline
+    async with aclosing(sentences(model.write(messages))) as stream:
+        first = asyncio.ensure_future(anext(stream, None))
+        try:
+            if hold:
+                done, _ = await asyncio.wait({first}, timeout=HOLD_AFTER)
+                if not done:
+                    yield hold()
+            sentence = await asyncio.wait_for(first, give_up - time.monotonic())
+            while sentence is not None:
+                yield sentence
+                sentence = await asyncio.wait_for(anext(stream, None), give_up - time.monotonic())
+        finally:
+            first.cancel()
+
+
+class Watched:
+    """The model, with each character's count of failed requests: real call 70 ran on fallback lines and nobody knew."""
+    def __init__(self, model, who):
+        self.model, self.who = model, who
+
+    async def write(self, messages):
+        got = False
+        try:
+            async for piece in self.model.write(messages):
+                if not got:
+                    got, self.who.failing = True, 0
+                yield piece
+        except Exception:
+            self.who.model_failures += 1
+            self.who.failing += 1
+            raise
+
+    def __getattr__(self, name):
+        return getattr(self.model, name)

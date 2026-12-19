@@ -303,10 +303,16 @@ def asked_for(text, said, job=None):
             exact = mentioned & said
     if exact:
         return [f for f in FACTS if f in exact]
-    words = re.findall(r"[a-z0-9']+", s)
-    if LOST.search(s) or words and set(words) <= VAGUE and VAGUE_SIGN.search(s):
+    if LOST.search(s) or bare_what(s):
         return "vague"
     return None
+
+
+def bare_what(s):
+    """"What?", "Sorry?", "Pardon?", "Say again?": nothing but asking for it again. The one keyword turn free Dave keeps (his temper)."""
+    s = re.sub(r"\bmore time\b", "more", s.lower())               # "one more time" asks again; "what time?" asks the time
+    words = re.findall(r"[a-z0-9']+", s)
+    return bool(words) and set(words) <= VAGUE - {"time"} and bool(VAGUE_SIGN.search(s))
 
 
 def _last_part(s):
@@ -322,9 +328,10 @@ def _last_part(s):
 
 def _kinds_of_wrong(text, job):
     """The kinds of fact they have wrong, even with the right one beside it. A bare number is judged by the word before it."""
-    digits = _numbers_as_digits(text)
+    digits, hundred = _numbers_as_digits(text), "hundred" in text.lower()
     return {k for c in wrong_claims(text, job)
-            for k in _mentioned(re.search(rf"(?:\S+ )?\$?\b{c}\b", digits)[0] if c.isdigit() else c)}
+            for k in ({"price"} if c.isdigit() and int(c) % 100 == 0 and hundred else      # "a hundred and something for what?": not one o'clock
+                      _mentioned(re.search(rf"(?:\S+ )?\$?\b{c}\b", digits)[0] if c.isdigit() else c))}
 
 
 def _only_touched(fact, s, job):
@@ -362,6 +369,17 @@ def _mentioned(s):
         elif n <= 12 and re.search(rf"\b(at|by|around|about) {n}\b", digits):
             found.add("time")
     return found
+
+
+def part_truth(mobile, said, low):
+    """What the part of his mobile they read back really is: the start, the end, or the closest stretch of it."""
+    part = PART_OF_MOBILE.search(low)
+    if part and part[1] == "first" or re.search(r"\bstart", low):
+        return mobile[:len(said)]
+    if part or re.search(r"\bend", low):
+        return mobile[-len(said):]
+    return said if said in mobile else \
+        min((mobile[i:i + len(said)] for i in range(len(mobile) - len(said) + 1)), key=lambda w: sum(a != b for a, b in zip(w, said)))
 
 
 def another_job(text, problem):
@@ -554,16 +572,8 @@ class Dave:
         if told:                                                # always answered, whatever else they ask, and only in these words
             yield Line(AI, keep_going=True)
         if out_of_time and not holds_on or GOODBYE.search(low):
-            # "See you!" before the facts are out: the next lot, not all of them in one breath (run 12). Maya has the rest.
-            early = not out_of_time and not self._rest_to_maya and unsaid
-            group = self._next_group(unsaid) if early else [] if self._rest_to_maya and not out_of_time else unsaid
-            for fact in [f for f in FACTS if f in group or isinstance(asked, list) and f in asked]:
-                yield self._plainly(fact, None)
-            if early and set(unsaid) - set(group):
-                self._rest_to_maya = True
-                yield Line(self._pick(REST_TO_MAYA))
-                return
-            yield self._goodbye(for_good=late)
+            for line in self._going(unsaid, asked if isinstance(asked, list) else [], out_of_time, late):
+                yield line
             return
         recap = self._recap(low)
         if recap:
@@ -666,6 +676,19 @@ class Dave:
         for line in self._next_facts(unsaid):
             yield line
 
+    def _going(self, unsaid, asked, out_of_time, late):
+        """His time's up, or they said bye. "See you!" before the facts are out: the next lot, not all of them in one breath
+        (run 12), and Maya has the rest."""
+        early = not out_of_time and not self._rest_to_maya and unsaid
+        group = self._next_group(unsaid) if early else [] if self._rest_to_maya and not out_of_time else unsaid
+        for fact in [f for f in FACTS if f in group or f in asked]:
+            yield self._plainly(fact, None)
+        if early and set(unsaid) - set(group):
+            self._rest_to_maya = True
+            yield Line(self._pick(REST_TO_MAYA))
+            return
+        yield self._goodbye(for_good=late)
+
     def _next_group(self, unsaid):
         return next(([f for f in g if f in unsaid] for g in GROUPS if set(g) & set(unsaid)), list(unsaid)[:1])
 
@@ -738,10 +761,7 @@ class Dave:
             return None
         said = runs[0] if runs else ""
         if 2 <= len(said) < 8:
-            first = part and part[1] == "first" or re.search(r"\bstart", low)
-            last = part or re.search(r"\bend", low)
-            truth = mobile[:len(said)] if first else mobile[-len(said):] if last else said if said in mobile else \
-                min((mobile[i:i + len(said)] for i in range(len(mobile) - len(said) + 1)), key=lambda w: sum(a != b for a, b in zip(w, said)))
+            truth = part_truth(mobile, said, low)
             return self._thats_it() if said == truth else self._digit_line(truth, "Nah, ")
         if part:
             n = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}.get(part[2]) or int(part[2])
@@ -919,11 +939,15 @@ class Dave:
 
 
 def clean(text):
-    """Only what should be read out: no stage directions, quote marks or markdown, and no capitals for the voice to spell."""
+    """Only what should be read out: no stage directions, quote marks or markdown, and no capitals for the voice to spell.
+    A slot ({DAY}, {MOBILE_PART:last3}) is kept whole, for line/slots.py to fill."""
+    kept = []
+    text = re.sub(r"\{[^{}]*\}", lambda m: kept.append(m[0]) or f"\0{len(kept) - 1}\0", text)
     text = re.sub(r"\b[Ss]hout(?:s|ing)?:\s*", "", text)
     text = re.sub(r"\*[^*]*\*|\([^)]*\)|\[[^\]]*\]|[\"“”*_#]", " ", text)
     text = re.sub(r"\b(?!AI\b)[A-Z]{2,}\b", lambda m: m[0].lower(), re.sub(r"\s+", " ", text).strip())
-    return re.sub(r"(^|[.!?] )([a-z])", lambda m: m[1] + m[2].upper(), text)
+    text = re.sub(r"(^|[.!?] )([a-z])", lambda m: m[1] + m[2].upper(), text)
+    return re.sub(r"\0(\d+)\0", lambda m: kept[int(m[1])], text)
 
 
 async def sentences(pieces):
@@ -943,16 +967,30 @@ async def sentences(pieces):
 class Model:
     NAME, LONGEST = "gpt-5.6-luna", 120
 
+    FAILING_AFTER = 3           # requests failed in a row before /health says the model is failing
+
     def __init__(self, key, meter, http_client=None):
         # No retries inside the library: each try has to pass the meter, and a late answer is no use on a phone call.
         self._client, self.meter = AsyncOpenAI(api_key=key, max_retries=0, timeout=5, http_client=http_client), meter
+        self._failed = 0                                        # in a row, across every call: real call 70 ran on no credit unseen
+
+    @property
+    def health(self):
+        return "failing" if self._failed >= self.FAILING_AFTER else "ok"
 
     async def write(self, messages):
         most = model_cost(sum(len(m["content"]) for m in messages) / 2 + 100, self.LONGEST)
         self.meter.charge("model", most)
-        stream = await self._client.chat.completions.create(
-            model=self.NAME, messages=messages, reasoning_effort="none", max_completion_tokens=self.LONGEST,
-            stream=True, stream_options={"include_usage": True})
+        try:
+            stream = await self._client.chat.completions.create(
+                model=self.NAME, messages=messages, reasoning_effort="none", max_completion_tokens=self.LONGEST,
+                stream=True, stream_options={"include_usage": True})
+        except Exception as e:
+            self._failed += 1
+            if self._failed == self.FAILING_AFTER:
+                log.warning("the model is failing: %d requests in a row (%s); calls run on fallback lines", self._failed, type(e).__name__)
+            raise
+        self._failed = 0
         async with stream:
             async for chunk in stream:
                 if chunk.usage:

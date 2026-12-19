@@ -15,7 +15,7 @@ from line.dave import AFTER_A_QUESTION, PLAIN_SPEED
 from line.free_maya import FreeMaya, about
 from line.job import FACTS, Job, digits, make_job, wrong_claims
 from line.maya import Maya
-from tests.test_dave import Script
+from tests.test_dave import Script, Slots
 
 JOB = Job(day="Monday", part="afternoon", hour=2, minute=45, price=130, mobile="0491570156",
           task="turn the water off at the mains before he gets there")
@@ -34,7 +34,7 @@ class Down:
 
 
 def free(*replies, job=JOB, model=None, clock=None):
-    m = FreeMaya(job, model or Script(*replies), **({"clock": clock} if clock else {}))
+    m = FreeMaya(job, model or Slots(job, *replies), **({"clock": clock} if clock else {}))
     m.heard(m.opening()[0].text, False)
     return m
 
@@ -89,12 +89,15 @@ def test_the_real_call_of_13_december_turn_by_turn():
     assert JOB.mobile in digits(words(lines)) and "need you to do" in words(lines)
 
     first = questions(lines)
-    for asked in ("Sorry. Can you say the mobile number again slowly?",
-                  "I'm I'm asking you the number, please. Stay... tell me the number again, please."):
+    for asked, reply in (("Sorry. Can you say the mobile number again slowly?", "Course. His mobile's {MOBILE}. What did Dave ask you to do?"),
+                         ("I'm I'm asking you the number, please. Stay... tell me the number again, please.",
+                          "Oh, sorry, love, of course. It's {MOBILE}. And what does he want you to do before he comes?")):
+        m.model.replies.insert(0, reply)
         n = len(m.model.asked)
         lines = turn(m, asked)
         slow = [l for l in lines if JOB.mobile in digits(l.text)]
-        assert slow and slow[0].speed == PLAIN_SPEED and len(m.model.asked) == n     # code says it, and quickly
+        assert slow and slow[0].speed == PLAIN_SPEED and len(slow[0].pieces) >= 3    # the model's turn; code paces the number
+        assert len(m.model.asked) == n + 1
         assert questions(lines) and questions(lines)[0] not in first
         first += questions(lines)
     assert "sorry" in lines[0].text.lower()                 # the second time they were getting cross
@@ -141,7 +144,7 @@ def test_the_card_holds_the_marks_the_next_question_and_only_facts_already_marke
     turn(m, "Four o'clock.")
     now = card(m)
     assert "the day: right" in now and "the time: wrong" in now and "the price" in now
-    assert "he said quarter to three, in the arvo" in now
+    assert "he said {TIME}" in now
     assert "hundred" not in now and "oh-four" not in now and "water" not in now
 
 
@@ -168,7 +171,9 @@ def test_every_word_she_says_is_true_in_every_job(seed):
 # Listening
 
 def test_say_it_again_slowly_is_never_ignored_three_times_in_a_row():
-    m = free("Monday, lovely. What time?", "Ah, it's quarter to three, in the arvo. And the price?")
+    m = free("Monday, lovely. What time?", "Ah, it's quarter to three, in the arvo. And the price?",
+             "Sure. It's {TIME}. And how much did he say?", "Course. It's {TIME}. What did he say it'd cost?",
+             "Yep, nice and slow. It's {TIME}. And the price he gave you?")
     turn(m, "Monday.")
     turn(m, "Three.")
     asked = []
@@ -181,7 +186,7 @@ def test_say_it_again_slowly_is_never_ignored_three_times_in_a_row():
 
 
 def test_asking_again_for_the_fact_she_is_asking_about_means_they_missed_it_and_she_tells_them():
-    m = free("Monday, lovely. What time?")
+    m = free("Monday, lovely. What time?", "Sure, it's {TIME}. And how much did he say?")
     turn(m, "Monday.")
     lines = turn(m, "Can you say the time again?")
     assert m.marks["time"] == "missed" and "quarter to three" in words(lines)

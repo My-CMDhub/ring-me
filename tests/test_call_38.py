@@ -101,31 +101,65 @@ def digit_line(lines):
     return line
 
 
-@pytest.mark.parametrize("cls", [Dave, FreeDave])
-def test_a_wrong_read_back_of_the_last_three_gets_just_those_three(cls):
-    d = told_the_mobile(cls)
+def test_a_wrong_read_back_of_the_last_three_gets_just_those_three():
+    d = told_the_mobile(Dave)
     line = digit_line(answer(d, "What the last three digits you said? Two one three?"))
     assert line.text.startswith("Nah") and line.text.lower().endswith("three, one, three.") and line.gap == DIGIT_GAP
 
 
-@pytest.mark.parametrize("cls", [Dave, FreeDave])
-@pytest.mark.parametrize("asked, part", [("Yeah. I said only last three digits. Tell me only last three digits.", "three, one, three"),
-                                         ("What are the last four digits?", "oh, three, one, three"),
-                                         ("Sorry, the first four?", "oh, four, nine, one"),
-                                         ("What was after 0491?", "five, seven, oh, three, one, three"),
-                                         ("And after five seven oh?", "three, one, three")])
-def test_part_of_his_mobile_asked_for_is_just_that_part(cls, asked, part):
-    d = told_the_mobile(cls)
+PARTS = [("Yeah. I said only last three digits. Tell me only last three digits.", "three, one, three", "last3"),
+         ("What are the last four digits?", "oh, three, one, three", "last4"),
+         ("Sorry, the first four?", "oh, four, nine, one", "first4"),
+         ("What was after 0491?", "five, seven, oh, three, one, three", "last6"),
+         ("And after five seven oh?", "three, one, three", "group3")]
+
+
+@pytest.mark.parametrize("asked, part, _", PARTS)
+def test_part_of_his_mobile_asked_for_is_just_that_part(asked, part, _):
+    d = told_the_mobile(Dave)
     line = digit_line(answer(d, asked))
     assert line.text.lower().rstrip(".") == part and len(line.pieces) == len(part.split(", "))
 
 
-@pytest.mark.parametrize("cls", [Dave, FreeDave])
 @pytest.mark.parametrize("asked", ["Ends in 313?", "The last three digits are three one three?", "Starts with 0491?"])
-def test_a_right_partial_read_back_gets_his_yes(cls, asked):
-    d = told_the_mobile(cls)
+def test_a_right_partial_read_back_gets_his_yes(asked):
+    d = told_the_mobile(Dave)
     said = " ".join(l.text for l in answer(d, asked))
     assert said in THATS_IT                                     # code's yes, and nothing from the model riding on it
+
+
+# Free Dave: the model reads these turns; the card says what code worked out, and its part slot comes out a digit at a time
+
+def free_told_the_mobile(*replies):
+    d = dave_knows_the_job(FreeDave, "Too easy. My mobile's {MOBILE}.", *replies)
+    answer(d, "Okay.")
+    assert "address" in d.said
+    return d
+
+
+def free_card(d):
+    return d.model.asked[-1][-2]["content"]
+
+
+def test_free_a_wrong_read_back_of_the_last_three_is_wrong_on_the_card_and_the_slot_gives_just_those_three():
+    d = free_told_the_mobile("Nah, {MOBILE_PART:last3}.")
+    line = digit_line(answer(d, "What the last three digits you said? Two one three?"))
+    assert "WRONG: the right part is {MOBILE_PART:last3}" in free_card(d)
+    assert line.text == "Nah, three, one, three." and line.gap == DIGIT_GAP
+
+
+@pytest.mark.parametrize("asked, part, slot", PARTS)
+def test_free_part_of_his_mobile_asked_for_is_just_that_part(asked, part, slot):
+    d = free_told_the_mobile(f"{{MOBILE_PART:{slot}}}.")
+    line = digit_line(answer(d, asked))
+    assert line.text.lower().rstrip(".") == part and len(line.pieces) == len(part.split(", "))
+
+
+@pytest.mark.parametrize("asked", ["Ends in 313?", "The last three digits are three one three?", "Starts with 0491?"])
+def test_free_a_right_partial_read_back_is_right_on_the_card(asked):
+    d = free_told_the_mobile("Yep, that's the one.")
+    assert " ".join(l.text for l in answer(d, asked)) == "Yep, that's the one."
+    assert "they just said back is RIGHT" in free_card(d)
 
 
 def test_a_part_after_a_what_resets_his_temper():

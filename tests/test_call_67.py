@@ -18,7 +18,7 @@ from line.free_maya import PERSONA as MAYA_PERSONA, FreeMaya
 from line.free_dave import PERSONA as FREE_PERSONA
 from line.dave import PERSONA as DAVE_PERSONA
 from line.job import TASKS, Job, facts_in, says_task, spoken
-from tests.test_dave import Script
+from tests.test_dave import Script, Slots
 from tests.test_free_maya import Down, free, turn, words
 from tests.test_playback import answer
 
@@ -55,6 +55,8 @@ def test_a_right_read_back_of_his_mobile_gets_a_short_yes_not_the_number(cls):
 def test_i_got_it_with_the_number_named_doesnt_get_the_number_again(cls, turn_):
     d = dave(cls, said=("day", "time", "price", "address"))
     answer(d, "Yeah. Perfect. So it's 0491 570 156")
+    if cls is FreeDave:                                         # the model's turn now; it may only name the number by slot
+        d.model.replies.insert(0, "Yep. Last thing, I need you to {TASK}.")
     said = text(answer(d, turn_))
     assert "address" not in facts_in(said, JOB) and "oh-four" not in said.lower()
     if "What else" in turn_:
@@ -64,7 +66,7 @@ def test_i_got_it_with_the_number_named_doesnt_get_the_number_again(cls, turn_):
 def test_a_free_dave_sentence_saying_a_read_back_fact_again_is_caught():
     d = dave(FreeDave, said=("day", "time", "price", "address"))
     answer(d, "Yeah. Perfect. So it's 0491 570 156")
-    assert d._wrong_for_small_talk(f"Yeah, text me on {NUMBER}.")
+    assert d._slot_wrong("Yeah, text me on {MOBILE}.")
 
 
 def test_a_number_asked_for_again_after_a_read_back_is_still_given():
@@ -78,6 +80,8 @@ def test_a_number_asked_for_again_after_a_read_back_is_still_given():
 @pytest.mark.parametrize("cls", [Dave, FreeDave])
 def test_quarter_to_eight_means_gets_seven_forty_five(cls):
     d = dave(cls, said=("day", "time"))
+    if cls is FreeDave:                                         # the model's words, the clock slot's numbers
+        d.model.replies[:0] = ["{TIME} means {CLOCK}, mate.", "In digits, {CLOCK}, in the morning.", "Yeah, {CLOCK}. Same as {TIME}."]
     first = text(answer(d, "Quarter two eight means?"))
     assert "seven forty-five" in first.lower() and facts_in(first, JOB) == {"time"}
     second = text(answer(d, "Can you tell it in digits"))
@@ -223,12 +227,13 @@ def test_the_prompts_carry_no_word_counts():
 # Leftovers from the real-model run of call 67's lines
 
 @pytest.mark.parametrize("extra", ["Yeah, that's the number, mate.", "Spot on.", "Yep, you got it.", "That's it, mate."])
-def test_after_codes_yes_the_models_own_yes_is_dropped_and_the_rest_kept(extra):
-    d = FreeDave(JOB, Script(f"{extra} Flat out here, mate."), 2)
+def test_a_right_read_back_gets_the_models_yes_alone(extra):
+    d = FreeDave(JOB, Slots(JOB, f"{extra} Flat out here, mate."), 2)
     d.heard(d.opening()[0].text, False)
     d.problem, d.said = LEAK, {"day", "time", "price", "address"}
     lines = [l.text for l in answer(d, "So it's 0491 570 156")]
-    assert lines[0] in THATS_IT and extra not in lines and "Flat out here, mate." in lines
+    assert lines == [extra, "Flat out here, mate."]           # the model's yes now: no yes from code on top of it
+    assert "short yes, without the value again" in d.model.asked[0][-2]["content"]
 
 
 def at_the_mobile(*replies, model=None):
