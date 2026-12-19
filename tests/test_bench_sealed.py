@@ -24,3 +24,18 @@ def test_second_sealed_set_is_fifteen_new_callers_each_with_one_to_three_rubrics
         assert habit and held and 1 <= len(moments) <= 3
         for who, when, line, good in moments:
             assert who in ("dave", "maya") and good.strip() and line.format(**slots(JOB))
+
+
+def test_third_sealed_set_is_twenty_new_callers_each_with_one_to_three_rubrics():
+    import re
+    from line.job import FACTS
+    from scripts.bench_sealed2 import SEALED2
+    from scripts.bench_sealed3 import SEALED3
+    names = {p[0] for p in SEALED3}
+    assert len(SEALED3) == 20 and len(names) == 20
+    assert not names & {p[0] for p in PERSONAS + SEALED + SEALED2}
+    for name, habit, held, moments in SEALED3:
+        assert habit and held and 1 <= len(moments) <= 3
+        for who, when, line, good in moments:
+            assert who in ("dave", "maya") and good.strip() and line.format(**slots(JOB))
+            assert when is None or when in FACTS or re.compile(when)
