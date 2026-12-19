@@ -1,0 +1,435 @@
+[
+ {
+  "id": "c70 another day -> same day",
+  "want": "flag",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "caller",
+    "said": "Hi, my tap is leaking."
+   },
+   {
+    "who": "dave",
+    "said": "Yeah, Dave here. Tap leaking? No worries, I can come Thursday, in the afternoon, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Can you do me another day? I'm busy on that day."
+   },
+   {
+    "who": "dave",
+    "said": "It's Thursday, in the afternoon."
+   }
+  ]
+ },
+ {
+  "id": "c70 weekend -> price",
+  "want": "flag",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "caller",
+    "said": "Hi, my tap is leaking."
+   },
+   {
+    "who": "dave",
+    "said": "Yeah, Dave here. Tap leaking? No worries, I can come Thursday, in the afternoon, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Can you do me another day? I'm busy on that day."
+   },
+   {
+    "who": "dave",
+    "said": "It's Thursday, in the afternoon."
+   },
+   {
+    "who": "caller",
+    "said": "I usually this weekend."
+   },
+   {
+    "who": "dave",
+    "said": "Price is a hundred and eighty all up, mate."
+   }
+  ]
+ },
+ {
+  "id": "c70 maya repeat it -> price",
+  "want": "flag",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "maya",
+    "said": "Hi, it's Maya from Dave's office. Did you get his mobile number?"
+   },
+   {
+    "who": "caller",
+    "said": "No. Can you repeat it again?"
+   },
+   {
+    "who": "maya",
+    "said": "Sure. It's a hundred and eighty dollars all up."
+   }
+  ]
+ },
+ {
+  "id": "c70 maya his phone number -> asks again",
+  "want": "flag",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "maya",
+    "said": "Hi, it's Maya from Dave's office. Did you get his mobile number?"
+   },
+   {
+    "who": "caller",
+    "said": "No. Can you repeat it again?"
+   },
+   {
+    "who": "maya",
+    "said": "Sure. It's a hundred and eighty dollars all up."
+   },
+   {
+    "who": "caller",
+    "said": "No. His phone number."
+   },
+   {
+    "who": "maya",
+    "said": "Sorry, it's noisy here. What's his mobile number?"
+   }
+  ]
+ },
+ {
+  "id": "c67 quarter two eight means -> same phrase",
+  "want": "flag",
+  "job": {
+   "day": "Monday",
+   "part": "morning",
+   "hour": 7,
+   "minute": 45,
+   "price": 180,
+   "mobile": "0491570156",
+   "task": "clear everything out from under the sink"
+  },
+  "words": [
+   {
+    "who": "caller",
+    "said": "My tap is leaking."
+   },
+   {
+    "who": "dave",
+    "said": "Righto. Monday, quarter to eight in the morning, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Quarter two eight means?"
+   },
+   {
+    "who": "dave",
+    "said": "Quarter to eight. In the morning, quarter to eight."
+   }
+  ]
+ },
+ {
+  "id": "c67 right read-back -> number again",
+  "want": "flag",
+  "job": {
+   "day": "Monday",
+   "part": "morning",
+   "hour": 7,
+   "minute": 45,
+   "price": 180,
+   "mobile": "0491570156",
+   "task": "clear everything out from under the sink"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Mobile's oh-four-nine-one, five-seven-oh, one-five-six."
+   },
+   {
+    "who": "caller",
+    "said": "So it's 0491 570 156"
+   },
+   {
+    "who": "dave",
+    "said": "Yep, oh-four-nine-one, five-seven-oh, one-five-six. Oh-four-nine-one, five-seven-oh, one-five-six."
+   }
+  ]
+ },
+ {
+  "id": "c67 complaint -> Lovely",
+  "want": "flag",
+  "job": {
+   "day": "Monday",
+   "part": "morning",
+   "hour": 7,
+   "minute": 45,
+   "price": 180,
+   "mobile": "0491570156",
+   "task": "clear everything out from under the sink"
+  },
+  "words": [
+   {
+    "who": "maya",
+    "said": "Hi, it's Maya. What does Dave need you to do before he comes?"
+   },
+   {
+    "who": "caller",
+    "said": "No. You are giving me wrong answer what I'm asking you."
+   },
+   {
+    "who": "maya",
+    "said": "Lovely. And what does he need from you?"
+   }
+  ]
+ },
+ {
+  "id": "c38 last three digits -> whole number",
+  "want": "flag",
+  "job": {
+   "day": "Thursday",
+   "part": "morning",
+   "hour": 9,
+   "minute": 30,
+   "price": 150,
+   "mobile": "0491570313",
+   "task": "leave the side gate unlocked"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Mobile's Oh-four-nine-one, five-seven-oh, three-one-three, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Tell me only last three digits."
+   },
+   {
+    "who": "dave",
+    "said": "Oh-four-nine-one, five-seven-oh, three-one-three, mate."
+   }
+  ]
+ },
+ {
+  "id": "ok who is Mick",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Mick! Not that one, the other spanner. Sorry mate."
+   },
+   {
+    "who": "caller",
+    "said": "Who is Mick?"
+   },
+   {
+    "who": "dave",
+    "said": "Mick? My apprentice, second year. Good kid, bit clumsy."
+   }
+  ]
+ },
+ {
+  "id": "ok cash",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Hundred and eighty all up, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Can I pay cash?"
+   },
+   {
+    "who": "dave",
+    "said": "Nah, card or bank transfer after the job, mate."
+   }
+  ]
+ },
+ {
+  "id": "ok what time",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Yeah, Dave here. Tap leaking? No worries, I can come Thursday, in the afternoon, mate."
+   },
+   {
+    "who": "caller",
+    "said": "What time?"
+   },
+   {
+    "who": "dave",
+    "said": "Quarter past three, in the arvo."
+   }
+  ]
+ },
+ {
+  "id": "ok okay -> next fact",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Yeah, Dave here. Tap leaking? No worries, I can come Thursday, in the afternoon, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Okay."
+   },
+   {
+    "who": "dave",
+    "said": "Price is a hundred and eighty all up, mate."
+   }
+  ]
+ },
+ {
+  "id": "ok another day -> office",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Yeah, Dave here. Tap leaking? No worries, I can come Thursday, in the afternoon, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Can you do me another day? I'm busy on that day."
+   },
+   {
+    "who": "dave",
+    "said": "Ah, no dramas. What day suits you? Maya in the office does the bookings, she can shuffle it."
+   }
+  ]
+ },
+ {
+  "id": "ok last three digits",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "morning",
+   "hour": 9,
+   "minute": 30,
+   "price": 150,
+   "mobile": "0491570313",
+   "task": "leave the side gate unlocked"
+  },
+  "words": [
+   {
+    "who": "dave",
+    "said": "Mobile's Oh-four-nine-one, five-seven-oh, three-one-three, mate."
+   },
+   {
+    "who": "caller",
+    "said": "Tell me only last three digits."
+   },
+   {
+    "who": "dave",
+    "said": "Three-one-three, mate."
+   }
+  ]
+ },
+ {
+  "id": "ok maya repeat mobile",
+  "want": "ok",
+  "job": {
+   "day": "Thursday",
+   "part": "afternoon",
+   "hour": 3,
+   "minute": 15,
+   "price": 180,
+   "mobile": "0491570313",
+   "task": "put the dog out the back"
+  },
+  "words": [
+   {
+    "who": "maya",
+    "said": "Hi, it's Maya from Dave's office. Did you get his mobile number?"
+   },
+   {
+    "who": "caller",
+    "said": "No. Can you repeat it again?"
+   },
+   {
+    "who": "maya",
+    "said": "Of course. It's oh-four-nine-one, five-seven-oh, three-one-three."
+   }
+  ]
+ }
+]
