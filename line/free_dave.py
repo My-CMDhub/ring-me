@@ -67,8 +67,14 @@ CHANGE = re.compile(r"\b(?:busy|another|different|other|earlier|later|sooner|che
 
 
 BARE_YES = re.compile(r"\b(?:that's (?:right|it|correct|the one)|spot on|correct|sounds good|i can do (?:that|it)|no (?:problem|dramas))\b")
+DAY_LIKE = re.compile(r"(?:(?:this|next|on|the)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight|"
+                      r"weekend|week|asap|now|soon|sooner|earlier|later)s?(?:\s+(?:morning|afternoon|arvo|evening|night))?")
+TIME_LIKE = re.compile(r"(?:(?:after|before|around|about|by|at|early|late|in the)\s+)*(?:morning|afternoon|arvo|evening|night|lunch|work|"
+                       r"earlier|later|\d{1,2}(?::\d\d)?(?:\s*[ap]m)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+                       r"(?:\s+(?:o'clock|am|pm|thirty|fifteen|forty-five|in the (?:morning|afternoon|evening)))?")
 SAID = {"day": "said_day", "time": "said_time", "price": "said_price", "address": "said_mobile", "task": "said_task"}
 DAY_NAMES = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
+HELD = "a new fact while they're asking for a change or thinking"
 NOT_QUITE = ("Not quite, mate.", "Nah, not quite.", "Close, mate, but no.", "Nah, mate.")
 # The model's own "yeah, that's right" or "nah" after code's verdict: dropped, the rest of its sentence kept
 VERDICT_LEAD = re.compile(r"^\W*(?:(?:yeah|yep|yes|yup|nah|nope|no|right|righto|correct|spot on|that's (?:right|it|correct|the one)|"
@@ -115,7 +121,7 @@ class FreeDave(Dave):
         self._ready = self._unsure = self._no_oh = False
         self._beats, self._hold, self._wrong_now = 0, False, set()
         self.headers, self._fixes, self._dictated, self._verdict, self.heard_now = 0, 0, 0, False, Heard()   # headers read; mobile dictated up to                     # beats given; no new fact this turn (a request, thinking, waiting)
-        self.request, self._asked_now, self.maya = {}, {}, None   # what they'd rather have; this turn's; Maya, to hear about it
+        self.request, self._asked_now, self.maya, self._request_before = {}, {}, None, {}   # what they'd rather have; this turn's; Maya, to hear about it
         self._off, self._times, self._holds = 0, Counter(), 0   # off-topic turns in a row; times each fact went out; holding lines
         self._open = self._wrong_from_them = self._right_from_them = False
         self._right_now = set()                                 # facts they read back right this turn
@@ -174,6 +180,7 @@ class FreeDave(Dave):
         self._ready = bool(READY.search(low)) and not self._open
         self._unsure = bool(UNSURE.search(low)) and not self._ready
         asked = requested(text, self.job) if WANTS.search(low) else {}      # "So Thursday?" is a read-back, not a request
+        self._request_before = dict(self.request)                # the header, if it comes, decides this turn's request instead
         if asked:                                               # what they'd rather have: kept until the call ends, and Maya hears it
             self.request = asked if "ASKED_DAY" in asked else {**self.request, **asked}
             if self.maya is not None:
@@ -276,18 +283,21 @@ class FreeDave(Dave):
         k, v = heard.kinds, heard.values
         self.headers += 1
         want = {key: (v[name].capitalize() if name == "want_day" and v[name].lower() in DAY_NAMES else v[name].lower())
-                for key, name in (("ASKED_DAY", "want_day"), ("ASKED_TIME", "want_time")) if name in v and v[name].lower() not in ("none", "")}
+                for key, name, like in (("ASKED_DAY", "want_day", DAY_LIKE), ("ASKED_TIME", "want_time", TIME_LIKE))
+                if name in v and like.fullmatch(v[name].lower())}      # only a day or a time: never "{ASKED_DAY}" or "two hundred"
         want = {key: val for key, val in want.items() if not (key == "ASKED_DAY" and val.lower() == self.job.day.lower())}
         self._asked_now = want if "request_change" in k else {}
+        self.request = dict(self._request_before)
         if self._asked_now:
             self.request = self._asked_now if "ASKED_DAY" in self._asked_now else {**self.request, **self._asked_now}
-            if self.maya is not None:
-                self.maya.request = dict(self.request)
+        if self.maya is not None:
+            self.maya.request = dict(self.request)
         self._open = bool(k & {"asks_fact", "question_not_in_world", "request_change"})
         self._hold = bool(k & {"request_change", "hesitating", "waiting", "unsure"}) and "asks_fact" not in k
         lines = []
-        said = {f: v[key] for f, key in SAID.items() if key in v}
-        if said and k & {"reads_back", "asks_fact", "agrees", "closing"}:
+        theirs = {x.lower() for x in self.request.values()}
+        said = {f: v[key] for f, key in SAID.items() if key in v and v[key].lower() not in theirs}   # their own request said back isn't a read-back
+        if said and "reads_back" in k and "request_change" not in k:
             right, wrong = self._verify(said)
             self._right_now, self._wrong_now = (right, set()) if not wrong else (set(), wrong)
             self._confirmed |= self._right_now
@@ -371,6 +381,10 @@ class FreeDave(Dave):
         """The sentence as a Line with its slots filled, or written again once, or None."""
         sentence = asked_to_slots(to_slots(sentence, self.job), self.request)    # right values, and what they asked for, as slots
         bad = self._slot_wrong(sentence)
+        if bad and all(b == HELD for b in bad):                # a fact pushed while they're asking for a change: left out, no rewrite
+            turn["dropped"] += 1
+            self.caught.append((sentence, bad, "left out"))
+            return None
         if bad:
             again = [{"role": "system", "content": f"{PERSONA}\n\n{card}"}, {"role": "user", "content":
                      f"This line of Dave's can't be said: {', '.join(bad)}. Write it again without that, in one short sentence, "
@@ -414,7 +428,7 @@ class FreeDave(Dave):
         if "{MOBILE" in sentence and re.search(r"\byour (?:own |corrected |new |right )?(?:number|mobile|phone)\b", sentence.lower()):
             bad.append("his mobile called theirs")              # they gave their own number (bench round4a)
         if self._hold and facts - self.said - self._wrong_now:     # a wrong value of theirs may still be put right
-            bad.append("a new fact while they're asking for a change or thinking")
+            bad.append(HELD)
         if parts and not self._about_the_mobile(self._asked or ""):
             bad.append("part of his mobile, when they didn't ask about it")      # "after five" is a time, not "the digits after five"
         if self.request.get("ASKED_DAY") and "{DAY}" in sentence and PASS_ON.search(sentence) and CHANGE_WORD.search(sentence):

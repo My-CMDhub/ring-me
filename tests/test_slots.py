@@ -753,7 +753,7 @@ def test_no_promise_to_call_text_or_visit_anyone_and_no_permission_to_change_the
 
 def test_the_world_says_someone_must_be_there_for_someone_else():
     from line.world import WORLD
-    assert "someone else" in WORLD and "has to be there" in WORLD
+    assert "someone else" in WORLD and "who'll be home" in WORLD            # not "let Dave in": the model made that a task (round 5)
 
 
 def test_one_pass_it_on_a_turn_and_no_new_fact_after_a_request():
@@ -905,3 +905,41 @@ def test_maya_stays_for_a_goodbye_taken_back():
     m.model.replies.append("[heard: closing_reversed, question_not_in_world] Of course, what is it?")
     words, _ = maya_said(m, "Bye. Oh, sorry, I forgot something.")
     assert "Bye" not in words and not m.over
+
+
+# Round 5, second pass (results/bench_round5a/b.json)
+
+def test_their_own_requested_day_said_back_is_not_a_wrong_read_back():
+    d = told_day_time("[heard: reads_back, request_change | said_day=Saturday; want_day=Saturday] Saturday, yep, I'll pass it on to Maya.")
+    words, lines = said(d, "Okay, Saturday request with Maya.")
+    assert lines[0].text not in NOT_QUITE and "Wednesday" not in words
+    d = told_day_time("[heard: agrees | said_day=Saturday] Righto, mate.")
+    _, lines = said(d, "Okay, Saturday, thank you.")
+    assert lines[0].text not in NOT_QUITE
+
+
+def test_header_values_that_are_not_a_day_or_a_time_are_ignored():
+    d = told_day_time("[heard: request_change | want_day={ASKED_DAY}; want_time=two hundred] Righto.")
+    said(d, "Please ring me about two hundred price.")
+    assert d.request == {}
+
+
+def test_a_held_back_fact_is_left_out_without_a_rewrite():
+    d = told_day_time("[heard: request_change | want_day=Saturday] Saturday, I'll pass it on to Maya. Anyway, it's {PRICE}.")
+    words, _ = said(d, "Can you do Saturday instead?")
+    assert words == "Saturday, I'll pass it on to Maya." and d.checks[-1]["rewritten"] == 0
+
+
+def test_saying_it_is_not_booked_is_not_booking_it():
+    d = told_day_time()
+    d.request = {"ASKED_DAY": "today"}
+    assert d._slot_wrong("Just a request for {ASKED_DAY}, not booked yet.") == []
+
+
+def test_maya_does_not_take_a_request_with_please_as_a_goodbye():
+    m = maya()
+    m._ended = True
+    m.marks = dict.fromkeys(FACTS, "right")
+    m.model.replies.append("[heard: closing] I'll pass that on to the office, and they'll ring you.")
+    words, _ = maya_said(m, "No, that's all. Please ring me about the price.")
+    assert "pass that on" in words

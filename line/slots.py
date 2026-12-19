@@ -103,8 +103,8 @@ ASKED_FOR = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|
 
 # What they asked for instead (rebooking, held-out run 20 Dec): {ASKED_DAY} and {ASKED_TIME}, said only to pass it on, never as a booking.
 _NUMBER = r"(?:\d{1,2}(?::\d\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
-DAY_ASKED = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:the )?(weekend)\b", re.I)
-TIME_ASKED = re.compile(rf"\b(?:in the )?(morning|afternoon|arvo|evening|night)\b|\b((?:after|before|around|about) {_NUMBER}(?: o'clock| ?[ap]m)?)\b"
+DAY_ASKED = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)\b|\b(?:the )?(weekend)\b", re.I)
+TIME_ASKED = re.compile(rf"\b(?:in the )?(morning|afternoon|arvo|evening|night)\b|\b((?:after|before|around|about) {_NUMBER}(?: o'clock| ?[ap]m)?)\b(?! hundred)"
                         rf"|\b({_NUMBER} o'clock|\d{{1,2}}(?::\d\d)? ?[ap]m)\b", re.I)
 THEIRS = re.compile(r"\b(?:you|your|you'd|you're)\b|\b(?:instead|rather|better|wanted|want|after)\b", re.I)    # what they want, said back
 ECHO_OR_NO = re.compile(r"^\W*\{ASKED_(?:DAY|TIME)\}[^.!?]{0,15}\?|\b(?:never|don't|do not|can't|cannot|no)\b", re.I)
@@ -140,7 +140,7 @@ def asked_misused(text):
     """{ASKED_DAY} or {ASKED_TIME} anywhere but passing it on, saying it back as a question, or saying no to it."""
     if "{ASKED_" not in text:
         return []
-    if COMMIT.search(text) or not (PASS_ON.search(text) or ECHO_OR_NO.search(text) or THEIRS.search(text) or len(re.findall(r"\w+", text)) <= 4):
+    if COMMIT.search(re.sub(r"\b(?:not|n't|never)\s+(?:\w+\s+)?(?=\w)", "NOT_", text)) or not (PASS_ON.search(text) or ECHO_OR_NO.search(text) or THEIRS.search(text) or len(re.findall(r"\w+", text)) <= 4):
         return ["what they asked for, said as anything but passing it on"]
     return []
 

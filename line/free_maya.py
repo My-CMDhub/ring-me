@@ -122,6 +122,7 @@ TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "N
 SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
 WANTS_CHANGE = re.compile(r"\b(?:move|change|another|instead|no good|doesn't suit|don't suit|prefer|cheaper|earlier|later|"
                           r"reschedul\w*|can't do|cannot)\b")
+STILL_ASKING = re.compile(r"\?|\bplease\b|\b(?:ring|call|text) me\b|\bcan you\b|\bcould you\b")
 ALL_SORTED = re.compile(r"\ball (?:sorted|set|booked|done|good to go)\b|\bsorted, then\b", re.I)
 CHANGE_QUESTION = re.compile(r"\b(?:suit|instead|prefer|rather|work better|another day)\b")
 AI_TOO = "Yes, I'm an AI character too, love, for practising phone calls."
@@ -522,7 +523,8 @@ class FreeMaya(Maya):
             async for sentence in written(self.model, prompt, MODEL_WAIT, hold=self._holding, timing=self.timing):
                 if isinstance(sentence, Heard):                 # what she understood: a goodbye the sensors missed ends it here
                     self.heard_now = sentence
-                    if "closing" in sentence and "closing_reversed" not in sentence and not WANTS_CHANGE.search(text.lower()):
+                    if "closing" in sentence and "closing_reversed" not in sentence and not WANTS_CHANGE.search(text.lower()) \
+                            and not STILL_ASKING.search(text.lower()):                  # "that's all, please ring me about…" asks
                         if self._ended:
                             yield self._bye()
                         else:

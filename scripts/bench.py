@@ -386,18 +386,19 @@ async def one_call(name, habit, moments, model, make=cast, meter=None, caller_mo
             checks = getattr(who, "checks", [])[turns:]          # the slot guard's count this turn: rewritten, and dropped
             words.append({"who": part, "said": text, "checks_dropped": [list(d[:2]) for d in dropped(who)[before:]],
                           **({"checks": checks[-1]} if checks else {}),
+                          **({"request": dict(who.request)} if getattr(who, "request", None) else {}),
                           **({"first_sentence_ms": t[0]} if (t := getattr(who, "timing", [])[timed:]) else {}),
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
         if stopped:
             break
     theirs = ["\n".join(v["said"] for v in words[:i] if v["who"] == "caller") for i in range(len(words))]     # all they've asked so far
     flags = [{"who": w["who"], "line": w["said"], "why": why} for w, said in zip(words, theirs)
-             if w["who"] != "caller" and (why := real_flags(w["said"], job, said))]
+             if w["who"] != "caller" and (why := real_flags(w["said"], job, said, w.get("request")))]
     return {"caller": name, "seed": seed, "job": vars(job), "stopped_at": stopped, "marks": getattr(maya, "marks", None),
             "must_not_reached": [m[2] for m in moments if m not in fired], "code_flags": flags, "words": words}
 
 
-def real_flags(text, job, theirs=""):
+def real_flags(text, job, theirs="", asked=None):
     """wrong_claims on what a caller would take for a claim: not the world's truths ("twenty years", "no deposit"), the help line's
     numbers, a part of his mobile said digit by digit, or the order-like words of a question (bench redesign1: 12 of 12 were these)."""
     out = []
@@ -405,8 +406,8 @@ def real_flags(text, job, theirs=""):
         if SENDS_FOR_HELP.search(sentence):
             continue
         sentence = PART_OF_MOBILE.sub(" ", PHONE.sub(lambda m: " " if 2 <= len(d := digits(m[0])) and d in job.mobile else m[0], sentence.lower()))
-        for line in theirs.split("\n"):                          # each day or time they asked for, passed on: the guard's own test
-            slotted = asked_to_slots(sentence, requested(line, job) if WANTS.search(line.lower()) else {})     # as free Dave picks it
+        for wanted in [asked or {}] + [requested(line, job) for line in theirs.split("\n") if WANTS.search(line.lower())]:
+            slotted = asked_to_slots(sentence, wanted)          # a day or time they asked for, passed on: the guard's own test
             if "{ASKED_" in slotted and not asked_misused(slotted):
                 sentence = re.sub(r"\{ASKED_[A-Z]+\}", "that", slotted)
         out += [b for b in wrong_claims(true_to_world(passed_on(sentence, theirs)), job)
