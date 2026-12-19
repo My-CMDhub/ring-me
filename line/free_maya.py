@@ -16,11 +16,11 @@ from contextlib import aclosing
 from dataclasses import replace
 
 from line.call import CHECK_IN, CLOSING, HOLD_ON, Line
-from line.dave import DIRECT_AI, IS_HE_REAL, AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note
+from line.dave import DIRECT_AI, IS_HE_REAL, PROBLEM, AFTER_A_QUESTION, DIGIT_SPEED, ONE_BY_ONE, PLAIN_SPEED, QUESTION, WAIT, clean, cut_note
 from line.help import help_for
 from line.job import DAYS, FACTS, MEANING, PHONE, PROMISES, TASK_WORDS, _numbers_as_digits, digits, facts_in, meaning, one_by_one, says_task, short, spoken, wrong_claims
 from line.maya import EVERYTHING, SHORT, Maya, mark
-from line.slots import DOWN_AFTER, RULES, asked_misused, asked_to_slots, passed_on, requested, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
+from line.slots import DOWN_AFTER, RULES, asked_misused, promises, asked_to_slots, passed_on, requested, SLOT_OF, Watched, fill, misused, to_slots, unslotted, written
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -82,7 +82,8 @@ CROSS = re.compile(r"\bi'?m (?:asking|trying)\b|\bi (?:said|asked)\b|\bplease\b.
 CALM_START = re.compile(r"^\W*(?:that's (?:all right|alright|okay|ok|fine)|all good|no worries|no stress|no problem|don't worry)\b\W*", re.I)
 CALM = re.compile(r"\b(?:no stress|no worries|no rush|that's (?:all right|okay|ok|fine)|don't worry|all good|it happens|sorry|easy|of course)\b")
 BYE = re.compile(r"\b(?:bye|thanks?|thank you|see you|see ya|cheers)\b")
-LEAVING = re.compile(r"\b(?:bye|goodbye|gotta go|got to go|(?:have|need) to go|see ya|see you|talk later)\b")    # theirs, to her
+LEAVING = re.compile(r"\b(?:bye|goodbye|gotta go|got to go|(?:have|need) to go|see ya|see you|talk (?:later|soon)|take care|you too|"
+                     r"have a (?:good|nice|great) (?:one|day|night|arvo|afternoon|evening))\b")       # a closing turn, whatever leads it    # theirs, to her
 SCORE = re.compile(r"\b(?:scor\w*|points?|out of (?:five|5)|test\w*|exam|grades?|card|marked|marks?)\b")
 # Unhappy with Dave: "he got it wrong, I didn't say it about the same problem" (call 67). Heard and passed on, never "Lovely".
 COMPLAINT = re.compile(r"\b(?:he|dave)(?: \w+)? (?:got|gets|had|has) (?:it|that|me|the \w+) wrong\b|\bthat's not what i (?:said|meant|told)\b"
@@ -332,6 +333,9 @@ class FreeMaya(Maya):
         self._right_now = {f for f in just if self.marks[f] == "right"}
         if right:
             notes.append(f"They got {_and(right)} right: a short warm word" + (", without saying his mobile back." if "address" in self._right_now else ", saying it back."))
+        if fact == "task" and result != "right" and PROBLEM.search(low):
+            notes.append("They've given the problem Dave's fixing, not what he needs from them: say kindly that the problem is what "
+                         "Dave's coming to fix, and what he needs from them is {TASK}.")
         if self._meant:
             notes.append(f"They asked what it means: say it plainly in other words, like '{self._meant.text}'")
         if self._complaint:
@@ -358,7 +362,8 @@ class FreeMaya(Maya):
             yield self._passed_on()[0]
             return
         short = len(re.findall(r"[a-z']+", low)) <= 4             # "No, thank you. Saturday morning, please." isn't a goodbye
-        if not QUESTION.search(low) and (short and (BYE.search(low) or LEAVING.search(low)) or DONE_NOW.fullmatch(low)) \
+        if not QUESTION.search(low) and (LEAVING.search(low) and not WANTS_CHANGE.search(low) or short and BYE.search(low)
+                                         or DONE_NOW.fullmatch(low)) \
                 or not self._can_stay():
             yield self._bye()
             return
@@ -640,7 +645,7 @@ class FreeMaya(Maya):
         """Why this sentence can't be spoken, or nothing. It's checked with its slots filled, as the caller would hear it."""
         bad = unslotted(slotted, self.job) + misused(slotted)
         filled, _, _, wrong_slots = fill(slotted, self.job, "maya", parts=False, asked=dict.fromkeys(self.request, "that"))
-        bad += asked_misused(slotted)
+        bad += asked_misused(slotted) + promises(slotted)
         if self.request and ALL_SORTED.search(slotted):
             bad.append("all sorted, while their change request is still open")
         sentence = true_to_world(passed_on(filled, self._asked))       # "I'll note that you'd prefer Saturday"                        # "about an hour", "card or bank transfer": the world's

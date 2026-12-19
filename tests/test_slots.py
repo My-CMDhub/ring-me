@@ -461,8 +461,10 @@ def test_still_thinking_or_needing_to_check_gets_no_push():
 
 
 def test_cant_follow_and_what_it_means_get_their_own_lines_on_the_card():
-    d = told_day_time("Sorry, mate. {DAY}, {TIME}.", "{TIME} means {CLOCK}.")
-    said(d, "You're talking way too fast, I can't follow.")
+    d = told_day_time("{TIME} means {CLOCK}.")
+    words, lines = said(d, "You're talking way too fast, I can't follow.")    # code now: the last point again, slowly (round 4)
+    assert "Wednesday" in words and lines[-1].speed == PLAIN_SPEED and len(d.model.asked) == 1
+    said(d, "I can't follow you, mate.")
     assert "couldn't follow" in card(d)
     said(d, "Wednesday, quarter past seven means?")
     assert "what it means" in card(d) and "{CLOCK}" in card(d)
@@ -698,3 +700,77 @@ def test_part_of_his_mobile_only_answers_a_turn_about_his_mobile():
     assert d._slot_wrong("{MOBILE_PART:last3}.")              # the rewrite that put digits in front of "after five" (round3a/b)
     d._asked = "What were the last three digits?"
     assert d._slot_wrong("{MOBILE_PART:last3}.") == []
+
+
+# Round 4: the sealed strangers' categories (my own wording here, not theirs)
+
+def test_a_closing_turn_gets_a_closing_reply_from_maya_whatever_leads_it():
+    for closing in ("Sorry, thanks, take care.", "Okay, you too, bye.", "Thanks so much, have a good one."):
+        m = maya("I'd have to check with Dave.")
+        m._ended = True
+        m.marks = dict.fromkeys(FACTS, "right")
+        words, _ = maya_said(m, closing)
+        assert "Bye" in words and "check with Dave" not in words, closing
+        m = maya_at_the_mobile()
+        words, _ = maya_said(m, closing)
+        assert m.over or "Bye" in words, closing
+
+
+def test_slower_please_is_the_last_fact_again_slowly_from_code():
+    d = told_day_time("Too easy. Your job'll be {PRICE}, all up.")
+    said(d, "Okay.")
+    asked = len(d.model.asked)
+    for pace in ("Slower please.", "Too fast, mate.", "Again slowly?"):
+        words, lines = said(d, pace)
+        assert "two hundred and sixty" in words and lines[-1].speed == PLAIN_SPEED and "water" not in words, pace
+    assert len(d.model.asked) == asked
+
+
+def test_the_start_of_his_mobile_echoed_with_what_gets_the_rest_on_the_card():
+    d = told_day_time("Too easy. My mobile's {MOBILE}.", "{MOBILE_PART:last6}.")
+    said(d, "Okay.")
+    said(d, "Oh-four-nine-one what?")
+    assert "{MOBILE_PART:last6}" in card(d) and "only the rest" in card(d)
+
+
+def test_hesitating_gets_a_beat_and_no_fact():
+    d = told_day_time()
+    for um in ("Um... um... sorry.", "Uh, er...", "Hmm, um."):
+        words, _ = said(d, um)
+        assert not facts_in(words, JOB) and words, um
+
+
+def test_no_promise_to_call_text_or_visit_anyone_and_no_permission_to_change_the_task():
+    d = told_day_time()
+    for bad in ("I'll call your mother on the landline.", "I'll text you the details.", "If I damage something, the business covers it.",
+                "You can skip that if it suits you."):
+        assert d._slot_wrong(bad), bad
+    assert d._slot_wrong("Dunno, mate, Maya'd know, she'll ring you.") == []
+    m = maya()
+    m.marks = dict.fromkeys(FACTS, "right")
+    assert m._wrong("You can change what suits you.", True)
+
+
+def test_the_world_says_someone_must_be_there_for_someone_else():
+    from line.world import WORLD
+    assert "someone else" in WORLD and "has to be there" in WORLD
+
+
+def test_one_pass_it_on_a_turn_and_no_new_fact_after_a_request():
+    d = told_day_time("I'll pass evening on to Maya, mate. Yeah nah, I'll pass that to Maya, she'll ring you. The all-up price is {PRICE}.")
+    words, _ = said(d, "Can you come in the evening instead?")
+    assert words.count("Maya") == 1 and "price" not in facts_in(words, JOB)
+
+
+def test_maya_separates_the_problem_from_their_task():
+    m = maya()
+    m.marks = {f: "right" for f in ("day", "time", "price", "address")}
+    m.model.replies.append("Ah, the leak is what Dave's fixing; what he needs from you is {TASK}.")
+    maya_said(m, "The job is fix leaking tap, write that.")
+    assert "the problem Dave's fixing" in card(m)
+
+
+def test_a_slang_word_is_explained_then_back_to_the_job():
+    d = told_day_time("Smoko's a tea break, mate. Anyway, it's {PRICE}.")
+    said(d, "What is smoko?")
+    assert "word means" in card(d) and "back to the job" in card(d)

@@ -21,7 +21,7 @@ from line.dave import (AGREES, AI, CHECKING, LOST, asked_for, DIGIT_GAP, REST_TO
                        WAIT, WRAP_UP, Dave, _mentioned_or_task, another_job, bare_what, clean, part_truth)
 from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.job import FACTS, MEANING, PHONE, spoken, PROMISES, digits, facts_in, one_by_one, says_task, wrong_claims
-from line.slots import (DOWN_AFTER, GROUPS, PASS_ON, RULES, SLOT_OF, Watched, asked_misused, asked_to_slots, fill, misused, passed_on,
+from line.slots import (DOWN_AFTER, GROUPS, PASS_ON, RULES, SLOT_OF, Watched, asked_misused, asked_to_slots, fill, misused, passed_on, promises,
                         requested, to_slots, unslotted, written)
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
 
@@ -75,6 +75,7 @@ WANTS = re.compile(r"\b(?:maya|instead|please|prefer|better|rather|can you|could
                    r"no good|not possible|impossible|can't|cannot|suit|weekend|earlier|later)\b"
                    r"|\b(?:after|before) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|work|lunch|school)\b")
 CHANGE_WORD = re.compile(r"\b(?:change|request|instead|move|prefer|rather|swap)\w*", re.I)
+MAYA_PASS = re.compile(r"\bmaya\b", re.I)
 WAITING = re.compile(r"\bwait\w*\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
 NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
 TELL_ME = re.compile(r"\W*(?:\w+\W+)?(?:can you |could you |please |just )?(?:tell|say|give|repeat|read|spell)\b")
@@ -85,6 +86,13 @@ def _near_copy(a, b):
     """The same sentence near enough, or one that starts as a copy of the other: "No worries, take your time" twice."""
     m = SequenceMatcher(None, a, b)
     return m.ratio() > 0.75 or min(len(a), len(b)) >= 20 and m.find_longest_match(0, len(a), 0, len(b)).size >= 0.8 * min(len(a), len(b))
+
+
+HESITANT = re.compile(r"\W*(?:(?:u+m+|u+h+|e+r+m*|a+h+|h+m+|oh|so|well|sorry|okay|ok|like|i|mean)\W+)*(?:u+m+|u+h+|e+r+m*)"
+                      r"(?:\W+(?:u+m+|u+h+|e+r+m*|a+h+|h+m+|oh|so|well|sorry|okay|ok))*[\W]*(?<!\?)")     # um, uh, er: not "hmm" or "ah, okay"
+BEATS = ("Take your time, mate.", "No rush, mate.", "Yeah, no worries, take your time.", "All good, mate, no rush.", "Take your time.")
+PACE = re.compile(r"\b(?:slow(?:er|ly)?(?: down)?|too (?:fast|quick)|speak up|louder)\b")
+WORD_ASKED = re.compile(r"\b(?:arvo|smoko|all up|call-?out|tradie|reckon|ute|dunny|esky|bell|sparky|hi-?vis)\b")
 
 
 class ModelDown(Exception):
@@ -98,6 +106,7 @@ class FreeDave(Dave):
         self.model_failures = self.failing = 0                  # requests failed this call; in a row
         self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
         self._ready = self._unsure = self._no_oh = False
+        self._beats, self._hold = 0, False                      # beats given; no new fact this turn (a request, thinking, waiting)
         self.request, self._asked_now, self.maya = {}, {}, None   # what they'd rather have; this turn's; Maya, to hear about it
         self._off, self._times, self._holds = 0, Counter(), 0   # off-topic turns in a row; times each fact went out; holding lines
         self._open = self._wrong_from_them = self._right_from_them = False
@@ -134,6 +143,16 @@ class FreeDave(Dave):
                     yield Line(self._pick(REST_TO_MAYA))
                 yield self._goodbye()
             return
+        if HESITANT.fullmatch(low):                            # "um... um... sorry": a beat, no fact (sealed run)
+            self._beats += 1
+            yield Line(self._pick(BEATS, self._beats - 1, 2))
+            return
+        point = [l for l in self._last if facts_in(l.text, self.job)]
+        if PACE.search(low) and point and not _mentioned_or_task(text) and not any(re.search(n, low) for n in NAMES.values()):     # "slower please": the last thing again, slowly
+            self._repeating = True
+            for l in point:
+                yield Line(l.text, PLAIN_SPEED)
+            return
         if bare_what(low) and self._last and not self._ack:     # "uh huh" is listening, not "what?"                       # his temper: the point again, louder, then fed up, then "which bit?"
             self._louder += 1
             self._repeating = True
@@ -151,6 +170,7 @@ class FreeDave(Dave):
             if self.maya is not None:
                 self.maya.request = dict(self.request)
         self._asked_now = asked
+        self._hold = bool(asked or UNSURE.search(low) or WAITING.search(low))
         self._no_oh = any(d == self.job.mobile[1:] for d in map(digits, PHONE.findall(text)))   # "four nine one…": right, and he says "oh"
         right, wrong = self._read_back_of(text)
         wrong -= {f for f, k in (("day", "ASKED_DAY"), ("time", "ASKED_TIME")) if k in asked}     # asked for, not got wrong
@@ -194,8 +214,9 @@ class FreeDave(Dave):
                 if told and AI_AGAIN.search(sentence):          # code has just said it: once is enough
                     continue
                 line = await self._slot_line(sentence, card, turn)
-                if not line or any(_near_copy(line.text.lower(), said) for said in now + self._passed_on_before(line.text)):
-                    continue                                    # a near copy of one he's just said, or a pass-it-on said before
+                if not line or any(_near_copy(line.text.lower(), said) for said in now + self._passed_on_before(line.text)) \
+                        or MAYA_PASS.search(line.text) and any(MAYA_PASS.search(said) for said in now):
+                    continue                                    # a near copy, a pass-it-on said before, or a second one this turn
                 now.append(line.text.lower())
                 if not spoken and self._right_now and (self._no_oh or not (YES.search(line.text.lower()) or NO.search(line.text.lower()))):
                     yield self._yes()                           # a right read-back always hears a yes first (bench redesign5)
@@ -302,7 +323,9 @@ class FreeDave(Dave):
         """Why this sentence can't be said, or nothing. Every check is about meaning the caller would take away."""
         filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False,
                                          asked=dict.fromkeys(self.request, "that"))     # what they asked for is checked by asked_misused
-        bad += asked_misused(sentence)
+        bad += asked_misused(sentence) + promises(sentence)
+        if self._hold and facts - self.said:
+            bad.append("a new fact while they're asking for a change or thinking")
         if parts and not self._about_the_mobile(self._asked or ""):
             bad.append("part of his mobile, when they didn't ask about it")      # "after five" is a time, not "the digits after five"
         if self.request.get("ASKED_DAY") and "{DAY}" in sentence and PASS_ON.search(sentence) and CHANGE_WORD.search(sentence):
@@ -337,6 +360,8 @@ class FreeDave(Dave):
         runs = [d for d in map(digits, PHONE.findall(PART_OF_MOBILE.sub(" ", low))) if 2 <= len(d) < 8]
         if "address" not in self.said or len(runs) != 1:
             return None
+        if mobile.startswith(runs[0]) and re.search(r"\bwhat\b|\band\b|\bthen\b|\brest\b|\bnext\b", low):
+            return "rest", f"{{MOBILE_PART:last{len(mobile) - len(runs[0])}}}"     # "oh-four-nine-one what?": only what comes after
         truth = part_truth(mobile, runs[0], low)
         at, n = mobile.find(truth), len(truth)
         slot = f"{{MOBILE_PART:first{n}}}" if at == 0 else f"{{MOBILE_PART:last{n}}}" if at + n == len(mobile) else \
@@ -368,7 +393,8 @@ class FreeDave(Dave):
                 card.append("A right read-back gets a short yes, without the value again.")
         part = self._part_read_back(text.lower())
         if part:
-            card.append("The part of your mobile they just said back is RIGHT: a short yes." if part[0] else
+            card.append(f"They have the start of your mobile right and want what comes next: give them only the rest, {part[1]}."
+                        if part[0] == "rest" else "The part of your mobile they just said back is RIGHT: a short yes." if part[0] else
                         f"The part of your mobile they just said back is WRONG: the right part is {part[1]}.")
         if self._confirmed - right:
             card.append(f"Read back right earlier: {', '.join(SHORT_NAME[f] for f in FACTS if f in self._confirmed - right)}. "
@@ -389,6 +415,8 @@ class FreeDave(Dave):
             card.append("You've already told them Maya will ring them back about a change: don't say that again, just answer them.")
         if LOST.search(low):
             card.append("They couldn't follow you: say sorry, then your last point again, slowly and plainly, with its slot. Nothing new.")
+        if WORD_ASKED.search(low) and re.search(r"\bwhat\b|\bmean", low):
+            card.append("They asked what a word means: explain it from THE WORLD in a line, then back to the job in the same turn.")
         if MEANING.search(low):
             card.append("They're asking what it means: say it in other words ({TIME} means {CLOCK}; a word from THE WORLD), not just yes.")
         if self.request:

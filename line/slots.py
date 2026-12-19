@@ -156,6 +156,19 @@ def unslotted(text, job):
     return [f"{NAME[f]} written without its slot" for f in FACT.values() if f in found]
 
 
+# Promises and permissions nothing in the world backs (sealed run, 21 Dec): calling or texting anyone, visiting, the business paying,
+# or letting them skip or change what they have to do. Maya ringing them back is the world's; so is them texting Dave.
+PROMISE = re.compile(r"\b(?:i'll|i will|i can|we'll|we will|maya'll|maya will|she'll|she will|the office will|he'll|he will)\s+"
+                     r"(?:call|ring|text|phone|email|message|send|visit|pop (?:round|over)|drop by)\b(?!\s+(?:you|ya|maya|the office)\b)"
+                     r"|\b(?:i'll|i will|we'll|he'll) (?:text|send|email|message) (?:you|ya)\b"
+                     r"|\byou can (?:change|skip|swap|leave out|ignore|forget|do (?:it|that) later|choose)\b"
+                     r"|\b(?:the business|we|our insurance|insurance)\s+(?:covers?|deals? with|pays? for|sorts?)\s+(?:it|that|any|the)\b", re.I)
+
+
+def promises(text):
+    return [f"a promise or permission nothing backs: '{m[0]}'" for m in PROMISE.finditer(text)]
+
+
 def misused(text):
     text = re.sub(r"\{ASKED_[A-Z]+\}", "that", text)          # "about {ASKED_DAY}" passes their request on: asked_misused judges it
     return [f"a slot used as something else: '{m[0].strip()}'" for m in MISUSE.finditer(text)]
