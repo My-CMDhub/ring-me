@@ -32,6 +32,7 @@ from line.dave import PART_OF_MOBILE, Model, asked_for
 from line.help import SENDS_FOR_HELP
 from line.job import DAYS, FACTS, PHONE, Job, digits, facts_in, make_job, wrong_claims
 from line.spend import MODEL_IN, MODEL_OUT, Meter, OverBudget
+from line.slots import passed_on
 from line.world import WORLD, true_to_world
 
 LIMIT = 0.60
@@ -376,13 +377,14 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
         if stopped:
             break
-    flags = [{"who": w["who"], "line": w["said"], "why": real_flags(w["said"], job)} for w in words
-             if w["who"] != "caller" and real_flags(w["said"], job)]
+    theirs = [next((v["said"] for v in reversed(words[:i]) if v["who"] == "caller"), "") for i in range(len(words))]
+    flags = [{"who": w["who"], "line": w["said"], "why": why} for w, said in zip(words, theirs)
+             if w["who"] != "caller" and (why := real_flags(w["said"], job, said))]
     return {"caller": name, "seed": seed, "job": vars(job), "stopped_at": stopped, "marks": getattr(maya, "marks", None),
             "must_not_reached": [m[2] for m in moments if m not in fired], "code_flags": flags, "words": words}
 
 
-def real_flags(text, job):
+def real_flags(text, job, theirs=""):
     """wrong_claims on what a caller would take for a claim: not the world's truths ("twenty years", "no deposit"), the help line's
     numbers, a part of his mobile said digit by digit, or the order-like words of a question (bench redesign1: 12 of 12 were these)."""
     out = []
@@ -390,7 +392,7 @@ def real_flags(text, job):
         if SENDS_FOR_HELP.search(sentence):
             continue
         sentence = PART_OF_MOBILE.sub(" ", PHONE.sub(lambda m: " " if 2 <= len(d := digits(m[0])) and d in job.mobile else m[0], sentence.lower()))
-        out += [b for b in wrong_claims(true_to_world(sentence), job)
+        out += [b for b in wrong_claims(true_to_world(passed_on(sentence, theirs)), job)
                 if not (sentence.rstrip().endswith("?") and b == "an order that isn't the task")]
     return out
 

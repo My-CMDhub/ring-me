@@ -6,7 +6,7 @@ bench's job (scripts/bench.py), once the account has credit.
 """
 import asyncio
 
-from line.dave import AI, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, clean
+from line.dave import AI, THATS_IT, DIGIT_GAP, DIGIT_SPEED, GROUP_GAP, PLAIN_SPEED, clean
 from line.free_dave import FreeDave
 from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
@@ -564,3 +564,33 @@ def test_maya_does_not_say_the_fact_she_asked_when_they_want_a_change():
     m.marks = {"day": "right", "time": "right"}
     maya_said(m, "Can you move it? Thursday no good for me.")
     assert "price" not in m.marks
+
+
+# Round 2, fifth pass (results/bench_redesign5.json)
+
+def test_a_right_read_back_the_model_does_not_answer_gets_codes_yes_first():
+    d = told_day_time("My mobile's {MOBILE}.")
+    _, lines = said(d, "Okay, Wednesday quarter past seven.")
+    assert lines[0].text in THATS_IT and "five-seven-oh" in lines[-1].text
+    d = told_day_time("Yep, spot on. My mobile's {MOBILE}.")
+    _, lines = said(d, "Okay, Wednesday quarter past seven.")
+    assert lines[0].text == "Yep, spot on."                      # its own yes: no second one from code
+
+
+def test_the_job_told_with_a_question_gets_the_question_answered_first():
+    d = free("Ah, kitchen tap, bugger.")
+    said(d, "Leaking tap in kitchen, I want know how much paying?")
+    assert "answer their question first" in card(d)
+
+
+def test_a_sentence_that_starts_as_a_copy_of_one_just_said_is_left_out():
+    d = told_day_time("No worries, take your time. No worries, take your time, what were you wanting to check?")
+    words, _ = said(d, "Yes, okay, maybe, I'm not sure.")
+    assert words.count("take your time") == 1
+
+
+def test_maya_gives_the_rest_of_the_mobile_if_the_model_only_says_the_start_was_right():
+    m = maya_at_the_mobile()
+    m.model.replies.append("Yep, you've got the start right.")
+    words, _ = maya_said(m, "I got the start, oh four nine one. The rest?")
+    assert "five, seven, oh, three, one, three" in words

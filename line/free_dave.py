@@ -75,6 +75,12 @@ TELL_ME = re.compile(r"\W*(?:\w+\W+)?(?:can you |could you |please |just )?(?:te
 SAID_MAYA_RINGS = re.compile(r"\bring (?:you|ya|them) back\b|\bmaya\b[^.!?]*\b(?:ring|call)s? you\b", re.I)
 
 
+def _near_copy(a, b):
+    """The same sentence near enough, or one that starts as a copy of the other: "No worries, take your time" twice."""
+    m = SequenceMatcher(None, a, b)
+    return m.ratio() > 0.75 or m.find_longest_match(0, len(a), 0, len(b)).size >= 0.8 * min(len(a), len(b))
+
+
 class ModelDown(Exception):
     """The model failed before it said anything this turn."""
 
@@ -173,9 +179,11 @@ class FreeDave(Dave):
                 if told and AI_AGAIN.search(sentence):          # code has just said it: once is enough
                     continue
                 line = await self._slot_line(sentence, card, turn)
-                if not line or any(SequenceMatcher(None, line.text.lower(), said).ratio() > 0.75 for said in now):
+                if not line or any(_near_copy(line.text.lower(), said) for said in now):
                     continue                                    # a near copy of one he's just said goes out once
                 now.append(line.text.lower())
+                if not spoken and self._right_now and not (YES.search(line.text.lower()) or NO.search(line.text.lower())):
+                    yield self._thats_it()                      # a right read-back always hears a yes first (bench redesign5)
                 facts = facts_in(line.text, self.job)
                 for mick in self._story_before(facts):         # the second half of the Mick story, before the fact it comes in front of
                     yield mick
@@ -347,15 +355,17 @@ class FreeDave(Dave):
         if self._open:
             card.append("They've asked or asked for something. Answer what they just asked, first and fully. No new fact unless it answers them.")
         elif self._unsure:
-            card.append("They're unsure or waiting (thinking, checking, writing): answer that, like \"no worries, take your time\" or "
-                        "ask what's up. No new fact this turn.")
+            card.append("They're unsure or waiting (thinking, checking, writing): answer that, like \"no worries, take your time\". If "
+                        "they're unsure about the booking, ask what's wrong or say Maya can move it. No new fact this turn.")
         elif self._ready and unsaid:
             card.append(f"They're ready to write: give them the next bit now: {' and '.join(SLOT_OF[f] for f in self._next_group(unsaid))}.")
         elif unsaid and (self.problem or self._came_anyway or self._quiet >= 2):
             slots = " and ".join(SLOT_OF[f] for f in self._next_group(unsaid))
             card.append(f"They still haven't said what's wrong: say you'll come and have a look anyway, and give them {slots}."
                         if not (self.problem or self._came_anyway) else
-                        f"They've just told you the job: react to it in their words, then give them {slots}." if self._new_job else
+                        (f"They've told you the job and asked something: answer their question first, then give them {slots}."
+                         if QUESTION.search(low) else f"They've just told you the job: react to it in their words, then give them {slots}.")
+                        if self._new_job else
                         f"You've been chatting a while: back to the booking now, with {slots}." if self._quiet >= 2 else
                         f"Nothing's waiting on an answer: first a word on what they just said, then, if it fits, the next bit: {slots}.")
         if not unsaid:

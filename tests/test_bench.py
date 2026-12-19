@@ -79,3 +79,9 @@ def test_code_flags_leave_out_the_worlds_truths_the_help_line_and_parts_of_his_m
                  "Righto, turn the water off at the mains or meter straight away, and keep clear of the power points."):
         assert real_flags(fine, JOB) == [], fine
     assert real_flags("It's a hundred and ninety dollars.", JOB)
+
+
+def test_a_day_maya_only_passes_on_is_not_a_code_flag():
+    from scripts.bench import real_flags
+    line = "No worries, I'll note that Thursday doesn't suit and the office will ring you back."
+    assert real_flags("I'll note that Friday doesn't suit.", JOB, "Can you move it? Friday no good for me.") == []

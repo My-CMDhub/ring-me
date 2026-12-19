@@ -540,6 +540,9 @@ class FreeMaya(Maya):
                     for f in [f for f in must if f not in told]:
                         told.add(f)
                         yield self._telling(f)
+                    if self._so_far and self._so_far_words() not in sentence.lower() and not any(self._so_far_words() in l for l in self._said_now):
+                        self._said_now.append(self._so_far_words())
+                        yield Line(f"The rest is {self._so_far_words()}.", PLAIN_SPEED)
                 told |= said
                 self._said_now.append(sentence.lower())
                 spoken += 1
@@ -554,6 +557,8 @@ class FreeMaya(Maya):
             async for line in self._by_code(result, must, flustered):
                 yield line
             return
+        if self._so_far and not any(self._so_far_words() in l for l in self._said_now):     # the start was right: the rest, always
+            yield Line(f"The rest is {self._so_far_words()}.", PLAIN_SPEED)
         if self._complaint and not any("dave" in l for l in self._said_now):
             for line in self._passed_on():
                 yield line
@@ -561,6 +566,9 @@ class FreeMaya(Maya):
             yield self._telling(f)
         if self._next() and not asked:
             yield Line(self._question(""))
+
+    def _so_far_words(self):
+        return fill(self._so_far, self.job, "maya")[0].lower()
 
     def _holding(self):
         self._holds += 1
