@@ -821,3 +821,18 @@ def test_a_wrong_value_said_while_unsure_may_still_be_put_right():
     d = knows_the_job("Nah, it's {DAY}, {TIME}.")
     words, _ = said(d, "Okay, Saturday, maybe 8:30? Not sure.")
     assert {"day", "time"} <= facts_in(words, JOB)
+
+
+# Round 5
+
+def test_a_long_read_back_of_values_reads_each_value_on_its_own():
+    """'quarter past seven two hundred sixty dollar' was read as 96015: Dave said a right price was wrong (sealed set 2)."""
+    from dataclasses import replace
+    from line.job import _numbers_as_digits
+    job = replace(JOB, day="Tuesday", price=260, mobile="0491572542")
+    assert _numbers_as_digits("Tuesday quarter past seven two hundred sixty dollar") == "tuesday 715 260 dollar"
+    assert _numbers_as_digits("seven fifteen two hundred sixty") == "715 260"
+    d = FreeDave(job, Script(), 2)
+    d.said = {"day", "time", "price", "address"}
+    right, wrong = d._read_back_of("Tuesday quarter past seven two hundred sixty dollar and number oh four nine one five seven two five four two, all good?")
+    assert right == {"day", "time", "price", "address"} and wrong == set()

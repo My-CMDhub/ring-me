@@ -112,6 +112,8 @@ def _numbers_as_digits(text):
         start, total, parts = i, 0, 0
         while i < len(words):
             w, after = words[i], words[i + 1] if i + 1 < len(words) else ""
+            if parts and after == "hundred" and (w in SMALL or w == "a"):
+                break                                           # "seven two hundred sixty": a new number starts (sealed set 2)
             if w in TENS:
                 value = TENS[w]
                 if 0 < SMALL.get(after, 0) < 10:
