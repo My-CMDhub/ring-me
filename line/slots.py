@@ -110,10 +110,15 @@ THEIRS = re.compile(r"\b(?:you|your|you'd|you're)\b|\b(?:instead|rather|better|w
 ECHO_OR_NO = re.compile(r"^\W*\{ASKED_(?:DAY|TIME)\}[^.!?]{0,15}\?|\b(?:never|don't|do not|can't|cannot|no)\b", re.I)
 
 
+REFUSED = re.compile(r"\b(?:no good|not good|not|can't|cannot|busy|doesn't suit|don't suit|impossible|bad|no)\b", re.I)
+
+
 def requested(text, job):
     """The day and time they ask for that aren't the booking's: {"ASKED_DAY": "Thursday", "ASKED_TIME": "morning"}, or {}."""
     out = {}
-    day = next((m for m in DAY_ASKED.finditer(text) if (m[1] or m[2]).lower() != job.day.lower()), None)
+    refused = [c for c in re.split(r"[,.;!?]|\bbut\b|\bmaybe\b", text) if REFUSED.search(c)]       # "Saturday no good, maybe Monday?"
+    day = next((m for m in DAY_ASKED.finditer(text) if (m[1] or m[2]).lower() != job.day.lower()
+                and not any(m[0] in c for c in refused)), None)
     if day:
         out["ASKED_DAY"] = (day[1] or "the " + day[2]).capitalize() if day[1] else "the weekend"
     when = TIME_ASKED.search(text)

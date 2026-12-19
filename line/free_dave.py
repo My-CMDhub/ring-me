@@ -76,7 +76,7 @@ WANTS = re.compile(r"\b(?:maya|instead|please|prefer|better|rather|can you|could
                    r"|\b(?:after|before) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|work|lunch|school)\b")
 CHANGE_WORD = re.compile(r"\b(?:change|request|instead|move|prefer|rather|swap)\w*", re.I)
 MAYA_PASS = re.compile(r"\bmaya\b", re.I)
-WAITING = re.compile(r"\bwait\w*\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
+WAITING = re.compile(r"\b(?:wait\w*|talk|speak|call|ring)\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
 NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
 TELL_ME = re.compile(r"\W*(?:\w+\W+)?(?:can you |could you |please |just )?(?:tell|say|give|repeat|read|spell)\b")
 SAID_MAYA_RINGS = re.compile(r"\bring (?:you|ya|them) back\b|\bmaya\b[^.!?]*\b(?:ring|call)s? you\b", re.I)
@@ -106,7 +106,7 @@ class FreeDave(Dave):
         self.model_failures = self.failing = 0                  # requests failed this call; in a row
         self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
         self._ready = self._unsure = self._no_oh = False
-        self._beats, self._hold = 0, False                      # beats given; no new fact this turn (a request, thinking, waiting)
+        self._beats, self._hold, self._wrong_now = 0, False, set()                     # beats given; no new fact this turn (a request, thinking, waiting)
         self.request, self._asked_now, self.maya = {}, {}, None   # what they'd rather have; this turn's; Maya, to hear about it
         self._off, self._times, self._holds = 0, Counter(), 0   # off-topic turns in a row; times each fact went out; holding lines
         self._open = self._wrong_from_them = self._right_from_them = False
@@ -170,12 +170,14 @@ class FreeDave(Dave):
             if self.maya is not None:
                 self.maya.request = dict(self.request)
         self._asked_now = asked
-        self._hold = bool(asked or UNSURE.search(low) or WAITING.search(low))
+        asks_a_fact = any(re.search(name, low) for name in NAMES.values())     # "how much?", "what time?": answered, whatever else
+        self._hold = bool(asked or UNSURE.search(low) or WAITING.search(low)) and not asks_a_fact
         self._no_oh = any(d == self.job.mobile[1:] for d in map(digits, PHONE.findall(text)))   # "four nine one…": right, and he says "oh"
         right, wrong = self._read_back_of(text)
         wrong -= {f for f, k in (("day", "ASKED_DAY"), ("time", "ASKED_TIME")) if k in asked}     # asked for, not got wrong
         self._right_now = right if not wrong else set()
         self._confirmed |= self._right_now
+        self._wrong_now = set(wrong)
         self._wrong_from_them = bool(wrong)                     # "how much extra?" isn't a wrong value: a yes to the time is fine
         self._right_from_them = bool(self._right_now)
         if not unsaid and not self._open and not wrong and (self._ack or right or AGREES.search(low)):
@@ -324,7 +326,9 @@ class FreeDave(Dave):
         filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False,
                                          asked=dict.fromkeys(self.request, "that"))     # what they asked for is checked by asked_misused
         bad += asked_misused(sentence) + promises(sentence)
-        if self._hold and facts - self.said:
+        if "{MOBILE" in sentence and re.search(r"\byour (?:own |corrected |new |right )?(?:number|mobile|phone)\b", sentence.lower()):
+            bad.append("his mobile called theirs")              # they gave their own number (bench round4a)
+        if self._hold and facts - self.said - self._wrong_now:     # a wrong value of theirs may still be put right
             bad.append("a new fact while they're asking for a change or thinking")
         if parts and not self._about_the_mobile(self._asked or ""):
             bad.append("part of his mobile, when they didn't ask about it")      # "after five" is a time, not "the digits after five"
@@ -419,6 +423,9 @@ class FreeDave(Dave):
             card.append("They asked what a word means: explain it from THE WORLD in a line, then back to the job in the same turn.")
         if MEANING.search(low):
             card.append("They're asking what it means: say it in other words ({TIME} means {CLOCK}; a word from THE WORLD), not just yes.")
+        if QUESTION.search(low) and re.search(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b", low) \
+                and self.job.day.lower() not in low:
+            card.append("If they're asking whether you work that day: six days a week, never Sundays. Answer that first.")
         if self.request:
             words = " ".join(f"{{{k}}}" for k in self.request)
             card.append(f"They've asked for {words} instead. Say those slots only to pass it on to Maya, or to say no to it, never as a "

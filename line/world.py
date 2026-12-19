@@ -66,6 +66,7 @@ TRUE = re.compile("|".join([
     r"(?<!n't )(?<!not )(?<!never )\b(?:turn|shut|switch) (?:(?:the |your )?water off|off (?:the |your )?water)"
     r"(?: at (?:the |your )?(?:mains|meter)(?: or (?:at )?the (?:mains|meter))?)?(?![^.!?]*\bbefore\b)",
     r"\b(?:keep|stay) (?:clear of|away from) (?:the |any |your )?power ?points\b",
+    r"\b(?:make sure )?(?:someone|somebody|you)(?:'s| is| are|'re)? (?:there|home|in) to let (?:me|dave|him) in\b",
     r"(?<!n't )(?<!not )\b(?:turn|shut|switch) it off at the (?:mains|meter)(?: or (?:the )?(?:mains|meter))?(?![^.!?]*\bbefore\b)",
 ]), re.I)
 # What the world says isn't so, or a kind of claim nothing here backs. Numbers, days and prices are caught by the job's checks.

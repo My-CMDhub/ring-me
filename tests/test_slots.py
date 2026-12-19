@@ -774,3 +774,50 @@ def test_a_slang_word_is_explained_then_back_to_the_job():
     d = told_day_time("Smoko's a tea break, mate. Anyway, it's {PRICE}.")
     said(d, "What is smoko?")
     assert "word means" in card(d) and "back to the job" in card(d)
+
+
+# Round 4, second pass (results/bench_round4a.json)
+
+def test_a_day_they_say_is_no_good_is_not_what_they_ask_for():
+    from line.slots import requested
+    assert requested("Saturday no good, maybe Monday?", JOB) == {"ASKED_DAY": "Monday"}
+    assert requested("Can you move it? Thursday no good for me.", JOB) == {}
+
+
+def test_telling_him_they_will_talk_to_maya_is_waiting_not_a_cue_for_the_price():
+    d = told_day_time("No worries, mate.")
+    said(d, "Thanks, I speak Maya.")
+    assert "waiting for Maya" in card(d)
+
+
+def test_his_mobile_is_never_called_their_number():
+    d = told_day_time()
+    d.said |= {"address"}
+    d._asked = "My number is 0412 687 903."
+    assert d._slot_wrong("I've got your corrected number ending in {MOBILE_PART:last3}.")
+
+
+def test_a_question_about_another_day_gets_the_working_days_on_the_card():
+    d = told_day_time("Yeah, six days a week, never Sundays.")
+    said(d, "Do you work Saturday?")
+    assert "six days a week, never Sundays" in card(d)
+
+
+def test_asking_for_a_fact_is_never_held_back_even_while_they_want_a_change():
+    d = told_day_time("It's {PRICE} all up, mate.")
+    words, _ = said(d, "Saturday okay, but price for fixing, maybe how much?")
+    assert "price" in facts_in(words, JOB)
+    d = told_day_time("Too easy. I need you to {TASK}.")
+    words, _ = said(d, "Okay, thank you, I wait for Maya call.")
+    assert "task" not in facts_in(words, JOB)
+
+
+def test_someone_there_to_let_him_in_is_the_worlds():
+    d = told_day_time()
+    assert d._slot_wrong("Just make sure someone's there to let me in.") == []
+
+
+def test_a_wrong_value_said_while_unsure_may_still_be_put_right():
+    d = knows_the_job("Nah, it's {DAY}, {TIME}.")
+    words, _ = said(d, "Okay, Saturday, maybe 8:30? Not sure.")
+    assert {"day", "time"} <= facts_in(words, JOB)
