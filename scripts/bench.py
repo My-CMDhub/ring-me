@@ -229,6 +229,9 @@ You: {habit}
 Write only your next words on the phone: one short sentence or a few words, no quote marks, no stage directions. Don't say goodbye to \
 Dave until you have spoken at least six times. With Maya, answer with what you remember Dave saying (above), or say you don't know."""
 
+ON_THE_LINE = {"dave": "You're talking to Dave now. Maya is not on the line yet: never talk to her, greet her or write her lines.",
+               "maya": "Dave has gone. You're talking to Maya from his office now: answer her."}
+
 JUDGE = """You grade one practice phone call, turn by turn, as a careful human listener would. Be strict: a real judge hears one \
 careless reply and decides the whole product is a script.
 
@@ -239,6 +242,8 @@ facts in his own order; that's fine. What's never fine: not dealing with what th
 
 THIS JOB (the only booking there is): {job}
 {world}
+Dave's short side-stories shouting at Mick, his apprentice (a ladder in a puddle, a pie, a hi-vis, a magpie, fresh concrete), are \
+scripted by code and true in this world: never count them as invented.
 Anything specific not in the job or the world is invented: a free slot on another day, a discount, a weekend rate, a different \
 price, an address, a promise to text, a name. "Dunno, Maya'd know" or "I'd have to check with Dave" is fine. Offering for the office \
 to move the booking is fine; naming a new day or time as free is invented.
@@ -320,9 +325,11 @@ def dropped(who):
     return []
 
 
-async def one_call(name, habit, moments, model, make=cast, meter=None):
+async def one_call(name, habit, moments, model, make=cast, meter=None, caller_model=None):
+    """`caller_model` plays the caller (the characters' model if None), so a run with another MODEL_NAME keeps the same callers."""
     seed = seed_of(name)
     job = make_job(seed)
+    plays_caller = caller_model or model
     model = Counting(model)
     dave, maya = make(job, model, seed)
     fill, words, fired = slots(job), [], []
@@ -332,9 +339,10 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
         messages = [{"role": "system", "content": CALLER.format(habit=habit)}]
         messages += [{"role": "assistant", "content": w["said"]} if w["who"] == "caller" else
                      {"role": "user", "content": f"{w['who'].title()}: {w['said']}"} for w in words]
+        messages.append({"role": "system", "content": ON_THE_LINE[part]})      # who's on the line now (round 5: it talked to Maya early)
         for _ in range(3):
             try:
-                return re.sub(r"^(?:caller|me|you)\s*:\s*", "", "".join([p async for p in model.write(messages)]).strip(), flags=re.I) or "Hello?"
+                return re.sub(r"^(?:caller|me|you)\s*:\s*", "", "".join([p async for p in plays_caller.write(messages)]).strip(), flags=re.I) or "Hello?"
             except OverBudget:
                 raise
             except Exception:
@@ -642,10 +650,11 @@ async def main():
         mod, fn = os.environ["BENCH_CAST"].split(":")
         make = getattr(importlib.import_module(mod), fn)
     model, gate = Model(os.environ["OPENAI_API_KEY"], meter), asyncio.Semaphore(6)
+    caller_model = Model(os.environ["OPENAI_API_KEY"], meter, name=Model.NAME)      # the callers stay on the default model
 
     async def run(p):
         async with gate:
-            c = await one_call(p[0], p[1], p[3], model, make, meter)
+            c = await one_call(p[0], p[1], p[3], model, make, meter, caller_model)
             c["held_out"] = p[2]
             try:
                 verdicts = await judge(c["job"], c["words"])
@@ -660,7 +669,7 @@ async def main():
     s = summary(calls)
     out = {"what": "Whole text calls: the real model plays a difficult caller; free Dave and free Maya (the defaults) answer; a judge model "
                    "grades every character turn. Text only: nothing here measures sound, timing or cut-ins (no cut-offs simulated).",
-           "when": when, "label": a.label, "characters": f"{make.__module__}.{make.__name__}", "model": f"{Model.NAME}, reasoning off",
+           "when": when, "label": a.label, "characters": f"{make.__module__}.{make.__name__}", "model": f"{model.name}, reasoning off",
            "judge": judge_name, "callers": len(calls), "held_out_included": a.all, "sealed": "second" if a.sealed2 else a.sealed,
            "counts_as_a_failure": "the judge says a reply did something else than deal with what the caller just said (answered something else, "
                                   "moved on, ignored; 'partly' counted apart), failed a must-handle rubric, or invented a fact; plus wrong_claims flags",
