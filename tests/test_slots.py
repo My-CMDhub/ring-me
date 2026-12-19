@@ -681,3 +681,20 @@ def test_ask_maya_about_friday_never_falls_back_to_the_booked_day():
     d = told_day_time("Friday's fine, mate.", "Friday works.")
     words, _ = said(d, "Okay, ask Maya Friday, please.")
     assert "Wednesday" not in words
+
+
+def test_after_five_is_a_time_they_want_and_can_be_said_back():
+    d = told_day_time("After five? I can't change it from the site, mate.")
+    d.said |= {"price", "address"}
+    words, _ = said(d, "Or after five, after my work?")
+    assert d.request == {"ASKED_TIME": "after five"}
+    assert words == "After five? I can't change it from the site, mate." and d.checks[-1] == {"rewritten": 0, "dropped": 0}
+
+
+def test_part_of_his_mobile_only_answers_a_turn_about_his_mobile():
+    d = told_day_time()
+    d.said |= {"price", "address"}
+    d._asked = "Or after five, after my work?"
+    assert d._slot_wrong("{MOBILE_PART:last3}.")              # the rewrite that put digits in front of "after five" (round3a/b)
+    d._asked = "What were the last three digits?"
+    assert d._slot_wrong("{MOBILE_PART:last3}.") == []

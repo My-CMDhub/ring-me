@@ -72,7 +72,8 @@ UNSURE = re.compile(r"\b(?:not sure|wait|hang on|hold on|one (?:sec|second|momen
                     r"actually|calendar|diary|i don't know|thinking|maybe|need (?:to )?check|check first)\b")
 READY = re.compile(r"\b(?:go ahead|go on|ready|(?:got|have|grabbed) (?:a |the |my )?pen|shoot|fire away)\b|^\W*(?:\w+\W+){0,6}go\W*$")
 WANTS = re.compile(r"\b(?:maya|instead|please|prefer|better|rather|can you|could you|come|change|move|another|busy|"
-                   r"no good|not possible|impossible|can't|cannot|suit|weekend|earlier|later)\b")
+                   r"no good|not possible|impossible|can't|cannot|suit|weekend|earlier|later)\b"
+                   r"|\b(?:after|before) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|work|lunch|school)\b")
 CHANGE_WORD = re.compile(r"\b(?:change|request|instead|move|prefer|rather|swap)\w*", re.I)
 WAITING = re.compile(r"\bwait\w*\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
 NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
@@ -222,6 +223,11 @@ class FreeDave(Dave):
             yield self._goodbye() if self._checked_in else Line(self._pick(WRAP_UP))
             self._checked_in = True
 
+    def _about_the_mobile(self, text):
+        low = text.lower()
+        return bool(re.search(r"\b(?:last|first|final|end|ends|ending|start|starts|digits?|numbers?|mobile|phone|rest)\b", low)) \
+            or any(len(digits(p)) >= 2 for p in PHONE.findall(low))
+
     def _yes(self):
         """Code's yes to a right read-back; a mobile read back without its leading "oh" gets the "oh" said back."""
         if self._no_oh and "address" in self._right_now:
@@ -297,6 +303,8 @@ class FreeDave(Dave):
         filled, facts, parts, bad = fill(sentence, self.job, mobile=self._mobile_words(), parts=False,
                                          asked=dict.fromkeys(self.request, "that"))     # what they asked for is checked by asked_misused
         bad += asked_misused(sentence)
+        if parts and not self._about_the_mobile(self._asked or ""):
+            bad.append("part of his mobile, when they didn't ask about it")      # "after five" is a time, not "the digits after five"
         if self.request.get("ASKED_DAY") and "{DAY}" in sentence and PASS_ON.search(sentence) and CHANGE_WORD.search(sentence):
             bad.append("the booked day passed on as the one they asked for: that's {ASKED_DAY}")
         check = re.sub(PART_OF_MOBILE.pattern, " ", filled, flags=re.I) if parts else filled     # "the last three" is a count
