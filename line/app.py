@@ -129,7 +129,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
 
     @app.get("/health")
     async def health():
-        return {"ok": True}
+        return {"ok": True, "model": getattr(model, "health", "ok")}
 
     @app.post("/voice")
     async def voice(request: Request):
@@ -252,9 +252,12 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
                 ended[sid] = outcome
             maya = cast[-1]
             live.discard(sid)
+            failures = sum(getattr(who, "model_failures", 0) for who in cast)       # a count, never words
+            if failures:
+                log.warning("call %s: %d model requests failed", begun.id, failures)
             for keep in (lambda: memory.finish(begun, outcome, maya.marks, maya.answers,
                                                    [e for e in call.events if e[2] and e[1] in ("caller", "said", "cut off after") or e[1] == "voice starts"],
-                                                   cast[1].picks), save_spent):
+                                                   {**cast[1].picks, "model_failures": failures}), save_spent):
                 try:
                     await asyncio.to_thread(keep)
                 except Exception as e:

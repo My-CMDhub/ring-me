@@ -78,7 +78,7 @@ def test_losing_the_database_during_a_call_does_not_break_the_line(tmp_path, mon
             assert len(door.dg.connections) == (which == "finish")  # money that can't be counted isn't spent
             if which == "finish":
                 await phone.hang_up()
-        assert (await door.http.get("/health")).json() == {"ok": True}
+        assert (await door.http.get("/health")).json() == {"ok": True, "model": "ok"}
     run(tmp_path, scene)
 
 

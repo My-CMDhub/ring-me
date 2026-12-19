@@ -179,8 +179,43 @@ def test_the_sixth_call_of_the_day_is_told_so_kindly_and_costs_nothing(tmp_path)
 
 def test_the_server_can_be_checked_without_a_call(tmp_path):
     async def scene(door):
-        assert (await door.http.get("/health")).json() == {"ok": True}
+        assert (await door.http.get("/health")).json() == {"ok": True, "model": "ok"}
         assert (await door.http.get("/docs")).status_code == 404
+    run(tmp_path, scene)
+
+
+class Broke:
+    """A model with no credit: every request fails, as in real call 70."""
+    health = "failing"
+
+    async def write(self, messages):
+        raise ConnectionError
+        yield
+
+
+def test_health_says_when_the_model_is_failing(tmp_path):
+    async def scene(door):
+        assert (await door.http.get("/health")).json() == {"ok": True, "model": "failing"}
+    run(tmp_path, scene, model=Broke())
+
+
+def test_a_call_on_a_dead_model_still_goes_and_its_failures_are_counted_without_words(tmp_path):
+    import json
+    import sqlite3
+
+    async def scene(door):
+        async with FakePhone(f"ws://{door.at}/media", {"token": await door.token()}) as phone:
+            while not any("Dave here" in t for t in door.tts.texts):
+                await asyncio.sleep(0.02)
+            await asyncio.sleep(0.8)
+            await door.dg.turn("my tap is leaking")
+            while len(door.tts.texts) < 2:
+                await asyncio.sleep(0.02)
+            await phone.hang_up()
+        await asyncio.sleep(0.5)
+    run(tmp_path, scene, model=Broke())
+    picks, = sqlite3.connect(tmp_path / "calls.db").execute("SELECT picks FROM calls").fetchone()
+    assert json.loads(picks)["model_failures"] >= 1
     run(tmp_path, scene)
 
 
