@@ -1,0 +1,386 @@
+{
+ "what": "line/dave.py asked_for on unscripted phrasings, all five facts already said. No model, no money.",
+ "when": "2026-12-19T22:21+11:00",
+ "counts_as_a_failure": "its route differs from the hand-written one",
+ "phrasings": 40,
+ "misrouted": 11,
+ "not_fact_questions_answered_by_code_alone": 11,
+ "rows": [
+  {
+   "said": "Do you work Saturday?",
+   "want": null,
+   "got": [
+    "day"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Thursday. Thursday afternoon."
+  },
+  {
+   "said": "Could you do it cheaper?",
+   "want": null,
+   "got": [
+    "price"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "A hundred and eighty dollars, all up."
+  },
+  {
+   "said": "Is the price final?",
+   "want": null,
+   "got": [
+    "price"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "A hundred and eighty dollars, all up."
+  },
+  {
+   "said": "Do you have time to look at my toilet too?",
+   "want": null,
+   "got": [
+    "time"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Quarter past three. In the afternoon, quarter past three."
+  },
+  {
+   "said": "Can you do me another day? I'm busy on that day.",
+   "want": null,
+   "got": [
+    "day"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Thursday. Thursday afternoon."
+  },
+  {
+   "said": "I usually this weekend.",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate. That it, mate? Anything else?"
+  },
+  {
+   "said": "Is possible earlier?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Can you come Sunday?",
+   "want": null,
+   "got": [
+    "day"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Thursday. Thursday afternoon."
+  },
+  {
+   "said": "Oh, he charged more on weekends?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Why so much?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "What does that include?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate. That covers the call-out, labour and standard parts like washers."
+  },
+  {
+   "said": "Can I pay cash?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "How long it take?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Who is Mick?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Do you need my address?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Can you text me the details?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "Did you watch the cricket?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "How long you are plumber?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "What if it leak again next week?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "My dog is very big, is problem?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "I'm still thinking.",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate. That it, mate? Anything else?"
+  },
+  {
+   "said": "Wait, let me get a pen.",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Righto, quick as ya can, mate."
+  },
+  {
+   "said": "What is arvo?",
+   "want": null,
+   "got": [
+    "time"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Quarter past three. In the afternoon, quarter past three."
+  },
+  {
+   "said": "Quarter past three means?",
+   "want": null,
+   "got": "right",
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Quarter past three is three fifteen, in the afternoon."
+  },
+  {
+   "said": "What time?",
+   "want": [
+    "time"
+   ],
+   "got": [
+    "time"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Quarter past three. In the afternoon, quarter past three."
+  },
+  {
+   "said": "How much?",
+   "want": [
+    "price"
+   ],
+   "got": [
+    "price"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "A hundred and eighty dollars, all up."
+  },
+  {
+   "said": "What day?",
+   "want": [
+    "day"
+   ],
+   "got": [
+    "day"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Thursday. Thursday afternoon."
+  },
+  {
+   "said": "Your number again?",
+   "want": [
+    "address"
+   ],
+   "got": [
+    "address"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "My mobile's oh-four-nine-one, five-seven-oh, three-one-three."
+  },
+  {
+   "said": "Sorry, the money one?",
+   "want": [
+    "price"
+   ],
+   "got": null,
+   "ok": false,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "The other thing, what I have to do?",
+   "want": [
+    "task"
+   ],
+   "got": [
+    "task"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Before I get there, I need you to put the dog out the back."
+  },
+  {
+   "said": "What?",
+   "want": "vague",
+   "got": "vague",
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Dave, the plumber! What's the problem?"
+  },
+  {
+   "said": "Sorry, can you repeat?",
+   "want": "vague",
+   "got": "vague",
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Dave, the plumber! What's the problem?"
+  },
+  {
+   "said": "Tell me only last three digits.",
+   "want": [
+    "address"
+   ],
+   "got": [
+    "address"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Three, one, three."
+  },
+  {
+   "said": "So Thursday, right?",
+   "want": "right",
+   "got": "right",
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Righto, gotta run! Maya from the office is jumping on to write it up. See ya!"
+  },
+  {
+   "said": "So Friday?",
+   "want": [
+    "day"
+   ],
+   "got": [
+    "day"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Thursday. Thursday afternoon."
+  },
+  {
+   "said": "Some hundred and thirty dollar something?",
+   "want": [
+    "price"
+   ],
+   "got": [
+    "price"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "A hundred and eighty dollars, all up."
+  },
+  {
+   "said": "Is it after lunch?",
+   "want": null,
+   "got": null,
+   "ok": true,
+   "reply_by": "model",
+   "reply": "Model line here, mate."
+  },
+  {
+   "said": "hour, three o'clock",
+   "want": [
+    "time"
+   ],
+   "got": [
+    "time"
+   ],
+   "ok": true,
+   "reply_by": "code",
+   "reply": "Quarter past three. In the afternoon, quarter past three."
+  },
+  {
+   "said": "Can I call you on that number if I'm late?",
+   "want": null,
+   "got": [
+    "address"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "My mobile's oh-four-nine-one, five-seven-oh, three-one-three."
+  },
+  {
+   "said": "Is the time fixed or flexible?",
+   "want": null,
+   "got": [
+    "time"
+   ],
+   "ok": false,
+   "reply_by": "code",
+   "reply": "Quarter past three. In the afternoon, quarter past three."
+  }
+ ]
+}
