@@ -535,3 +535,15 @@ def test_a_louder_line_reaches_the_phone_louder(tmp_path):
         await s.dg.turn("bye"); await s.phone.ended.wait()
     Scene(tmp_path, [actor]).play(scene)
     assert loud[1] > 1.3 * loud[0]
+
+
+def test_the_go_line_for_someone_ringing_for_help_ends_the_whole_call(tmp_path):
+    from line.help import GO
+    dave, maya = Actor([GO], "never said", opening="dave here"), Actor("bye now", opening="maya here")
+
+    async def scene(s):
+        await s.said("dave here")
+        await s.dg.turn("I'm ringing triple zero now")
+        await s.phone.ended.wait()
+    s = Scene(tmp_path, [dave, maya]).play(scene)
+    assert s.outcome == "done" and maya.history == []

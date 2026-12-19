@@ -243,6 +243,10 @@ class Call:
                     silences, turn = 0, f"{unanswered} {turn}".strip()
                     said_something = await self._say(self._who.answer(turn))
                     unanswered = "" if said_something else turn
+                    from line.help import GO                    # here, not at the top: help.py imports Line from this file
+                    if any(line is GO for line in self._out):  # they're ringing for help: nobody else comes on
+                        await asyncio.sleep(0.3)
+                        return "done"
             await asyncio.sleep(0.3)                            # let the last word reach the phone
             return "done"
         finally:

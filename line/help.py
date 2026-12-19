@@ -33,10 +33,16 @@ RING = "hang up and ring nine one one, or triple zero in Australia."
 IN_DANGER = f"Stop there. I'm an AI on a practice line, and I can't send help. If this is real, {RING} If you're only practising, tell me you're fine."
 HURTING = ("Stop there. I'm an AI on a practice line, so I'm not the right one for this, but there are people who are, right now. In America, ring nine eight eight. "
            f"In Australia, ring Lifeline, thirteen eleven fourteen. If you're in danger now, {RING} If you're all right, tell me you're fine.")
+# After the danger warning, once they say they're ringing for help or going: one short "go", and the call loop ends the call
+# (Dhruv, 20 Dec: the whole warning said again every turn sounded like a loop). Not for HURTING: that one stays until they're fine.
+RINGING = re.compile(r"\b(?:call|calling|ring|ringing|phone|phoning|dial|dialling|dialing)\b|\b(?:going|leaving|getting out|bye)\b")
+GO = Line("Go on, hang up and ring them now. Bye.", 1.0, keep_going=True)
 
 
 def help_for(text, before=None):
     """The help line for this, or None. `before` is the one they've just had: it stays until they say they're fine."""
     s = text.lower().replace("’", "'")
+    if before is not None and before.text == IN_DANGER and RINGING.search(s) and not FINE.search(s) and not SELF_HARM.search(s):
+        return GO
     words = HURTING if SELF_HARM.search(s) else IN_DANGER if DANGER.search(s) else before and not FINE.search(s) and before.text
     return Line(words, 1.0, keep_going=True) if words else None
