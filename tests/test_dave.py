@@ -460,3 +460,21 @@ def test_when_the_model_is_down_he_does_not_sound_like_a_recording():
     said = [talk(d, text)[0].text for text in ("My tap is leaking.", "It's been bad all week.", "Do you like your job?", "Is it noisy there?")]
     assert len(set(said)) == 4
     assert not any(not_small_talk(s, JOB) for s in said)
+
+
+def test_the_model_name_comes_from_model_name_and_the_meter_uses_its_prices(tmp_path, monkeypatch):
+    def handler(request):
+        assert json.loads(request.content)["model"] == "gpt-6-luna"
+        return stream("ok")
+    monkeypatch.setenv("MODEL_NAME", "gpt-6-luna")
+    m = model(tmp_path, handler)
+    asyncio.run(read(m))
+    assert m.name == "gpt-6-luna" and m.meter.total == pytest.approx(500 * 0.10e-6 + 20 * 0.50e-6)
+    monkeypatch.delenv("MODEL_NAME")
+    assert model(tmp_path, handler).name == "gpt-5.6-luna"                     # the default stays
+
+
+def test_a_model_with_no_known_price_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_NAME", "some-new-model")
+    with pytest.raises(ValueError):
+        model(tmp_path, lambda r: stream("ok"))

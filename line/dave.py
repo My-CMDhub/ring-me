@@ -9,6 +9,7 @@ The model never gets a fact to say, and its small talk can't hold one. So a fact
 """
 import asyncio
 import logging
+import os
 import random
 import re
 import time
@@ -22,7 +23,7 @@ from line.call import CHECK_IN, HOLD_ON, Line, Played, wants_the_floor
 from line.help import SENDS_FOR_HELP, help_for, needless_000
 from line.mixer import SITES
 from line.job import DAYS, FACTS, GROUPS, MEANING, PHONE, WORDS, digits, least_heard, meaning, PART, PRICES, TASKS, _numbers_as_digits, facts_in, not_small_talk, one_by_one, plain, rough, says_task, short, spoken, wrong_claims
-from line.spend import model_cost
+from line.spend import MODEL_PRICES, model_cost
 from line.world import DANGER_LINE, made_up, true_to_world
 
 log = logging.getLogger(__name__)
@@ -972,8 +973,11 @@ class Model:
 
     FAILING_AFTER = 3           # requests failed in a row before /health says the model is failing
 
-    def __init__(self, key, meter, http_client=None):
+    def __init__(self, key, meter, http_client=None, name=None):
         # No retries inside the library: each try has to pass the meter, and a late answer is no use on a phone call.
+        self.name = name or os.environ.get("MODEL_NAME") or self.NAME           # MODEL_NAME picks another one, without a code change
+        if self.name not in MODEL_PRICES:
+            raise ValueError(f"no price known for {self.name}: add it to line/spend.py MODEL_PRICES first")
         self._client, self.meter = AsyncOpenAI(api_key=key, max_retries=0, timeout=5, http_client=http_client), meter
         self._failed = 0                                        # in a row, across every call: real call 70 ran on no credit unseen
 
@@ -982,11 +986,11 @@ class Model:
         return "failing" if self._failed >= self.FAILING_AFTER else "ok"
 
     async def write(self, messages):
-        most = model_cost(sum(len(m["content"]) for m in messages) / 2 + 100, self.LONGEST)
+        most = model_cost(sum(len(m["content"]) for m in messages) / 2 + 100, self.LONGEST, self.name)
         self.meter.charge("model", most)
         try:
             stream = await self._client.chat.completions.create(
-                model=self.NAME, messages=messages, reasoning_effort="none", max_completion_tokens=self.LONGEST,
+                model=self.name, messages=messages, reasoning_effort="none", max_completion_tokens=self.LONGEST,
                 stream=True, stream_options={"include_usage": True})
         except Exception as e:
             self._failed += 1
@@ -997,7 +1001,7 @@ class Model:
         async with stream:
             async for chunk in stream:
                 if chunk.usage:
-                    self.meter.refund("model", most - model_cost(chunk.usage.prompt_tokens, chunk.usage.completion_tokens))
+                    self.meter.refund("model", most - model_cost(chunk.usage.prompt_tokens, chunk.usage.completion_tokens, self.name))
                 if chunk.choices and chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
 

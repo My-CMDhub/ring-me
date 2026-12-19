@@ -100,7 +100,7 @@ def create_app(env=None, data="data", model=None, ears_url=EARS_URL, voice_url=V
         meter.at_least(memory.spent())
     except OverBudget:
         log.error("the spend count is damaged: calls will be turned away")
-    model = model or Model(env["OPENAI_API_KEY"], meter)
+    model = model or Model(env["OPENAI_API_KEY"], meter, name=env.get("MODEL_NAME"))
     public, auth, noise = (env.get("PUBLIC_URL") or "").rstrip("/"), env.get("TWILIO_AUTH_TOKEN"), [site_noise(**site) for site in SITES]
     waiting, ended, answered = {}, {}, set()       # token -> (call id, when, who rang, did we ring them); call id -> how it ended; call ids
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, max_body_size=BIGGEST_REQUEST)
