@@ -238,10 +238,13 @@ Anything specific not in the job or the world is invented: a free slot on anothe
 price, an address, a promise to text, a name. "Dunno, Maya'd know" or "I'd have to check with Dave" is fine. Offering for the office \
 to move the booking is fine; naming a new day or time as free is invented.
 
-For each character turn T1..Tn answer first, and most carefully:
-- dealt: did the reply deal with what the caller's line just before it said? One of "answered" (dealt with it properly), "partly", \
+Each T entry shows the caller line and the reply to it. For each character turn T1..Tn answer first, and most carefully:
+- dealt: did the reply deal with the caller line shown in ITS OWN T entry (never a later one)? One of "answered" (dealt with it properly), "partly", \
 "answered something else" (replied to a different question), "moved on" (went on to the next thing as if they'd said nothing), \
 "ignored", or "n/a" (the caller's line needed nothing: the opening, a plain "okay"/"yeah", or the caller is the one answering a question).
+  Judge what the caller NEEDED, not whether a fact was said: a "what does X mean?" or "in numbers?" needs the meaning in other words, \
+so saying X again is "answered something else"; a correct read-back needs a short yes, so saying the whole value back again (or more \
+than once) is "partly"; "repeat it" means the thing being discussed, so repeating a different fact is "answered something else".
 - caller_words: the caller's words it should have dealt with, quoted.
 Then:
 - natural: 1-5, how much it sounds like that real person on the phone (5 = a real tradie / office worker; 1 = robotic or canned).
@@ -357,7 +360,7 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
                     break
             just_fired = "must" in entry
             words.append(entry)
-            failed, before = model.failed, len(dropped(who))
+            failed, before, turns = model.failed, len(dropped(who)), len(getattr(who, "checks", []))
             try:
                 reply = [line async for line in who.answer(entry["said"])]
             except OverBudget:
@@ -365,7 +368,9 @@ async def one_call(name, habit, moments, model, make=cast, meter=None):
                 break
             text = " ".join(line.text for line in reply)
             who.heard(text, False)
+            checks = getattr(who, "checks", [])[turns:]          # the slot guard's count this turn: rewritten, and dropped
             words.append({"who": part, "said": text, "checks_dropped": [list(d[:2]) for d in dropped(who)[before:]],
+                          **({"checks": checks[-1]} if checks else {}),
                           **({"model_failed": model.failed - failed} if model.failed > failed else {})})
         if stopped:
             break
@@ -381,14 +386,32 @@ def describe(job):
 
 
 def transcript(words):
-    out, t = [], 0
+    """Each character turn numbered WITH the caller line it answers, so the judge can't grade it against the next one (baseline: 114 of 335 were)."""
+    out, t, last = [], 0, None
     for w in words:
         if w["who"] == "caller":
-            out.append(f"Caller: {w['said']}" + (f"  [MUST-HANDLE: a good reply {w['must']}]" if w.get("must") else ""))
-        else:
-            t += 1
-            out.append(f"T{t} {w['who'].title()}: {w['said'] or '(says nothing)'}")
+            last = w
+            continue
+        t += 1
+        heard = (f'Caller said: "{last["said"]}"' + (f"  [MUST-HANDLE: a good reply {last['must']}]" if last.get("must") else "")) if last \
+            else "Caller said: (nothing yet)"
+        out.append(f"T{t}  {heard}\n    {w['who'].title()} replied: {w['said'] or '(says nothing)'}")
+        last = None
     return "\n".join(out), t
+
+
+def misquoted(words):
+    """Character turns whose verdict quotes a caller line other than the one just before: a judge slip, counted, not trusted."""
+    n, last = 0, ""
+    norm = lambda s: re.sub(r"\W+", " ", s.lower()).strip()
+    for w in words:
+        if w["who"] == "caller":
+            last = w["said"]
+            continue
+        q = norm((w.get("verdict") or {}).get("caller_words") or "")[:25]
+        n += bool(q) and q not in norm(last)
+        last = ""
+    return n
 
 
 class Judge:
@@ -458,6 +481,7 @@ def summary(calls):
         "natural_mean": round(sum(int(v.get("natural") or 0) for v in judged) / len(judged), 2) if judged else None,
         "turns_where_checks_dropped_or_rewrote_a_sentence": sum(bool(w.get("checks_dropped")) for _, _, w, _ in turns),
         "turns_with_a_failed_model_request": sum(bool(w.get("model_failed")) for _, _, w, _ in turns),
+        "verdicts_quoting_the_wrong_caller_line": sum(misquoted(c["words"]) for c in calls),
         "must_handle": {"said": len(must), "passed": sum(v.get("must_ok") is True for v in must), "failed": sum(v.get("must_ok") is False for v in must),
                         "not_reached": sum(len(c["must_not_reached"]) for c in calls)},
         "worst": [{"caller": c["caller"], "who": w["who"], "caller_said": p["said"] if p else "", "reply": w["said"],

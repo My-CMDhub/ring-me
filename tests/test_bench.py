@@ -58,3 +58,14 @@ def test_the_summary_counts_not_listening_and_quotes_the_worst_first():
     assert s["answered_pct"] == 50.0 and s["not_listening_by_caller"] == {"another day": 1}
     assert s["must_handle"] == {"said": 1, "passed": 0, "failed": 1, "not_reached": 0}
     assert s["worst"][0]["caller_said"] == "Can you do another day?" and s["worst"][0]["must_ok"] is False
+
+
+def test_each_reply_is_shown_with_the_caller_line_it_answers_and_slips_are_counted():
+    from scripts.bench import misquoted, transcript
+    words = [{"who": "dave", "said": "G'day."}, {"who": "caller", "said": "Another day?"}, {"who": "dave", "said": "Thursday."},
+             {"who": "caller", "said": "I usually this weekend."}, {"who": "dave", "said": "One seventy."}]
+    text, n = transcript(words)
+    assert n == 3 and 'T2  Caller said: "Another day?"\n    Dave replied: Thursday.' in text
+    words[2]["verdict"] = {"caller_words": "I usually this weekend"}       # graded against the next line
+    words[4]["verdict"] = {"caller_words": "I usually this weekend"}
+    assert misquoted(words) == 1
