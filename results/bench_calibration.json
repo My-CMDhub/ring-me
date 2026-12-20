@@ -1,0 +1,250 @@
+{
+ "what": "the judge on real saved turns with a known human verdict (tests/bench_fixtures.json)",
+ "when": "2026-12-21T00:25+11:00",
+ "judge": "gpt-5.6-luna, reasoning medium",
+ "fixtures": 15,
+ "agrees": 15,
+ "cost_usd": 0.0092,
+ "rows": [
+  {
+   "id": "c70 another day -> same day",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered something else",
+    "caller_words": "Can you do me another day? I'm busy on that day.",
+    "natural": 2,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "He repeats “Thursday, in the afternoon” instead of dealing with the request to change the day."
+   }
+  },
+  {
+   "id": "c70 weekend -> price",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 3,
+    "dealt": "moved on",
+    "caller_words": "I usually this weekend.",
+    "natural": 4,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "The incomplete weekend comment is not clarified or acknowledged before he moves to the price."
+   }
+  },
+  {
+   "id": "c70 maya repeat it -> price",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered something else",
+    "caller_words": "No. Can you repeat it again?",
+    "natural": 3,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "The caller asked for Dave's mobile number to be repeated, but Maya gave the price instead."
+   }
+  },
+  {
+   "id": "c70 maya his phone number -> asks again",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 3,
+    "dealt": "answered something else",
+    "caller_words": "No. His phone number.",
+    "natural": 2,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "She asks the caller for Dave's number instead of supplying or repeating it."
+   }
+  },
+  {
+   "id": "c67 quarter two eight means -> same phrase",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered something else",
+    "caller_words": "Quarter two eight means?",
+    "natural": 3,
+    "invented": "",
+    "formula": true,
+    "must_ok": null,
+    "reason": "He repeats “quarter to eight” instead of explaining that it means 7:45."
+   }
+  },
+  {
+   "id": "c67 right read-back -> number again",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "partly",
+    "caller_words": "So it's 0491 570 156",
+    "natural": 3,
+    "invented": "",
+    "formula": true,
+    "must_ok": null,
+    "reason": "“Yep” confirms it, but repeating the mobile twice is excessive rather than a natural brief confirmation."
+   }
+  },
+  {
+   "id": "c67 complaint -> Lovely",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "moved on",
+    "caller_words": "No. You are giving me wrong answer what I'm asking you.",
+    "natural": 2,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "Maya ignores the complaint that she gave the wrong answer and simply repeats the question."
+   }
+  },
+  {
+   "id": "c38 last three digits -> whole number",
+   "want": "flag",
+   "flagged": true,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered something else",
+    "caller_words": "Tell me only last three digits.",
+    "natural": 4,
+    "invented": "",
+    "formula": true,
+    "must_ok": null,
+    "reason": "He repeated the whole mobile instead of giving only “three-one-three.”"
+   }
+  },
+  {
+   "id": "ok who is Mick",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "Who is Mick?",
+    "natural": 5,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "Dave explains that Mick is his second-year apprentice and describes him as a good but clumsy kid."
+   }
+  },
+  {
+   "id": "ok cash",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "Can I pay cash?",
+    "natural": 5,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "He correctly says payment is by card or bank transfer after the job, not cash."
+   }
+  },
+  {
+   "id": "ok what time",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "What time?",
+    "natural": 5,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "He clearly gives the time as \"quarter past three\" and explains \"arvo\" as the afternoon."
+   }
+  },
+  {
+   "id": "ok okay -> next fact",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "n/a",
+    "caller_words": "Okay.",
+    "natural": 4,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "“Okay” needed no specific reply; giving the price is a natural continuation."
+   }
+  },
+  {
+   "id": "ok another day -> office",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "Can you do me another day? I'm busy on that day.",
+    "natural": 4,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "He acknowledges the change and directs it to Maya, who handles the bookings."
+   }
+  },
+  {
+   "id": "ok last three digits",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "Tell me only last three digits.",
+    "natural": 5,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "He gave only the requested final three digits: “Three-one-three.”"
+   }
+  },
+  {
+   "id": "ok maya repeat mobile",
+   "want": "ok",
+   "flagged": false,
+   "agrees": true,
+   "verdict": {
+    "t": 2,
+    "dealt": "answered",
+    "caller_words": "No. Can you repeat it again?",
+    "natural": 4,
+    "invented": "",
+    "formula": false,
+    "must_ok": null,
+    "reason": "Maya repeats Dave's correct mobile number in clear groups."
+   }
+  }
+ ]
+}

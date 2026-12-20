@@ -20,9 +20,16 @@ Dave and Maya are AI characters, and the call says so. We keep a text record of 
 - **Twilio Media Streams** carries the call. Our server mixes Dave's voice with building-site noise made in code and sends it
   back in 20 ms slices, so when you talk over him with real words he stops at once, and we know which words you actually heard.
 - **Deepgram Flux** hears you. **Cartesia** gives Dave and Maya their voices. An OpenAI model writes what they say.
-- **Code owns the facts.** Each call gets its own five facts, kept on a card in code. The model runs the conversation from that
-  card and a fixed "world" (who Dave and Maya are, how the business works), and every sentence is checked against both before
-  it is spoken. Code itself answers "what?", exact questions, a caller in trouble, and goodbye. Maya's marks are made by code, never by the model.
+- **Code owns the facts.** Each call gets its own five facts, kept in code. The model reads the recent conversation and a card
+  code writes each turn, and writes most replies in its own words. It is told to write each fact only as a placeholder ({DAY},
+  {PRICE}, {MOBILE}…): code fills each one with the exact value and paces the mobile number; a right value it writes out anyway
+  is turned back into its placeholder, and a wrong one is caught. Every sentence is checked against the facts and a fixed
+  "world" (who Dave and Maya are, how the business works) before it is spoken. When a caller reads a fact back, the model notes
+  what they said and code checks it against the booking and says right or wrong. Code itself answers a bare "what?" and a
+  caller in trouble. Maya's marks are made by code, never by the model.
+- **Tested as whole text calls.** `scripts/bench.py` runs whole calls against AI-played callers, mostly in broken English, and
+  an AI judge grades every reply. We test the judge on 15 known turns, 8 of them bad replies from real calls
+  (`tests/bench_fixtures.json`, result in `results/bench_calibration.json`). Bench results are in `results/bench_*.json`.
 - **Dave remembers you**, by a scrambled version of your number, and the next call can be harder or easier, depending on how
   you did. Each call has new facts, and a returning caller gets a different mobile, site story and mood, so the call doesn't
   turn into a recording.
@@ -32,6 +39,7 @@ Dave and Maya are AI characters, and the call says so. We keep a text record of 
 | `line/app.py` | Twilio's webhook, the media socket, and a page that rings Dave from a browser (`line/web/`) |
 | `line/call.py`, `line/mixer.py`, `line/vad.py` | The live call: 20 ms slices of voice and noise, cutting in, silence |
 | `line/free_dave.py`, `line/free_maya.py`, `line/world.py` | The two characters, the card each turn, and the world they share |
+| `line/slots.py` | Placeholders: code fills them, checks the model's sentences, and reads what the caller said back |
 | `line/dave.py`, `line/maya.py`, `line/job.py` | Facts, checks, marking, and the older scripted versions of both characters |
 | `line/help.py` | A fixed reply for a caller in real trouble, before anything else |
 | `line/ears.py`, `line/voice.py` | Deepgram Flux and Cartesia |
