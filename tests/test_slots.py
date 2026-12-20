@@ -12,6 +12,8 @@ from line.job import FACTS, facts_in
 from line.slots import fill, misused, to_slots, unslotted
 from tests.test_dave import Script, Slots, talk
 from tests.test_first_real_call import JOB, LEAK
+from line.job import Job
+from line.free_maya import FreeMaya
 
 VALUES = ("Wednesday", "quarter past seven", "two hundred and sixty", "oh-four-nine-one", "water off")
 
@@ -331,7 +333,7 @@ def test_maya_asking_what_dave_asked_them_to_do_is_her_task_question():
 def test_extra_or_cheaper_in_their_words_does_not_stop_a_yes_to_a_right_time():
     d = told_day_time("Yep, that's the booked time, mate. Maya would know about weekends.")
     words, _ = said(d, "Wednesday quarter past seven okay. How much weekend extra, roughly?")
-    assert words.startswith("Yep, that's the booked time") and d.checks[-1] == {"rewritten": 0, "dropped": 0}
+    assert words.split(". ")[0] + "." in THATS_IT and "booked time" in words and d.checks[-1] == {"rewritten": 0, "dropped": 0}
 
 
 def test_the_booked_day_said_as_no_good_is_not_a_right_read_back():
@@ -576,7 +578,7 @@ def test_a_right_read_back_the_model_does_not_answer_gets_codes_yes_first():
     assert lines[0].text in THATS_IT and "five-seven-oh" in lines[-1].text
     d = told_day_time("Yep, spot on. My mobile's {MOBILE}.")
     _, lines = said(d, "Okay, Wednesday quarter past seven.")
-    assert lines[0].text == "Yep, spot on."                      # its own yes: no second one from code
+    assert lines[0].text in THATS_IT and "spot on" not in " ".join(l.text for l in lines[1:]).lower()   # one yes, code's (round 7)
 
 
 def test_the_job_told_with_a_question_gets_the_question_answered_first():
@@ -1015,3 +1017,81 @@ def test_maya_never_passes_on_the_booked_day_as_the_one_they_want_and_nobody_men
     assert m._wrong("The code says that's right.", True)
     d = told_day_time()
     assert d._slot_wrong("Yep, you got it. The code says your read-back is right, mate.")
+
+
+# Round 7: the third sealed set's failing lines, word for word (given by the coordinator after its final run)
+
+WED = Job("Wednesday", "morning", 7, 45, 180, "0491570313", "put the dog out the back")
+TUE = Job("Tuesday", "afternoon", 2, 30, 180, "0491570313", "put the dog out the back")
+
+
+def dave_on(job, *replies):
+    d = FreeDave(job, Slots(job, *replies), 2)
+    d.heard(d.opening()[0].text, False)
+    d.problem, d.said = "leak", {"day", "time", "price", "address"}
+    return d
+
+
+def test_a_right_read_back_is_never_called_wrong_whatever_else_the_header_carries():
+    # The header took "I text if late" for a task read-back; code then said "Nah, not quite" and the task.
+    d = dave_on(WED, "[heard: reads_back | said_day=Wednesday; said_time=quarter to eight; said_task=text if late] Good stuff.")
+    words, lines = said(d, "Okay, I text if late. Wednesday quarter to eight.")
+    assert lines[0].text in THATS_IT and "not quite" not in words.lower()
+    d = dave_on(WED, "[heard: reads_back | said_time=quarter to nine] Righto.")             # and a wrong one is still wrong
+    _, lines = said(d, "Wednesday quarter to nine.")
+    assert lines[0].text in NOT_QUITE
+    d = dave_on(WED, "[heard: reads_back | said_price=250] Righto.")                          # a value they never said isn't judged
+    _, lines = said(d, "Wednesday quarter to eight.")
+    assert lines[0].text not in NOT_QUITE
+
+
+def test_maya_takes_a_bare_number_to_her_price_question_as_the_price_and_i_am_is_not_a_time():
+    from line.free_maya import clauses
+    assert clauses("200. i am sure he say this") == [("200", set()), ("i am sure he say this", set())]
+    m = FreeMaya(TUE, Slots(TUE, "Ah, not quite, it's {PRICE}. Did you get his mobile?"))
+    m.heard(m.opening()[0].text, False)
+    m.marks = {"day": "right", "time": "right"}
+    words, _ = maya_said(m, "200. I am sure he say this.")
+    assert m.marks == {"day": "right", "time": "right", "price": "wrong"} and "time" not in words.lower()
+
+
+def test_after_codes_yes_the_rest_of_their_turn_is_answered_and_he_stays():
+    d = dave_on(WED, "That's right. Yeah, no charge for coming out, mate, it's all in the price.")
+    words, lines = said(d, "Wednesday quarter to eight, yes, morning. Is there any charge for coming?")
+    assert lines[0].text in THATS_IT and "That's right" not in words and "price" in words
+    d = dave_on(WED, "Ha, I'll keep clear of him, mate.")
+    d.said = set(FACTS)
+    words, _ = said(d, "Dog out back, yes, but he bites plumbers.")
+    assert "Maya from the office" not in words and not d.over
+
+
+def test_next_from_a_hurried_caller_is_the_next_fact_not_goodbye():
+    d = told_day_time("[heard: closing] Righto.", "x")
+    words, _ = said(d, "Yep. Next.")
+    assert not d.over and "Maya from the office" not in words
+
+
+def test_one_yes_only_even_when_code_said_it_from_its_own_reading():
+    for second in ("That's right.", "That's right, mate.", "Yeah, spot on."):
+        d = told_day_time(second + " Anything else?")
+        words, lines = said(d, "So Wednesday, quarter past seven.")
+        assert lines[0].text in THATS_IT and words.count("right") + words.count("spot on") <= 1, second
+
+
+def test_mayas_goodbye_is_said_once_invites_them_to_ring_again_and_a_requested_day_keeps_its_case():
+    from line.free_maya import INVITE
+    assert not any("Dave" in i for i in INVITE)
+    m = maya("Lovely. That's everything from me.")
+    m.marks = {f: "right" for f in ("day", "time", "price", "address")}
+    m.request = {"ASKED_DAY": "today"}
+    words, _ = maya_said(m, "Turn the water off at the mains before he gets there.")
+    assert "everything from me" not in words and "pass today on" in words
+    from line.slots import requested
+    assert requested("Can you come today?", JOB) == {"ASKED_DAY": "today"}
+
+
+def test_agreeing_to_come_when_they_ask_for_another_day_and_handling_their_task_are_promises():
+    d = told_day_time()
+    d._asked_now = d.request = {"ASKED_DAY": "today"}
+    assert d._slot_wrong("Kitchen tap leaking, yeah, I can sort that.")
+    assert d._slot_wrong("Yeah, I'll handle that when I'm there.")

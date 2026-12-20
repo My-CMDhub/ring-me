@@ -59,7 +59,7 @@ NAMES = {"day": "the day", "time": "the time", "price": "the price", "address": 
 ABOUT = {
     "day": rf"\b(?:{'|'.join(d.lower() for d in DAYS)}|sunday|day)\b",
     # "Thursday, nine thirty" (call 38). Never "one thirty": that's a price.
-    "time": r"\b(?:time|quarter|half|past|o'clock|am|pm|a\.m|p\.m|morning|arvo|afternoon|evening)\b|\d[:.]\d\d"
+    "time": r"\b(?:time|quarter|half|past|o'clock|a\.m|p\.m|morning|arvo|afternoon|evening)\b|\d\s?(?:am|pm)\b|\d[:.]\d\d"
             r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[2-9]|1[012])[ -](?:fifteen|thirty|forty[ -]five|15|30|45)\b",
     "price": r"\b(?:price|cost|costs|charge|dollars?|bucks|hundred|all up)\b|\$",
     "address": r"\b(?:mobile|number|phone)\b",
@@ -114,7 +114,7 @@ OPENINGS = ("Hi, Maya from the office. I'm just writing up the job. What day did
 DONE = ("That's the lot, thanks.", "All written up, thanks.", "That's everything.", "Lovely, that's the sheet done.",
         "Righto, all done.", "That's all I need.", "Beaut, that's it.")
 INVITE = ("Ring again any time.", "Give us a ring again whenever you like.", "Ring back for another go any time.",
-          "Ring again whenever you're ready.", "Ring Dave again any time you like.", "Have another go, ring whenever you like.",
+          "Ring again whenever you're ready.", "Ring again any time you like.", "Have another go, ring whenever you like.",
           "Ring us again soon.")
 TIPS = {"address": "Next time, ask him to slow down for the number.", "time": "Next time, ask him for just the time again.",
         "price": "Next time, ask him: sorry, how much was that?", "day": "Next time, ask him straight out what day he's coming.",
@@ -123,6 +123,7 @@ SILENCE = ("Take your time. Still there?", "Hello? Are you still with me?")
 WANTS_CHANGE = re.compile(r"\b(?:move|change|another|instead|no good|doesn't suit|don't suit|prefer|cheaper|earlier|later|"
                           r"reschedul\w*|can't do|cannot)\b")
 THANKS_LATER = re.compile(r"\b(?:thanks?|thank you|cheers)\b[^?]*\bi(?:'ll| will)? (?:wait|ask|check|talk|speak|call|ring)\b")
+DONE_LIKE = re.compile(r"\b(?:that's|that is) (?:everything|all|the lot|it)\b|\ball (?:done|written up|sorted)\b|\bsheet(?:'s| is) done\b", re.I)
 STILL_ASKING = re.compile(r"\?|\bplease\b|\b(?:ring|call|text) me\b|\bcan you\b|\bcould you\b")
 ALL_SORTED = re.compile(r"\ball (?:sorted|set|booked|done|good to go)\b|\bsorted, then\b", re.I)
 CHANGE_QUESTION = re.compile(r"\b(?:suit|instead|prefer|rather|work better|another day)\b")
@@ -540,6 +541,8 @@ class FreeMaya(Maya):
                     continue
                 if spoken >= 3 or asked:
                     break
+                if not self._next() and not self._ended and DONE_LIKE.search(sentence):
+                    continue                                    # her goodbye says it's done, once (sealed set 3: "That's everything" twice)
                 sentence = re.sub(r"(?<=[^.!?] )It's\b", "it's", sentence)       # "Dave said, It's half past nine"
                 sentence = asked_to_slots(to_slots(sentence, self.job), self.request)     # right values, and what they asked for, as slots
                 if self._so_far:

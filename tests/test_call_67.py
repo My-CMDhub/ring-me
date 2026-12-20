@@ -227,12 +227,12 @@ def test_the_prompts_carry_no_word_counts():
 # Leftovers from the real-model run of call 67's lines
 
 @pytest.mark.parametrize("extra", ["Yeah, that's the number, mate.", "Spot on.", "Yep, you got it.", "That's it, mate."])
-def test_a_right_read_back_gets_the_models_yes_alone(extra):
+def test_a_right_read_back_gets_one_yes_codes_and_the_models_goes(extra):     # round 7: one yes, never two
     d = FreeDave(JOB, Slots(JOB, f"{extra} Flat out here, mate."), 2)
     d.heard(d.opening()[0].text, False)
     d.problem, d.said = LEAK, {"day", "time", "price", "address"}
     lines = [l.text for l in answer(d, "So it's 0491 570 156")]
-    assert lines == [extra, "Flat out here, mate."]           # the model's yes now: no yes from code on top of it
+    assert lines[0] in THATS_IT and lines[1:] == ["Flat out here, mate."]
     assert "short yes, without the value again" in d.model.asked[0][-2]["content"]
 
 

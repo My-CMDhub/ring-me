@@ -12,6 +12,7 @@ Dave) answers, so the line still works.
 """
 import logging
 import re
+from dataclasses import replace
 from collections import Counter
 from difflib import SequenceMatcher
 
@@ -20,7 +21,8 @@ from line.dave import (AGREES, AI, CHECKING, LOST, asked_for, DIGIT_GAP, REST_TO
                        NAMES, NO_JOB_YET, ONE_BY_ONE, PART_OF_MOBILE, PLAIN_SPEED, PROBLEM, QUESTION, REQUEST, TIME_ON_THE_PHONE, VISIT,
                        WAIT, WRAP_UP, Dave, _mentioned_or_task, another_job, bare_what, clean, part_truth)
 from line.help import SENDS_FOR_HELP, help_for, needless_000
-from line.job import FACTS, MEANING, PHONE, _numbers_as_digits, spoken, PROMISES, digits, facts_in, one_by_one, says_task, wrong_claims
+from line.job import FACTS, MEANING, PHONE, PROMISES, _numbers_as_digits, digits, facts_in, one_by_one, says_task, spoken, wrong_claims
+from line.maya import mark
 from line.slots import (DOWN_AFTER, GROUPS, HEADER_RULES, PASS_ON, RULES, Heard, SLOT, closing, part_end, SLOT_OF, Watched, asked_misused, asked_to_slots, fill, misused, passed_on, promises,
                         requested, to_slots, unslotted, written)
 from line.world import DANGER_LINE, WORLD, made_up, true_to_world
@@ -82,7 +84,8 @@ NOT_QUITE = ("Not quite, mate.", "Nah, not quite.", "Close, mate, but no.", "Nah
 # The model's own "yeah, that's right" or "nah" after code's verdict: dropped, the rest of its sentence kept
 VERDICT_LEAD = re.compile(r"^\W*(?:(?:yeah|yep|yes|yup|nah|nope|no|right|righto|correct|spot on|that's (?:right|it|correct|the one)|"
                           r"you(?:'ve)? got it|not quite|close|mate)\b[\s,.!—–-]*)+", re.I)
-JUDGING = re.compile(r"^\W*(?:it's|it is|that's|that is|you're|you are)\s+(?:not|wrong|right|correct|spot on|it)\b"
+JUDGING = re.compile(r"^\W*(?:it's|it is|that's|that is|you're|you are)\s+(?:not|wrong|right|correct|spot on|it|"
+                     r"the (?:one|right one|number|mobile|day|time|price))\b"
                      r"|^\W*(?:the |that |your )?(?:price|day|time|mobile|number|task|booking)(?:'s| is| are)\s+(?:all )?(?:right|correct|spot on|"
                      r"wrong|not right|good|the one)\b", re.I)
 AI_AGAIN = re.compile(r"\bAI\b|\b(?:an? )?(?:ai )?character\b|\bpractice (?:line|call)\b|\bnot a real\b", re.I)
@@ -93,6 +96,8 @@ WANTS = re.compile(r"\b(?:maya|instead|please|prefer|better|rather|can you|could
                    r"no good|not possible|impossible|can't|cannot|suit|weekend|earlier|later)\b"
                    r"|\b(?:after|before) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|work|lunch|school)\b")
 CHANGE_WORD = re.compile(r"\b(?:change|request|instead|move|prefer|rather|swap)\w*", re.I)
+MORE_TO_SAY = re.compile(r"\bbut\b|\?|\b(?:is there|are there|can|could|do i|does|will|what|how|why|when|where)\b")
+NEXT_PLEASE = re.compile(r"\bnext\b|\bgo on\b|\bkeep going\b|\bwhat else\b|\band then\b")       # "Yep. Next." is the next fact
 MAYA_PASS = re.compile(r"\bmaya\b", re.I)
 WAITING = re.compile(r"\b(?:wait\w*|talk|speak|call|ring)\b[^.?!]*\bmaya\b|\bmaya\b[^.?!]*\b(?:call|ring)s?\b")
 NOT_OK = re.compile(r"\b(?:impossible|no good|not possible|busy|doesn't suit|don't suit|can't do|cannot)\b")
@@ -201,7 +206,7 @@ class FreeDave(Dave):
         self._wrong_now = set(wrong)
         self._wrong_from_them = bool(wrong)                     # "how much extra?" isn't a wrong value: a yes to the time is fine
         self._right_from_them = bool(self._right_now)
-        if not unsaid and not self._open and not wrong and (self._ack or right or AGREES.search(low)):
+        if not unsaid and not self._open and not wrong and (self._ack or right or AGREES.search(low)) and not MORE_TO_SAY.search(low):
             if told:
                 yield Line(AI, keep_going=True)
             if right:
@@ -253,8 +258,12 @@ class FreeDave(Dave):
                         or MAYA_PASS.search(line.text) and any(MAYA_PASS.search(said) for said in now):
                     continue                                    # a near copy, a pass-it-on said before, or a second one this turn
                 now.append(line.text.lower())
-                if not spoken and not self._verdict and self._right_now and (self._no_oh or not (YES.search(line.text.lower()) or NO.search(line.text.lower()))):
+                if not spoken and not self._verdict and self._right_now:     # code's yes, always, and only one (sealed set 3)
                     yield self._yes()                           # a right read-back always hears a yes first (bench redesign5)
+                    self._verdict = True                        # and its own "that's right" after it goes (sealed set 3)
+                    line = self._after_verdict(line)
+                    if not line:
+                        continue
                 facts = facts_in(line.text, self.job)
                 for mick in self._story_before(facts):         # the second half of the Mick story, before the fact it comes in front of
                     yield mick
@@ -272,7 +281,7 @@ class FreeDave(Dave):
                 raise ModelDown from e
         for mick in self._story_after(gave):
             yield mick
-        if not spoken:
+        if not spoken and not self._verdict:                    # code's own yes or correction already answered them
             for line in self._fallback(len(self.caught) > caught, wrong):
                 yield line
         if not unsaid and not self._open:                       # they're still talking: check before going, go after the next turn
@@ -285,7 +294,7 @@ class FreeDave(Dave):
         self.heard_now = heard
         if not heard.present:
             return [], False
-        k, v = heard.kinds, heard.values
+        k, v = heard.kinds, {key: fill(val, self.job)[0] if "{" in val else val for key, val in heard.values.items()}   # "{DAY}" in it: its words
         self.headers += 1
         want = {key: (v[name].capitalize() if name == "want_day" and v[name].lower() in DAY_NAMES else v[name].lower())
                 for key, name, like in (("ASKED_DAY", "want_day", DAY_LIKE), ("ASKED_TIME", "want_time", TIME_LIKE))
@@ -313,7 +322,7 @@ class FreeDave(Dave):
                 else [self._yes()] if right else []
             self._fixes += bool(wrong)
             self._verdict = bool(lines)
-        if "closing" in k and "closing_reversed" not in k:     # "I wait Maya call today": a word for it, then goodbye
+        if "closing" in k and "closing_reversed" not in k and not NEXT_PLEASE.search((self._asked or "").lower()):     # "I wait Maya call today": a word for it, then goodbye
             ack = [] if lines else [Line(self._pick(ACKS_BEFORE_GOING))]
             return lines + ack + ([Line(self._pick(REST_TO_MAYA))] if unsaid else []) + [self._goodbye()], True
         point = [l for l in self._last if facts_in(l.text, self.job)]
@@ -334,8 +343,13 @@ class FreeDave(Dave):
     def _verify(self, said):
         """Code's verdict on the values the model heard them read back: (right, wrong). The model never decides this."""
         right, wrong, job = set(), set(), self.job
+        theirs = (self._asked or "").lower()
+        their_numbers = {int(n) for n in re.findall(r"\d+", _numbers_as_digits(theirs))}
         for fact, value in said.items():
             low, numbers = value.lower(), {int(n) for n in re.findall(r"\d+", _numbers_as_digits(value))}
+            if numbers and not numbers <= their_numbers | {int(digits(theirs) or 0)} or fact == "day" and not any(
+                    w in theirs for w in re.findall(r"[a-z]+day", low)):
+                continue                                        # a value the header has that they never said: not judged
             if fact == "day":
                 ok = job.day.lower() in low if re.search(r"[a-z]+day", low) else None
             elif fact == "time":
@@ -346,8 +360,8 @@ class FreeDave(Dave):
                 d = digits(value)
                 self._no_oh = d == job.mobile[1:]
                 ok = d in (job.mobile, job.mobile[1:]) or 1 <= len(d) < 10 and d in job.mobile if d else None
-            else:
-                ok = says_task(value, job.task)
+            else:                                               # "I text if late" isn't the task said wrong (sealed set 3)
+                ok = {"right": True, "wrong": False}.get(mark("task", value, job))
             if ok is not None:
                 (right if ok else wrong).add(fact)
         return right, wrong
@@ -356,6 +370,16 @@ class FreeDave(Dave):
         low = text.lower()
         return bool(re.search(r"\b(?:last|first|final|end|ends|ending|start|starts|digits?|numbers?|mobile|phone|rest)\b", low)) \
             or any(len(digits(p)) >= 2 for p in PHONE.findall(low))
+
+    def _after_verdict(self, line):
+        """A line of the model's after code's yes: its own yes or "that's right" taken off; None if nothing's left."""
+        if line.pieces:
+            return line
+        text = VERDICT_LEAD.sub("", line.text, count=1)
+        text = text[:1].upper() + text[1:]
+        if not re.search(r"\w", text) or JUDGING.search(text):
+            return None
+        return replace(line, text=text)
 
     def _yes(self):
         """Code's yes to a right read-back; a mobile read back without its leading "oh" gets the "oh" said back."""
@@ -444,6 +468,8 @@ class FreeDave(Dave):
         bad += asked_misused(sentence) + promises(sentence)
         if "{MOBILE" in sentence and re.search(r"\byour (?:own |corrected |new |right )?(?:number|mobile|phone)\b", sentence.lower()):
             bad.append("his mobile called theirs")              # they gave their own number (bench round4a)
+        if self._asked_now and re.search(r"\bi(?:'ll| can| will| could)\s+(?:sort|fix|do|come|make|manage|squeeze)\s+(?:that|it|you)\b", sentence, re.I):
+            bad.append("agreeing to what they asked for instead")     # "Can you come today?" "Yeah, I can sort that" (sealed set 3)
         if self._hold and facts - self.said - self._wrong_now:     # a wrong value of theirs may still be put right
             bad.append(HELD)
         if parts and not self._about_the_mobile(self._asked or ""):

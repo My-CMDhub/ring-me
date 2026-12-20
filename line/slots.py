@@ -120,7 +120,7 @@ def requested(text, job):
     day = next((m for m in DAY_ASKED.finditer(text) if (m[1] or m[2]).lower() != job.day.lower()
                 and not any(m[0] in c for c in refused)), None)
     if day:
-        out["ASKED_DAY"] = (day[1] or "the " + day[2]).capitalize() if day[1] else "the weekend"
+        out["ASKED_DAY"] = (day[1].capitalize() if day[1].lower() not in ("today", "tomorrow", "tonight") else day[1].lower()) if day[1] else "the weekend"
     when = TIME_ASKED.search(text)
     if when:
         phrase = next(g for g in when.groups() if g).lower()
@@ -169,6 +169,7 @@ PROMISE = re.compile(r"\b(?:i'll|i will|i can|we'll|we will|maya'll|maya will|sh
                      r"|\byou can (?:change|skip|swap|leave out|ignore|forget|do (?:it|that) later|choose)\b"
                      r"|\bi(?:'ll| will| can| could|'d)? (?:sort|fix|do|look at|handle|take care of|check) (?:that|it|them|those|the \w+)\s+"
                      r"(?:as well|too|also)\b|\b(?:yeah,? )?both\W*$|\b(?:i'll|i can|i will|we can|we'll) (?:do|fix|sort) both\b"
+                     r"|\bi(?:'ll| will)\s+(?:handle|take care of|deal with|sort|do)\s+(?:that|it|this)\s+(?:when|once|while|after) i(?:'m| get| am)\b"
                      r"|\b(?:the business|we|our insurance|insurance)\s+(?:covers?|deals? with|pays? for|sorts?)\s+(?:it|that|any|the)\b", re.I)
 
 
