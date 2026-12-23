@@ -377,7 +377,7 @@ def part_truth(mobile, said, low):
     part = PART_OF_MOBILE.search(low)
     if part and part[1] == "first" or re.search(r"\bstart", low):
         return mobile[:len(said)]
-    if part or re.search(r"\bend", low):
+    if part or re.search(r"\b(?:end|last|final)", low):
         return mobile[-len(said):]
     return said if said in mobile else \
         min((mobile[i:i + len(said)] for i in range(len(mobile) - len(said) + 1)), key=lambda w: sum(a != b for a, b in zip(w, said)))

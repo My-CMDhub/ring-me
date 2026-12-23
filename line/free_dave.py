@@ -21,7 +21,7 @@ from line.dave import (AGREES, AI, CHECKING, LOST, asked_for, DIGIT_GAP, REST_TO
                        NAMES, NO_JOB_YET, ONE_BY_ONE, PART_OF_MOBILE, PLAIN_SPEED, PROBLEM, QUESTION, REQUEST, TIME_ON_THE_PHONE, VISIT,
                        WAIT, WRAP_UP, Dave, _mentioned_or_task, another_job, bare_what, clean, part_truth)
 from line.help import SENDS_FOR_HELP, help_for, needless_000
-from line.job import FACTS, MEANING, PHONE, PROMISES, _numbers_as_digits, digits, facts_in, one_by_one, says_task, spoken, wrong_claims
+from line.job import FACTS, MEANING, PHONE, PROMISES, TENS, _numbers_as_digits, digits, facts_in, one_by_one, says_task, spoken, wrong_claims
 from line.maya import mark
 from line.slots import (DOWN_AFTER, GROUPS, HEADER_RULES, PASS_ON, RULES, Heard, SLOT, closing, part_end, SLOT_OF, Watched, asked_misused, asked_to_slots, fill, misused, passed_on, promises,
                         requested, to_slots, unslotted, written)
@@ -87,7 +87,8 @@ VERDICT_LEAD = re.compile(r"^\W*(?:(?:yeah|yep|yes|yup|nah|nope|no|right|righto|
 JUDGING = re.compile(r"^\W*(?:it's|it is|that's|that is|you're|you are)\s+(?:not|wrong|right|correct|spot on|it|"
                      r"the (?:one|right one|number|mobile|day|time|price))\b"
                      r"|^\W*(?:the |that |your )?(?:price|day|time|mobile|number|task|booking)(?:'s| is| are)\s+(?:all )?(?:right|correct|spot on|"
-                     r"wrong|not right|good|the one)\b", re.I)
+                     r"wrong|not right|good|the one)\b"
+                     r"|^\W*(?:sorry,? )?i (?:gave|told|said)\b[^.!?]*\bwrong\b", re.I)      # he never does: code says the facts (call 71)
 AI_AGAIN = re.compile(r"\bAI\b|\b(?:an? )?(?:ai )?character\b|\bpractice (?:line|call)\b|\bnot a real\b", re.I)
 UNSURE = re.compile(r"\b(?:not sure|wait|hang on|hold on|one (?:sec|second|moment)|let me (?:check|think|see|write|find|get|grab)|"
                     r"actually|calendar|diary|i don't know|thinking|maybe|need (?:to )?check|check first)\b")
@@ -129,6 +130,7 @@ class FreeDave(Dave):
         self.model_failures = self.failing = 0                  # requests failed this call; in a row
         self.checks, self.timing = [], []                       # each model turn: sentences rewritten and dropped; ms to its first sentence
         self._ready = self._unsure = self._no_oh = False
+        self._part_wrong = ""                                  # what the part of his mobile they got wrong really is
         self._beats, self._hold, self._wrong_now = 0, False, set()
         self.headers, self._fixes, self._dictated, self._verdict, self.heard_now = 0, 0, 0, False, Heard()   # headers read; mobile dictated up to                     # beats given; no new fact this turn (a request, thinking, waiting)
         self.request, self._asked_now, self.maya, self._request_before = {}, {}, None, {}   # what they'd rather have; this turn's; Maya, to hear about it
@@ -156,6 +158,9 @@ class FreeDave(Dave):
         on_phone = self._clock() - self._started
         out_of_time, late = on_phone > TIME_ON_THE_PHONE, on_phone > TIME_ON_THE_PHONE + GRACE
         told = bool(IS_HE_REAL.search(low)) and (not self._told_them or bool(DIRECT_AI.search(low)))
+        if out_of_time and not late and (part := self._part_of_mobile(low)):      # "last two digits": answered, then he goes (call 71)
+            yield part
+            return
         if out_of_time and (late or not WAIT.search(low)) or closing(low, GOODBYE):     # "bye... oh, sorry" isn't one
             if told:
                 yield Line(AI, keep_going=True)
@@ -318,7 +323,8 @@ class FreeDave(Dave):
             self._right_now, self._wrong_now = (right, set()) if not wrong else (set(), wrong)
             self._confirmed |= self._right_now
             self._wrong_from_them, self._right_from_them = bool(wrong), bool(self._right_now)
-            lines = [Line(self._pick(NOT_QUITE, self._fixes))] + [self._plainly(f, PLAIN_SPEED) for f in FACTS if f in wrong] if wrong \
+            lines = [Line(self._pick(NOT_QUITE, self._fixes))] + [self._digit_line(self._part_wrong) if f == "address" and self._part_wrong
+                                                                else self._plainly(f, PLAIN_SPEED) for f in FACTS if f in wrong] if wrong \
                 else [self._yes()] if right else []
             self._fixes += bool(wrong)
             self._verdict = bool(lines)
@@ -357,9 +363,14 @@ class FreeDave(Dave):
             elif fact == "price":
                 ok = job.price in numbers if numbers else None
             elif fact == "address":
-                d = digits(value)
+                d = digits(value) if not any(w in low for w in TENS) else \
+                    "".join(re.findall(r"\d", _numbers_as_digits(value)))       # "eight seventy" is 870, not 8 (real call 71)
                 self._no_oh = d == job.mobile[1:]
-                ok = d in (job.mobile, job.mobile[1:]) or 1 <= len(d) < 10 and d in job.mobile if d else None
+                self._part_wrong = ""
+                ok = d in (job.mobile, job.mobile[1:]) or len(d) == 1 and d in job.mobile if d else None
+                if 2 <= len(d) < 8:                             # a part of it: right only where they say it is
+                    truth = part_truth(job.mobile, d, theirs)
+                    ok, self._part_wrong = d == truth, "" if d == truth else truth
             else:                                               # "I text if late" isn't the task said wrong (sealed set 3)
                 ok = {"right": True, "wrong": False}.get(mark("task", value, job))
             if ok is not None:

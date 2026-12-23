@@ -299,8 +299,9 @@ async def written(model, messages, deadline, hold=None, timing=None):
                     timed = True
                 yield sentence
                 sentence = await asyncio.wait_for(anext(stream, None), give_up - time.monotonic())
-        finally:
-            first.cancel()
+        finally:                                                # they talked over him: let it stop before the stream is closed, or closing
+            first.cancel()                                      # raises RuntimeError, which reads as a dead model (real call 71)
+            await asyncio.gather(first, return_exceptions=True)
 
 
 class Watched:
